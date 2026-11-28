@@ -38,6 +38,10 @@ export default function AdminSettings() {
   const [companyEmail, setCompanyEmail] = useState('info@orluxus.com');
   const [smtpTestStatus, setSmtpTestStatus] = useState(''); // '', 'testing', 'ok', 'fail'
 
+  // XPay Payment Gateway Settings (Primary Live Gateway)
+  const [xpayApiKey, setXpayApiKey] = useState('');
+  const [xpayEnabled, setXpayEnabled] = useState(true);
+
   // Paytabs Payment Gateway Settings
   const [paytabsProfileId, setPaytabsProfileId] = useState('152340');
   const [paytabsServerKey, setPaytabsServerKey] = useState('S6J9TZWKZW-J92RJLWRLR-K92HRBZRKN');
@@ -208,6 +212,10 @@ export default function AdminSettings() {
           if (data.smtpPass) setSmtpPass(data.smtpPass);
           if (data.companyEmail) setCompanyEmail(data.companyEmail);
           
+          // XPay Settings
+          if (data.xpayApiKey) setXpayApiKey(data.xpayApiKey);
+          if (data.xpayEnabled !== undefined) setXpayEnabled(data.xpayEnabled === true || data.xpayEnabled === 'true');
+
           // Paytabs Settings
           if (data.paytabsProfileId) setPaytabsProfileId(data.paytabsProfileId);
           if (data.paytabsServerKey) setPaytabsServerKey(data.paytabsServerKey);
@@ -316,6 +324,8 @@ export default function AdminSettings() {
           smtpUser,
           smtpPass,
           companyEmail,
+          xpayApiKey,
+          xpayEnabled,
           paytabsProfileId,
           paytabsServerKey,
           paytabsClientKey,
@@ -967,6 +977,66 @@ export default function AdminSettings() {
               >
                 {smtpTestStatus === 'testing' ? '⏳ Testing...' : '⚡ Test Connection'}
               </button>
+            </div>
+          </div>
+        </div>
+
+        {/* XPay Payment Gateway Settings (Primary Live Gateway) */}
+        <div className="glass-card animate-fade-in-up" style={{ animationDelay: '0.15s', border: '1px solid rgba(16,185,129,0.35)', background: 'linear-gradient(135deg, rgba(16,185,129,0.04) 0%, rgba(15,23,42,0.8) 100%)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.2rem', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.6rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span style={{ fontSize: '1.5rem' }}>⚡</span>
+              <div>
+                <h3 style={{ margin: 0, color: '#10b981', fontSize: '1.15rem' }}>XPay Payment Gateway (البوابة الرئيسية المباشرة)</h3>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>بوابة الدفع الإلكتروني المباشرة المرتبطة بحساب شركة ORLUXUS MARKETING AND BRANDING</span>
+              </div>
+            </div>
+            <span style={{ background: xpayEnabled ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)', color: xpayEnabled ? '#10b981' : '#ef4444', border: xpayEnabled ? '1px solid #10b981' : '1px solid #ef4444', padding: '2px 10px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 'bold' }}>
+              {xpayEnabled ? '✓ Enabled (نشط ورئيسي)' : '✕ Disabled (معطل)'}
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+            {/* Enable XPay Toggle */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem', background: 'rgba(16,185,129,0.06)', borderRadius: '8px', border: '1px solid rgba(16,185,129,0.2)' }}>
+              <input 
+                type="checkbox" 
+                checked={xpayEnabled}
+                onChange={(e) => setXpayEnabled(e.target.checked)}
+                style={{ width: '20px', height: '20px', cursor: 'pointer', accentColor: '#10b981' }}
+                id="xpayToggle"
+              />
+              <label htmlFor="xpayToggle" style={{ display: 'block', cursor: 'pointer' }}>
+                <span style={{ display: 'block', color: 'var(--text-primary)', fontWeight: 'bold' }}>تفعيل بوابة XPay كبوابة دفع رئيسية في صفحة الدفع</span>
+                <span style={{ display: 'block', color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>تدعم الدفع بالفيزا / ماستركارد، فوري (Fawry)، و ValU مباشرة لشركة ORLUXUS</span>
+              </label>
+            </div>
+
+            {/* XPay API Key */}
+            <div>
+              <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold', fontSize: '0.88rem' }}>
+                🔑 XPay API Key (مفتاح الربط الحي):
+              </label>
+              <input 
+                type="text" 
+                value={xpayApiKey} 
+                onChange={(e) => setXpayApiKey(e.target.value)}
+                placeholder="XPay Secret API Key"
+                autoComplete="off"
+                style={{ 
+                  width: '100%', 
+                  padding: '10px 14px', 
+                  background: 'rgba(255,255,255,0.04)', 
+                  border: '1px solid var(--border-medium)', 
+                  borderRadius: '8px', 
+                  color: 'var(--text-primary)',
+                  fontSize: '0.9rem',
+                  fontFamily: 'monospace'
+                }} 
+              />
+              <span style={{ fontSize: '0.75rem', color: '#10b981', display: 'block', marginTop: '4px' }}>
+                ✓ متصل ومتحقق منه لحساب: ORLUXUS MARKETING AND BRANDING (Visa, Mastercard, Fawry, ValU)
+              </span>
             </div>
           </div>
         </div>

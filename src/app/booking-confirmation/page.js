@@ -18,7 +18,8 @@ function BookingConfirmationContent() {
   const { locale, t, isReady } = useLanguage();
   const { settings } = useSettings();
   const searchParams = useSearchParams();
-  const urlRef = searchParams.get('ref') || '';
+  const urlRef = searchParams.get('ref') || searchParams.get('orderId') || '';
+  const sessionId = searchParams.get('session_id') || '';
 
   const emergencyPhone = settings?.emergencyPhone || '+201038820014';
   const whatsappPhone = settings?.whatsapp || '+201038820019';
@@ -51,11 +52,21 @@ function BookingConfirmationContent() {
   };
 
   useEffect(() => {
-    if (urlRef) {
-      setRefInput(urlRef);
-      lookupRef(urlRef);
-    }
-  }, [urlRef]);
+    const handleInit = async () => {
+      if (sessionId) {
+        try {
+          await fetch('/api/xpay/webhook?session_id=' + encodeURIComponent(sessionId));
+        } catch (e) {
+          console.error('Error verifying XPay session:', e);
+        }
+      }
+      if (urlRef) {
+        setRefInput(urlRef);
+        lookupRef(urlRef);
+      }
+    };
+    handleInit();
+  }, [urlRef, sessionId]);
 
   const handleSearch = (e) => {
     e.preventDefault();

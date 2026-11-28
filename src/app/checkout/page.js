@@ -127,6 +127,7 @@ function CheckoutContent() {
   const [selectedExtras, setSelectedExtras] = useState({});
   const [specialRequests, setSpecialRequests] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [cancellationAccepted, setCancellationAccepted] = useState(false);
   const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [legalModalTab, setLegalModalTab] = useState('both');
   const [showTermsModal, setShowTermsModal] = useState(false);
@@ -338,8 +339,16 @@ function CheckoutContent() {
       alert(translate('fillAlert'));
       return;
     }
+    if (!cancellationAccepted) {
+      alert(locale === 'ar'
+        ? 'يرجى قراءة وتحديد الموافقة على سياسة الإلغاء والاسترداد الموضحة أعلاه للمتابعة.'
+        : 'Please check and agree to the Cancellation & Refund Policy terms above to proceed.');
+      return;
+    }
     if (!termsAccepted) {
-      alert(translate('termsAlert'));
+      alert(locale === 'ar'
+        ? 'يرجى الموافقة على الشروط والأحكام وسياسة الخصوصية للمتابعة.'
+        : (translate('termsAlert') || 'Please agree to the Terms & Conditions and Policies to proceed.'));
       return;
     }
     // Generate electronic signature when proceeding to payment
@@ -598,6 +607,85 @@ function CheckoutContent() {
     url.searchParams.set('customerLanguage', customerLanguage);
     
     router.push(url.pathname + url.search);
+  };
+
+  // Handle Primary Card Payment through XPay (Visa, Mastercard, Fawry, ValU)
+  const handleXPayPayment = async () => {
+    setIsSimulatingPayment(true);
+    const txId = `xpay-tx-${Date.now()}`;
+    const bookingId = `BK-${txId.replace('xpay-tx-', '')}`;
+    const serviceTitle = locale === 'ar' ? (titleAr || titleEn || 'Travel Excursion') : (titleEn || titleAr || 'Travel Excursion');
+
+    try {
+      // 1. Create booking in pending status
+      await addBooking({
+        id: bookingId,
+        customer: customerName,
+        email: email,
+        phone: phone,
+        whatsapp: whatsapp || phone,
+        service: titleEn || titleAr || 'Travel Excursion',
+        city: searchParams.get('city') || 'شرم الشيخ',
+        agentId: promoDetails ? promoDetails.agentId || null : null,
+        agentName: promoDetails ? promoDetails.agentName : translate('directAgent'),
+        originalAmount: convertedTotal,
+        original_amount: convertedTotal,
+        original_currency: currency,
+        applied_exchange_rate: appliedRate,
+        final_egp_amount: finalEgpAmount,
+        finalAmount: finalEgpAmount,
+        currency: 'EGP',
+        settlement_currency: 'EGP',
+        travelers: travelers,
+        status: 'قيد الانتظار',
+        promoCode: promoDetails ? promoDetails.code : '',
+        paymentType: 'xpay',
+        txId: txId,
+        pickupLocation: pickupLocation,
+        extras: getSelectedExtrasString(),
+        children: children,
+        infants: infants,
+        adultPrice: additionalPersonPrice || basePrice,
+        childPrice: childPrice,
+        infantPrice: infantPrice,
+        specialRequests: specialRequests,
+        customerLanguage: customerLanguage,
+        electronicSignature: electronicSignature,
+        signatureTimestamp: signatureTimestamp
+      });
+
+      // 2. Call XPay create session API
+      const response = await fetch('/api/xpay/create-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: convertedTotal,
+          currency: currency,
+          finalEgpAmount: finalEgpAmount,
+          appliedExchangeRate: appliedRate,
+          customerName: customerName,
+          customerEmail: email,
+          customerPhone: phone,
+          orderId: bookingId,
+          productName: `${serviceTitle} (${bookingId})`,
+          successUrl: `${window.location.origin}/booking-confirmation?status=success&paymentType=xpay&ref=${bookingId}&tx=${txId}&tripId=${tripId}&price=${basePrice}&titleAr=${encodeURIComponent(titleAr)}&titleEn=${encodeURIComponent(titleEn)}&type=${type}&category=${category}&city=${searchParams.get('city')}&originalAmount=${convertedTotal}&originalCurrency=${currency}&egpAmount=${finalEgpAmount}&session_id={CHECKOUT_SESSION_ID}`,
+          cancelUrl: `${window.location.origin}/checkout?status=cancelled&tripId=${tripId}&price=${basePrice}&titleAr=${encodeURIComponent(titleAr)}&type=${type}`
+        })
+      });
+
+      const result = await response.json();
+      setIsSimulatingPayment(false);
+
+      if (result.success && result.paymentUrl) {
+        window.location.href = result.paymentUrl;
+      } else {
+        alert('XPay payment initiation failed: ' + (result.error || 'Unknown error'));
+      }
+    } catch (err) {
+      console.error('Error processing XPay payment:', err);
+      setIsSimulatingPayment(false);
+      alert('An error occurred while connecting to XPay gateway');
+    }
   };
 
   // Handle Card Payment through Paytabs with strict EGP settlement compliance
@@ -2172,8 +2260,9 @@ function CheckoutContent() {
                             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.3rem' }}>
                               <span style={{ fontSize: '0.75rem', background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '6px', padding: '3px 10px', fontWeight: 'bold' }}>💳 Visa</span>
                               <span style={{ fontSize: '0.75rem', background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '6px', padding: '3px 10px', fontWeight: 'bold' }}>💳 Mastercard</span>
-                              <span style={{ fontSize: '0.75rem', background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '6px', padding: '3px 10px', fontWeight: 'bold' }}>💳 American Express</span>
-                              <span style={{ fontSize: '0.75rem', background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '6px', padding: '3px 10px', fontWeight: 'bold' }}>💳 Mada / Meeza</span>
+                              <span style={{ fontSize: '0.75rem', background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '6px', padding: '3px 10px', fontWeight: 'bold' }}>⚡ ValU</span>
+                              <span style={{ fontSize: '0.75rem', background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '6px', padding: '3px 10px', fontWeight: 'bold' }}>🪙 Fawry</span>
+                              <span style={{ fontSize: '0.75rem', background: 'rgba(16,185,129,0.15)', color: '#10b981', border: '1px solid rgba(16,185,129,0.4)', borderRadius: '6px', padding: '3px 10px', fontWeight: 'bold' }}>⚡ XPay Live</span>
                             </div>
 
                             {/* Amount Summary */}
@@ -2183,10 +2272,10 @@ function CheckoutContent() {
                             </div>
                           </div>
 
-                          {/* Pay with Paytabs Button */}
+                          {/* Pay with XPay (Primary Live Gateway) */}
                           <button
                             type="button"
-                            onClick={() => handlePaytabsPayment()}
+                            onClick={() => handleXPayPayment()}
                             disabled={isSimulatingPayment}
                             className="btn btn-primary"
                             style={{
@@ -2195,9 +2284,9 @@ function CheckoutContent() {
                               fontWeight: 'bold',
                               fontSize: '1.05rem',
                               borderRadius: '10px',
-                              background: isSimulatingPayment ? '#333' : 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+                              background: isSimulatingPayment ? '#333' : 'linear-gradient(135deg, #10b981, #059669)',
                               color: '#fff',
-                              boxShadow: '0 4px 18px rgba(37,99,235,0.45)',
+                              boxShadow: '0 4px 18px rgba(16,185,129,0.35)',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -2206,11 +2295,11 @@ function CheckoutContent() {
                             }}
                           >
                             {isSimulatingPayment ? (
-                              <span>{isAr ? '⏳ جارٍ الانتقال لبوابة الدفع الآمنة...' : '⏳ Connecting to Secure Gateway...'}</span>
+                              <span>{isAr ? '⏳ جارٍ الانتقال لبوابة XPay الآمنة...' : '⏳ Connecting to XPay Secure Gateway...'}</span>
                             ) : (
                               <>
                                 <span>🔒</span>
-                                <span>{isAr ? `الانتقال للدفع الآمن بالفيزا (€${totalAmount.toFixed(2)})` : `Proceed to Secure Card Payment (€${totalAmount.toFixed(2)})`}</span>
+                                <span>{isAr ? `الانتقال للدفع الآمن عبر XPay (€${totalAmount.toFixed(2)})` : `Proceed to Secure Payment with XPay (€${totalAmount.toFixed(2)})`}</span>
                               </>
                             )}
                           </button>
@@ -3329,20 +3418,49 @@ function CheckoutContent() {
                 marginTop: '1.2rem',
                 marginBottom: '1rem',
                 padding: '1.1rem 1.25rem',
-                background: 'linear-gradient(135deg, rgba(201, 162, 39, 0.08) 0%, rgba(10, 14, 26, 0.03) 100%)',
-                border: '1.5px solid rgba(201, 162, 39, 0.35)',
+                background: cancellationAccepted 
+                  ? 'linear-gradient(135deg, rgba(34, 197, 94, 0.08) 0%, rgba(201, 162, 39, 0.05) 100%)' 
+                  : 'linear-gradient(135deg, rgba(201, 162, 39, 0.08) 0%, rgba(10, 14, 26, 0.03) 100%)',
+                border: cancellationAccepted 
+                  ? '1.5px solid rgba(34, 197, 94, 0.65)' 
+                  : '1.5px solid rgba(201, 162, 39, 0.35)',
                 borderRadius: '12px',
-                boxShadow: '0 4px 15px rgba(0, 0, 0, 0.04)',
+                boxShadow: cancellationAccepted 
+                  ? '0 4px 15px rgba(34, 197, 94, 0.08)' 
+                  : '0 4px 15px rgba(0, 0, 0, 0.04)',
                 direction: isRtl ? 'rtl' : 'ltr',
-                textAlign: isRtl ? 'right' : 'left'
+                textAlign: isRtl ? 'right' : 'left',
+                transition: 'all 0.25s ease'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  {/* Top Checkbox right next to Policy Title (as circled by user) */}
+                  <label style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.65rem',
+                    cursor: 'pointer',
+                    userSelect: 'none',
+                    margin: 0
+                  }}>
+                    <input
+                      type="checkbox"
+                      id="cancellationPolicyTopCheck"
+                      checked={cancellationAccepted}
+                      onChange={e => setCancellationAccepted(e.target.checked)}
+                      style={{
+                        width: '20px',
+                        height: '20px',
+                        accentColor: 'var(--gold-500)',
+                        cursor: 'pointer',
+                        flexShrink: 0
+                      }}
+                    />
                     <span style={{ fontSize: '1.25rem' }}>📋</span>
-                    <h4 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--gold-600, #c9a227)', fontWeight: '800' }}>
-                      {locale === 'ar' ? 'سياسة الإلغاء والاسترداد — ORLUXUS' : 'Cancellation & Refund Policy — ORLUXUS'}
+                    <h4 style={{ margin: 0, fontSize: '0.98rem', color: cancellationAccepted ? '#15803d' : 'var(--gold-600, #c9a227)', fontWeight: '800' }}>
+                      {locale === 'ar' ? 'أوافق على سياسة الإلغاء والاسترداد — ORLUXUS' : 'Cancellation & Refund Policy — ORLUXUS'}
                     </h4>
-                  </div>
+                  </label>
+
                   <button
                     type="button"
                     onClick={() => {
@@ -3418,21 +3536,27 @@ function CheckoutContent() {
 
                 {/* Checkbox Consent for Cancellation Policy */}
                 <div style={{
-                  marginTop: '0.8rem',
-                  paddingTop: '0.8rem',
-                  borderTop: '1px solid rgba(201, 162, 39, 0.25)'
+                  marginTop: '0.85rem',
+                  paddingTop: '0.75rem',
+                  borderTop: '1px solid rgba(201, 162, 39, 0.25)',
+                  background: cancellationAccepted ? 'rgba(34, 197, 94, 0.08)' : 'rgba(255, 255, 255, 0.65)',
+                  borderRadius: '8px',
+                  padding: '0.65rem 0.85rem',
+                  border: cancellationAccepted ? '1px solid rgba(34, 197, 94, 0.4)' : '1px dashed rgba(201, 162, 39, 0.35)',
+                  transition: 'all 0.2s ease'
                 }}>
                   <label style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.65rem',
                     cursor: 'pointer',
-                    userSelect: 'none'
+                    userSelect: 'none',
+                    margin: 0
                   }}>
                     <input
                       type="checkbox"
-                      checked={termsAccepted}
-                      onChange={e => setTermsAccepted(e.target.checked)}
+                      checked={cancellationAccepted}
+                      onChange={e => setCancellationAccepted(e.target.checked)}
                       style={{
                         width: '18px',
                         height: '18px',
@@ -3441,7 +3565,7 @@ function CheckoutContent() {
                         flexShrink: 0
                       }}
                     />
-                    <span style={{ fontSize: '0.84rem', color: 'var(--text-primary, #1f2937)', fontWeight: '700' }}>
+                    <span style={{ fontSize: '0.86rem', color: cancellationAccepted ? '#15803d' : 'var(--text-primary, #1f2937)', fontWeight: '700' }}>
                       {locale === 'ar'
                         ? 'قرأت وفهمت شروط الإلغاء والاسترداد الموضحة أعلاه وأوافق عليها *'
                         : 'I have read, understood and agree to the Cancellation & Refund Policy terms above *'}
@@ -3559,7 +3683,10 @@ function CheckoutContent() {
       <LegalPoliciesModal
         isOpen={legalModalOpen}
         onClose={() => setLegalModalOpen(false)}
-        onAccept={() => setTermsAccepted(true)}
+        onAccept={() => {
+          setTermsAccepted(true);
+          setCancellationAccepted(true);
+        }}
         customerName={customerName}
         email={email}
         phone={phone}

@@ -6,7 +6,12 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     const [settings, social] = await Promise.all([getSettings(), getSocialMedia()]);
-    return NextResponse.json({ ...settings, ...social }, {
+    const merged = {
+      ...settings,
+      ...social,
+      xpayApiKey: settings?.xpayApiKey || process.env.XPAY_API_KEY || ''
+    };
+    return NextResponse.json(merged, {
       headers: {
         'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
         'Pragma': 'no-cache',
