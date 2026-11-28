@@ -43,6 +43,20 @@ function BookingConfirmationContent() {
         setError(data.error || t('booking.notFound')); 
       } else { 
         setBooking(data); 
+
+        // Auto-guarantee email dispatch if booking is confirmed
+        const statusClean = String(data.status || '').toLowerCase();
+        if (statusClean === 'confirmed' || statusClean === 'مؤكد') {
+          const dispatchedKey = `email_sent_${data.id || targetRef}`;
+          if (typeof window !== 'undefined' && !sessionStorage.getItem(dispatchedKey)) {
+            sessionStorage.setItem(dispatchedKey, 'true');
+            fetch('/api/send-booking-email', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(data)
+            }).catch(err => console.warn('Auto email dispatch ping error:', err));
+          }
+        }
       }
     } catch { 
       setError(t('booking.notFound')); 
@@ -104,6 +118,23 @@ function BookingConfirmationContent() {
   const statusLabel = getStatusLabel(booking?.status);
   const payLabel = getPayMethodLabel(booking?.paymentType);
 
+  const bookingCurrency = (booking?.original_currency || booking?.currency || 'EUR').toUpperCase();
+  const isEgp = bookingCurrency === 'EGP' || bookingCurrency === 'LE';
+  const isUsd = bookingCurrency === 'USD';
+  const isGbp = bookingCurrency === 'GBP';
+  const isSar = bookingCurrency === 'SAR';
+  const isAed = bookingCurrency === 'AED';
+
+  const formatCurrency = (amt) => {
+    const val = Number(amt || 0).toFixed(2);
+    if (isEgp) return isAr ? `${val} ج.م` : `${val} EGP`;
+    if (isUsd) return `$${val}`;
+    if (isGbp) return `£${val}`;
+    if (isSar) return isAr ? `${val} ر.س` : `${val} SAR`;
+    if (isAed) return isAr ? `${val} د.إ` : `${val} AED`;
+    return `€${val}`;
+  };
+
   const finalAmt = Number(booking?.amount || booking?.finalAmount || 0) || 0;
   const originalAmt = Number(booking?.originalAmount || finalAmt) || 0;
   const discountAmt = Number(booking?.discountAmount || 0) || 0;
@@ -129,7 +160,7 @@ function BookingConfirmationContent() {
     { label: isAr ? 'المدينة / الوجهة' : 'City / Destination', value: booking.city || '—' },
     { label: t('booking.date') || 'Scheduled Date', value: booking.date || '—' },
     { label: t('booking.travelers') || 'Travelers', value: travelersDisplay },
-    { label: t('booking.amount') || 'Total Amount', value: '€' + finalAmt.toFixed(2) },
+    { label: t('booking.amount') || 'Total Amount', value: formatCurrency(finalAmt) },
     { label: t('booking.payStatus') || 'Payment Status', value: statusLabel },
     { label: t('booking.payMethod') || 'Payment Method', value: payLabel },
     ...(booking.email ? [{ label: isAr ? 'البريد الإلكتروني' : 'Email Address', value: booking.email }] : []),
@@ -267,9 +298,9 @@ function BookingConfirmationContent() {
 
               {/* Price Breakdown Table */}
               {(finalAmt > 0 || originalAmt > 0 || adultPriceVal > 0 || childPriceVal > 0 || infantPriceVal > 0) && (() => {
-                const effectiveAdultPrice = adultPriceVal > 0 
-                  ? adultPriceVal 
-                  : (numAdults > 0 ? Math.max(0, originalAmt - (numChildren * childPriceVal) - (numInfants * infantPriceVal)) / numAdults : 0);
+                const effectiveAdultPrice = (numAdults > 0 && finalAmt > 0 && (adultPriceVal <= 0 || (adultPriceVal === 1 && finalAmt > 1)))
+                  ? (finalAmt / numAdults)
+                  : (adultPriceVal > 0 ? adultPriceVal : (numAdults > 0 ? Math.max(0, originalAmt - (numChildren * childPriceVal) - (numInfants * infantPriceVal)) / numAdults : 0));
 
                 return (
                   <div style={{ marginBottom: '1.5rem' }}>
@@ -289,23 +320,23 @@ function BookingConfirmationContent() {
                         <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
                           <td style={{ padding: '10px 12px', fontWeight: '600', color: '#0f172a' }}>{booking.service} (Adults)</td>
                           <td style={{ padding: '10px 12px', textAlign: 'center', color: '#475569' }}>{numAdults}</td>
-                          <td style={{ padding: '10px 12px', textAlign: 'right', color: '#475569' }}>€{effectiveAdultPrice.toFixed(2)}</td>
-                          <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '700', color: '#0f172a' }}>€{(numAdults * effectiveAdultPrice).toFixed(2)}</td>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', color: '#475569' }}>{formatCurrency(effectiveAdultPrice)}</td>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '700', color: '#0f172a' }}>{formatCurrency(numAdults * effectiveAdultPrice)}</td>
                         </tr>
                       {numChildren > 0 && (
                         <tr style={{ borderBottom: '1px solid #f1f5f9', background: '#f8f9fa' }}>
                           <td style={{ padding: '10px 12px', fontWeight: '600', color: '#0f172a' }}>Children (2-12 yrs)</td>
                           <td style={{ padding: '10px 12px', textAlign: 'center', color: '#475569' }}>{numChildren}</td>
-                          <td style={{ padding: '10px 12px', textAlign: 'right', color: '#475569' }}>€{childPriceVal.toFixed(2)}</td>
-                          <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '700', color: '#0f172a' }}>€{(numChildren * childPriceVal).toFixed(2)}</td>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', color: '#475569' }}>{formatCurrency(childPriceVal)}</td>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '700', color: '#0f172a' }}>{formatCurrency(numChildren * childPriceVal)}</td>
                         </tr>
                       )}
                       {numInfants > 0 && (
                         <tr style={{ borderBottom: '1px solid #f1f5f9', background: '#f8f9fa' }}>
                           <td style={{ padding: '10px 12px', fontWeight: '600', color: '#0f172a' }}>Infants (under 2)</td>
                           <td style={{ padding: '10px 12px', textAlign: 'center', color: '#475569' }}>{numInfants}</td>
-                          <td style={{ padding: '10px 12px', textAlign: 'right', color: '#475569' }}>€{infantPriceVal.toFixed(2)}</td>
-                          <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '700', color: '#0f172a' }}>€{(numInfants * infantPriceVal).toFixed(2)}</td>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', color: '#475569' }}>{formatCurrency(infantPriceVal)}</td>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '700', color: '#0f172a' }}>{formatCurrency(numInfants * infantPriceVal)}</td>
                         </tr>
                       )}
                       {booking.extrasDetails && Array.isArray(booking.extrasDetails) && booking.extrasDetails.length > 0 ? (
@@ -315,8 +346,8 @@ function BookingConfirmationContent() {
                               🎁 {isAr ? (item.nameAr || item.name) : locale === 'de' ? (item.nameDe || item.nameEn || item.name) : (item.nameEn || item.name)}
                             </td>
                             <td style={{ padding: '10px 12px', textAlign: 'center', color: '#475569' }}>{item.qty || 1}</td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right', color: '#475569' }}>€{Number(item.rate || item.total || 0).toFixed(2)}</td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '700', color: '#0f172a' }}>€{Number(item.total || item.rate || 0).toFixed(2)}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', color: '#475569' }}>{formatCurrency(Number(item.rate || item.total || 0))}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '700', color: '#0f172a' }}>{formatCurrency(Number(item.total || item.rate || 0))}</td>
                           </tr>
                         ))
                       ) : (booking.extras && (() => {
@@ -330,149 +361,30 @@ function BookingConfirmationContent() {
                           <tr style={{ borderBottom: '1px solid #f1f5f9', background: '#fafafb' }}>
                             <td style={{ padding: '10px 12px', fontWeight: '600', color: '#0f172a' }}>🎁 Add-ons: {booking.extras}</td>
                             <td style={{ padding: '10px 12px', textAlign: 'center', color: '#475569' }}>1</td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right', color: '#475569' }}>{extrasCost > 0 ? `€${extrasCost.toFixed(2)}` : '—'}</td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '700', color: '#0f172a' }}>{extrasCost > 0 ? `€${extrasCost.toFixed(2)}` : 'Included'}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', color: '#475569' }}>{extrasCost > 0 ? formatCurrency(extrasCost) : '—'}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '700', color: '#0f172a' }}>{extrasCost > 0 ? formatCurrency(extrasCost) : 'Included'}</td>
                           </tr>
                         );
                       })())}
                       {discountAmt > 0 && (
                         <tr style={{ borderBottom: '1px solid #f1f5f9', background: '#fef2f2' }}>
                           <td colSpan={3} style={{ padding: '10px 12px', color: '#dc2626', fontWeight: '600' }}>🏷 Promo Discount {booking.promoCode ? `(${booking.promoCode})` : ''}</td>
-                          <td style={{ padding: '10px 12px', textAlign: 'right', color: '#dc2626', fontWeight: '700' }}>-€{discountAmt.toFixed(2)}</td>
+                          <td style={{ padding: '10px 12px', textAlign: 'right', color: '#dc2626', fontWeight: '700' }}>-{formatCurrency(discountAmt)}</td>
                         </tr>
                       )}
                       <tr style={{ background: '#0f172a' }}>
                         <td colSpan={3} style={{ padding: '12px', fontWeight: '800', color: '#c9a227', fontSize: '0.9rem' }}>Total</td>
-                        <td style={{ padding: '12px', textAlign: 'right', fontWeight: '900', color: '#c9a227', fontSize: '1.1rem' }}>€{finalAmt.toFixed(2)}</td>
+                        <td style={{ padding: '12px', textAlign: 'right', fontWeight: '900', color: '#c9a227', fontSize: '1.1rem' }}>{formatCurrency(finalAmt)}</td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
               )})()}
 
-              {/* Comprehensive Legal Contract & Digital Signature Agreement */}
-              <div style={{ border: '1.5px solid #d97706', borderRadius: '10px', padding: '1.5rem', marginBottom: '1.5rem', background: '#fffbeb', color: '#0f172a' }}>
-                <div style={{ textAlign: 'center', borderBottom: '1px solid #fde68a', paddingBottom: '10px', marginBottom: '12px' }}>
-                  <h4 style={{ margin: '0 0 4px', fontSize: '1rem', color: '#92400e', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: '900' }}>
-                    {isAr ? '⚖️ اتفاقية خدمات التسويق والوساطة السياحية وتوثيق التوقيع الإلكتروني' : '⚖️ Integrated Tourism Brokerage Agreement & Electronic Signature Record'}
-                  </h4>
-                  <div style={{ fontSize: '0.75rem', color: '#b45309', fontWeight: 'bold' }}>
-                    {isAr ? 'ORLUXUS MARKETING & BRANDING' : 'OFFICIALLY EXECUTED DIGITAL CONTRACT — LAW NO. 15 OF 2004'}
-                  </div>
-                </div>
-
-                {/* Parties Details */}
-                <div style={{ fontSize: '0.8rem', background: '#ffffff', border: '1px solid #fde68a', borderRadius: '6px', padding: '10px', marginBottom: '12px', lineHeight: '1.6' }}>
-                  {isAr ? (
-                    <>
-                      <div><strong>الطرف الأول:</strong> شركة أورلوكسوس للتسويق والوساطة السياحية (ORLUXUS MARKETING &amp; BRANDING) — المقر: Taksim El-Nasr, Hurghada 1, Red Sea Governorate 1966533.</div>
-                      <div><strong>الطرف الثاني (العميل):</strong> {booking.customerName || booking.customer} {booking.email ? `(${booking.email})` : ''} {booking.phone ? `— الهاتف: ${booking.phone}` : ''}.</div>
-                    </>
-                  ) : (
-                    <>
-                      <div><strong>First Party (Company):</strong> ORLUXUS MARKETING &amp; BRANDING — Registered Address: Taksim El-Nasr, Hurghada 1, Red Sea Governorate 1966533, Egypt.</div>
-                      <div><strong>Second Party (Client):</strong> {booking.customerName || booking.customer} {booking.email ? `(${booking.email})` : ''} {booking.phone ? `— Phone: ${booking.phone}` : ''}.</div>
-                    </>
-                  )}
-                </div>
-
-                {/* Electronic Signature Record */}
-                <div style={{ background: '#ffffff', borderRadius: '8px', padding: '12px 14px', border: '1.5px solid #d97706', marginBottom: '12px', fontSize: '0.82rem' }}>
-                  <div style={{ fontWeight: 'bold', color: '#92400e', marginBottom: '8px', fontSize: '0.85rem' }}>
-                    {isAr ? '📝 تفاصيل التوقيع الإلكتروني المعتمد:' : '📝 Verified Digital Signature & Consent Record:'}
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '8px' }}>
-                    <div><span style={{ color: '#64748b' }}>{isAr ? 'اسم الموقع:' : 'Signatory Full Name:'}</span> <strong>{booking.customerName || booking.customer}</strong></div>
-                    <div><span style={{ color: '#64748b' }}>{isAr ? 'البريد الإلكتروني:' : 'Verified Email:'}</span> <strong>{booking.email || '—'}</strong></div>
-                    <div>
-                      <span style={{ color: '#64748b' }}>{isAr ? 'تاريخ ووقت التوقيع:' : 'Signature Timestamp:'}</span>{' '}
-                      <strong>
-                        {(() => {
-                          try {
-                            const dateObj = booking.createdAt?.seconds ? new Date(booking.createdAt.seconds * 1000) : new Date(booking.createdAt || Date.now());
-                            return isNaN(dateObj.getTime()) ? '—' : dateObj.toLocaleString(isAr ? 'ar-EG' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                          } catch {
-                            return '—';
-                          }
-                        })()}
-                      </strong>
-                    </div>
-                    <div><span style={{ color: '#64748b' }}>{isAr ? 'رقم المرجع والمعاملة:' : 'Reference / TX:'}</span> <strong style={{ color: '#d97706' }}>#{booking.ref}</strong></div>
-                  </div>
-                  <div style={{ marginTop: '8px', paddingTop: '6px', borderTop: '1px dashed #e2e8f0', color: '#15803d', fontWeight: 'bold', fontSize: '0.78rem' }}>
-                    {isAr
-                      ? '✓ توقيع إلكتروني ملزم ونافذ قانوناً بموجب المادة (14) من قانون التوقيع الإلكتروني المصري رقم 15 لسنة 2004.'
-                      : '✓ Legally binding electronic signature under Egyptian Electronic Signature Law No. 15 of 2004 (Article 14).'}
-                  </div>
-                </div>
-
-                {/* Full Contract Articles */}
-                <div style={{ fontSize: '0.76rem', color: '#475569', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {isAr ? (
-                    <>
-                      <p style={{ margin: '0 0 6px 0' }}>
-                        <strong>المادة (1) - طبيعة عمل الشركة:</strong> تقر الشركة بأنها منصة تسويق إلكتروني وعلامة تجارية تعمل كوسيط تنظيمي ومسوق للخدمات السياحية والترفيهية بين العملاء ومقدمي الخدمات المرخصين، وتتولى تنظيم الحجوزات والمتابعة وخدمة العملاء.
-                      </p>
-                      <p style={{ margin: '0 0 6px 0' }}>
-                        <strong>المادة (2) - الموافقة الإلكترونية ونفاذ العقد:</strong> بموجب النقر على زر الموافقة وإتمام الحجز والدفع، يُعد ذلك رضاءً وتوقيعاً إلكترونياً صحيحاً ونافذاً ومنتجاً لكافة آثاره القانونية طبقاً لأحكام قانون التوقيع الإلكتروني المصري رقم 15 لسنة 2004 ولا يجوز إنكار حجيته.
-                      </p>
-                      <p style={{ margin: '0 0 6px 0' }}>
-                        <strong>المادة (3) - سياسة الإلغاء والاسترداد:</strong> يخضع الإلغاء والاسترداد للشروط المعلنة عند الحجز، ويتاح الإلغاء المجاني حتى 48 ساعة قبل موعد انطلاق الرحلة طبقاً لأحكام قانون حماية المستهلك رقم 181 لسنة 2018.
-                      </p>
-                      <p style={{ margin: '0 0 6px 0' }}>
-                        <strong>المادة (4) - إقرار المخاطر والسلامة الشخصية:</strong> يقر العميل بعلمه بطبيعة الأنشطة والرحلات، والتزامه الكامل بتعليمات السلامة الصادرة عن المرشدين والمشرفين ومشاركته بمسؤوليته الشخصية.
-                      </p>
-                      <p style={{ margin: '0 0 6px 0' }}>
-                        <strong>المادة (5) - حماية البيانات والخصوصية:</strong> تلتزم الشركة بجمع ومعالجة بيانات العميل في نطاق تنفيذ الحجز وتقديم الخدمة فقط وبأعلى معايير الأمان طبقاً لقانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020.
-                      </p>
-                      <p style={{ margin: '0 0 8px 0' }}>
-                        <strong>المادة (6) - القانون الواجب التطبيق:</strong> تخضع هذه الاتفاقية وتفسر وفقاً لأحكام القوانين السارية في جمهورية مصر العربية، وتختص محاكم القاهرة بفض أي نزاع قد ينشأ عنها في حال تعذر الحل الودي.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <p style={{ margin: '0 0 6px 0' }}>
-                        <strong>Article (1) - Nature of the Company &amp; Scope:</strong> ORLUXUS operates as an electronic marketing platform and organizational broker connecting clients with authorized professional excursion and tour operators.
-                      </p>
-                      <p style={{ margin: '0 0 6px 0' }}>
-                        <strong>Article (2) - Electronic Consent &amp; Binding Effect:</strong> Client consent via digital booking submission constitutes a valid and binding electronic signature under Egyptian Electronic Signature Law No. 15 of 2004 (Article 14).
-                      </p>
-                      <p style={{ margin: '0 0 6px 0' }}>
-                        <strong>Article (3) - Cancellation &amp; Refund Policy:</strong> Free cancellation is granted up to 48 hours prior to the scheduled excursion date in full compliance with Egyptian Consumer Protection Law No. 181 of 2018.
-                      </p>
-                      <p style={{ margin: '0 0 6px 0' }}>
-                        <strong>Article (4) - Safety &amp; Assumption of Risk:</strong> The traveler undertakes to follow all safety guidance from instructors and tour guides and participates under personal responsibility.
-                      </p>
-                      <p style={{ margin: '0 0 6px 0' }}>
-                        <strong>Article (5) - Personal Data Protection:</strong> Personal data is securely processed strictly for reservation fulfillment under Egyptian Personal Data Protection Law No. 151 of 2020.
-                      </p>
-                      <p style={{ margin: '0 0 8px 0' }}>
-                        <strong>Article (6) - Governing Law &amp; Jurisdiction:</strong> This Agreement is governed by the applicable laws of the Arab Republic of Egypt.
-                      </p>
-                      <p style={{ margin: '6px 0 0 0', paddingTop: '6px', borderTop: '1px dashed #fde68a', fontSize: '0.72rem', color: '#92400e', fontStyle: 'italic' }}>
-                        * Note: This Agreement is prepared in the Arabic language. In the event of a translation into any other language, the Arabic version shall prevail in any conflict or dispute. (تكون النسخة العربية هي السائدة عند أي نزاع).
-                      </p>
-                    </>
-                  )}
-                </div>
-
-                {/* Signatures Row */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid #fde68a', fontSize: '0.8rem' }}>
-                  <div>
-                    <span style={{ color: '#64748b', display: 'block', fontSize: '0.72rem' }}>{isAr ? 'توقيع الطرف الأول:' : 'First Party Signature:'}</span>
-                    <strong style={{ color: '#92400e' }}>ORLUXUS MARKETING &amp; BRANDING</strong>
-                  </div>
-                  <div style={{ textAlign: isAr ? 'left' : 'right' }}>
-                    <span style={{ color: '#64748b', display: 'block', fontSize: '0.72rem' }}>{isAr ? 'توقيع الطرف الثاني (العميل):' : 'Second Party Digital Signature:'}</span>
-                    <strong style={{ color: '#15803d' }}>✓ {booking.customerName || booking.customer} [{isAr ? 'توقيع رقمي موثق' : 'Digitally Verified'}]</strong>
-                  </div>
-                </div>
-
-                {/* Emergency Contact Information */}
-                <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px dashed #fde68a', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', fontSize: '0.75rem', color: '#92400e', fontWeight: 'bold' }}>
-                  <span>24/7 Emergency Hotline: {emergencyPhone}</span>
-                  <span>WhatsApp: {whatsappPhone}</span>
-                </div>
+              {/* Support & Contact Quick Bar */}
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '10px 14px', marginBottom: '1.2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '0.8rem', color: '#475569' }}>
+                <span>📞 <strong>24/7 Hotline:</strong> {emergencyPhone}</span>
+                <span>💬 <strong>WhatsApp:</strong> {whatsappPhone}</span>
               </div>
 
               <div style={{ textAlign: 'center', paddingTop: '0.8rem', borderTop: '1px dashed #e2e8f0', fontSize: '0.78rem', color: '#64748b', fontWeight: 'bold' }}>

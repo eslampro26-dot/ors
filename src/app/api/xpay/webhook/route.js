@@ -65,11 +65,54 @@ export async function GET(request) {
 
     const session = await getXPaySession(sessionId);
 
-    // If paid, confirm booking
-    if (session.paymentStatus === 'paid') {
+    // If paid, confirm booking and dispatch email
+    let emailSent = false;
+    if (session.paymentStatus === 'paid' || session.status === 'completed') {
       const orderId = session.metadata?.orderId;
+      const bookingId = orderId || sessionId;
       if (orderId) {
         await updateBookingStatus(orderId, 'Confirmed');
+      }
+
+      try {
+        const allBookings = await getBookings();
+        const matchedBooking = (allBookings || []).find(b =>
+          b.id === bookingId ||
+          b.id === orderId ||
+          b.txId === sessionId ||
+          (b.id && orderId && b.id.includes(orderId))
+        );
+
+        const emailTarget = matchedBooking || {
+          id: orderId || sessionId,
+          customer: session.customerDetails?.name || session.metadata?.customerName || 'Valued Guest',
+          customerName: session.customerDetails?.name || session.metadata?.customerName || 'Valued Guest',
+          email: session.customerDetails?.email || session.metadata?.customerEmail,
+          phone: session.customerDetails?.phone || session.metadata?.customerPhone,
+          service: session.metadata?.productName || 'ORLUXUS Travel Excursion',
+          serviceName: session.metadata?.productName || 'ORLUXUS Travel Excursion',
+          status: 'Confirmed',
+          paymentType: 'xpay',
+          txId: sessionId,
+          finalAmount: session.amountTotal ? (session.amountTotal / 100) : 0,
+          currency: session.currency || 'EGP'
+        };
+
+        if (emailTarget.email) {
+          const emailRes = await sendBookingEmailServer({
+            ...emailTarget,
+            status: 'Confirmed',
+            paymentType: 'xpay',
+            txId: sessionId || emailTarget.txId,
+            serviceName: emailTarget.service || emailTarget.serviceName,
+            customerName: emailTarget.customer || emailTarget.customerName,
+            finalAmount: emailTarget.finalAmount || (session.amountTotal ? session.amountTotal / 100 : 0)
+          });
+          emailSent = !!emailRes?.success;
+          console.log('[XPay GET Webhook] Email dispatch result:', emailRes);
+        }
+      } catch (mailErr) {
+        console.error('[XPay GET Webhook] Failed to send email confirmation:', mailErr);
       }
     }
 
