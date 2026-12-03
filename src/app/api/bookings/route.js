@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getBookings, addBooking, updateBookingStatus, deleteBooking } from '@/lib/db';
+import { updateBookingCommissionPayout } from '@/lib/db.firebase';
 import { getCookieFromRequest, verifyAgentToken } from '@/lib/auth';
 import { sendBookingEmailServer } from '@/lib/serverEmail';
 
@@ -51,8 +52,17 @@ export async function POST(request) {
 
 export async function PUT(request) {
   try {
-    const { id, status, sendEmail } = await request.json();
-    if (!id || !status) return NextResponse.json({ error: 'Missing id or status' }, { status: 400 });
+    const { id, status, sendEmail, commissionPayoutStatus } = await request.json();
+    if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+
+    if (commissionPayoutStatus !== undefined) {
+      const payoutRes = await updateBookingCommissionPayout(id, commissionPayoutStatus);
+      if (!status) {
+        return NextResponse.json({ success: !!payoutRes });
+      }
+    }
+
+    if (!status) return NextResponse.json({ error: 'Missing id or status' }, { status: 400 });
     
     const result = await updateBookingStatus(id, status);
     

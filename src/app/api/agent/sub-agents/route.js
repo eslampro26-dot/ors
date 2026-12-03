@@ -27,11 +27,22 @@ export async function POST(request) {
 
     const cleanUsername = username.trim().toLowerCase();
 
-    // Verify username uniqueness
+    // Verify username, password, and promo code uniqueness
     const agents = await getAgents();
     const isTaken = (agents || []).some(a => a.username?.toLowerCase() === cleanUsername);
     if (isTaken) {
-      return NextResponse.json({ error: 'اسم المستخدم هذا محجوز مسبقاً! الرجاء اختيار اسم مستخدم آخر.' }, { status: 400 });
+      return NextResponse.json({ error: 'Username is already taken! Please choose another username.' }, { status: 400 });
+    }
+    const isPassTaken = (agents || []).some(a => a.password && String(a.password) === String(password));
+    if (isPassTaken) {
+      return NextResponse.json({ error: 'Password is already in use! Please choose a unique password.' }, { status: 400 });
+    }
+    if (promoCode && promoCode.trim()) {
+      const cleanPromoCheck = promoCode.trim().toUpperCase();
+      const promoTaken = (agents || []).some(a => Array.isArray(a.promoCodes) && a.promoCodes.some(c => String(c || '').toUpperCase() === cleanPromoCheck));
+      if (promoTaken) {
+        return NextResponse.json({ error: `Promo code "${cleanPromoCheck}" already exists!` }, { status: 400 });
+      }
     }
 
     // Add sub-agent

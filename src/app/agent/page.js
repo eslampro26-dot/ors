@@ -66,38 +66,43 @@ export default function AgentDashboard() {
         ? rawTier
         : (rawTier === 'ذهبي' ? 'gold' : (rawTier === 'فضي' ? 'silver' : (rawTier === 'بلاتيني' ? 'platinum' : 'bronze')));
       
-      const currentTierData = tierConfig[agentTierKey] || tierConfig.bronze;
-      const commissionRate = (tierCommissions && tierCommissions[agentTierKey]) ? Number(tierCommissions[agentTierKey]) : currentTierData.commission;
-      const totalCommission = totalSales * (commissionRate / 100);
-      setAvailableBalance(totalCommission);
+      // Per-service commissions summed from each active booking's tier rate
+      const totalCommission = activeBookings.reduce((sum, b) => sum + (Number(b.serviceCommissionAmount) || 0), 0);
+      const transferredCommission = activeBookings
+        .filter(b => b.commissionPayoutStatus === 'transferred')
+        .reduce((sum, b) => sum + (Number(b.serviceCommissionAmount) || 0), 0);
+      const processingCommission = Math.max(0, totalCommission - transferredCommission);
+      setAvailableBalance(processingCommission);
 
-      // Target sales progress dynamic by tier
-      const targetSales = agentTierKey === 'bronze' ? 48000 : (agentTierKey === 'silver' ? 96000 : 150000);
+      // Target sales progress dynamic by tier / custom annual target
+      const targetSales = Number(agent?.annualTarget) || (agentTierKey === 'bronze' ? 48000 : (agentTierKey === 'silver' ? 96000 : 150000));
       const targetTrx = agentTierKey === 'bronze' ? 960 : (agentTierKey === 'silver' ? 1920 : 3000);
       setSalesProgress(Math.min(100, Math.round((totalSales / targetSales) * 100)));
       setTrxProgress(Math.min(100, Math.round((transactionCount / targetTrx) * 100)));
 
       // KPI cards
       setKpis([
-        { label: 'الرصيد المتاح للسحب', value: `€${totalCommission.toLocaleString(undefined, { maximumFractionDigits: 2 })}`, target: `عمولة ${commissionRate}%`, icon: '◆', colorClass: styles.kpiCardGold, trend: 'متاح' },
-        { label: 'إجمالي المبيعات النشطة', value: `€${totalSales.toLocaleString()}`, target: `الهدف: €${targetSales.toLocaleString()}`, icon: '▲', colorClass: styles.kpiCardOcean, trend: `${salesProgress}%` },
-        { label: 'إجمالي الحجوزات', value: allBookings.length.toString(), target: `${newBookings.length} جديد · ${confirmedBookings.length} مؤكد`, icon: '▣', colorClass: styles.kpiCardEmerald, trend: `${cancelledBookings.length} ملغي` },
-        { label: 'شركاء نشطين تحتي', value: activeSubAgentsCount.toString(), target: 'شجرة تسويقية', icon: '◉', colorClass: styles.kpiCardCoral, trend: `+${activeSubAgentsCount}` },
+        { label: 'Processing Commissions', value: `€${processingCommission.toLocaleString(undefined, { maximumFractionDigits: 2 })}`, target: `Transferred: €${transferredCommission.toFixed(2)}`, icon: '◆', colorClass: styles.kpiCardGold, trend: 'Per-Service' },
+        { label: 'Total Active Sales', value: `€${totalSales.toLocaleString()}`, target: `Annual Target: €${targetSales.toLocaleString()}`, icon: '▲', colorClass: styles.kpiCardOcean, trend: `${Math.min(100, Math.round((totalSales / targetSales) * 100))}%` },
+        { label: 'Total Bookings', value: allBookings.length.toString(), target: `${newBookings.length} New · ${confirmedBookings.length} Confirmed`, icon: '▣', colorClass: styles.kpiCardEmerald, trend: `${cancelledBookings.length} Cancelled` },
+        { label: 'Active Sub-Partners', value: activeSubAgentsCount.toString(), target: 'Partner Network', icon: '◉', colorClass: styles.kpiCardCoral, trend: `+${activeSubAgentsCount}` },
       ]);
 
-      // Recent transactions (latest 5)
+      // Recent transactions (latest 10)
       const recent = [...allBookings]
         .sort((a, b) => new Date(b.date) - new Date(a.date))
-        .slice(0, 5)
+        .slice(0, 10)
         .map(b => {
           const amt = Number(b.finalAmount) || Number(b.amount) || Number(b.originalAmount) || 0;
+          const comm = Number(b.serviceCommissionAmount) || 0;
           return {
             id: b.id,
             date: b.date,
             service: b.service,
             customer: b.customer || '—',
             amount: `€${amt.toLocaleString()}`,
-            commission: `€${(amt * (commissionRate / 100)).toFixed(2)}`,
+            commission: `€${comm.toFixed(2)} (${b.serviceCommissionRate ?? 0}%)`,
+            payoutStatus: b.commissionPayoutStatus === 'transferred' ? 'transferred' : 'processing',
             status: b.status,
           };
         });
@@ -357,12 +362,21 @@ export default function AgentDashboard() {
 
             <div className={styles.progressItem}>
               <div className={styles.progressLabel}>
-                <span className={styles.progressText}>الهدف المالي السنوي</span>
-                <span className={styles.progressNumbers}>€{(currentAgent?.sales || 0).toLocaleString()} / €96,000</span>
+                <span className={styles.progressText}>Annual Sales Target</span>
+                <span className={styles.progressNumbers}>€{(currentAgent?.sales || 0).toLocaleString()} / €{(currentAgent?.annualTarget || 96000).toLocaleString()}</span>
               </div>
               <div className={styles.progressTrack}>
                 <div className={styles.progressFill} style={{ width:`${salesProgress}%` }}></div>
               </div>
+            </div>
+            <div style={{ padding: '0.85rem 1rem', borderRadius: '10px', background: currentAgent?.annualBonusTransferred ? 'rgba(16,185,129,0.1)' : 'rgba(245,158,11,0.08)', border: currentAgent?.annualBonusTransferred ? '1px solid rgba(16,185,129,0.4)' : '1px solid rgba(245,158,11,0.35)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.6rem', flexWrap: 'wrap', gap: '8px' }}>
+              <div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)' }}>🏆 Year-End Annual Bonus</div>
+                <strong style={{ fontSize: '1.1rem', color: 'var(--gold-400)' }}>€{(currentAgent?.annualBonusAmount || 2500).toLocaleString()}</strong>
+              </div>
+              <span style={{ padding: '4px 10px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: '700', background: currentAgent?.annualBonusTransferred ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.2)', color: currentAgent?.annualBonusTransferred ? '#10b981' : '#f59e0b' }}>
+                {currentAgent?.annualBonusTransferred ? '✅ Transferred' : '⏳ Pending Year-End'}
+              </span>
             </div>
             <div className={styles.progressItem}>
               <div className={styles.progressLabel}>
@@ -392,13 +406,14 @@ export default function AgentDashboard() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th>رقم الحجز</th>
-                <th>التاريخ</th>
-                <th>العميل</th>
-                <th>الخدمة</th>
-                <th>القيمة</th>
-                <th>عمولتي</th>
-                <th>الحالة</th>
+                <th>Booking Ref</th>
+                <th>Date</th>
+                <th>Customer</th>
+                <th>Service</th>
+                <th>Amount</th>
+                <th>Service Commission</th>
+                <th>Commission Payout</th>
+                <th>Booking Status</th>
               </tr>
             </thead>
             <tbody>
@@ -411,7 +426,12 @@ export default function AgentDashboard() {
                   <td className={styles.amountCell}>{trx.amount}</td>
                   <td className={styles.amountCell} style={{ color:'var(--emerald-400)' }}>{trx.commission}</td>
                   <td>
-                    <span className={`${styles.statusBadge} ${trx.status === 'مكتمل' || trx.status === 'مؤكد' ? styles.statusComplete : trx.status === 'ملغي' ? styles.statusCancelled : styles.statusPending}`}>
+                    <span style={{ padding: '3px 8px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: '700', background: trx.payoutStatus === 'transferred' ? 'rgba(16,185,129,0.16)' : 'rgba(245,158,11,0.14)', color: trx.payoutStatus === 'transferred' ? '#10b981' : '#f59e0b' }}>
+                      {trx.payoutStatus === 'transferred' ? '✅ Transferred' : '⏳ Processing'}
+                    </span>
+                  </td>
+                  <td>
+                    <span className={`${styles.statusBadge} ${trx.status === 'مكتمل' || trx.status === 'مؤكد' || trx.status === 'Confirmed' || trx.status === 'Completed' ? styles.statusComplete : trx.status === 'ملغي' || trx.status === 'Cancelled' ? styles.statusCancelled : styles.statusPending}`}>
                       {trx.status}
                     </span>
                   </td>

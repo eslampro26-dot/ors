@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getCookieFromRequest, verifyAgentToken } from '@/lib/auth';
-import { getBookings, getAgents, getAgentById, getAgentByUsername, getPromoCodes, getSettings } from '@/lib/db';
+import { getBookings, getAgents, getAgentById, getAgentByUsername, getPromoCodes, getSettings, getAllTrips, getPackages } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/agent/dashboard
- * Returns the current agent's bookings, stats, sub-agents count, promo codes, and admin tier settings.
- * Requires a valid agent_session HttpOnly cookie.
+ * Returns the current agent's bookings (enriched with per-service 3-tier commission & payout status),
+ * stats, sub-agents count, promo codes, and annual target bonus info.
  */
 export async function GET(request) {
   try {
@@ -18,7 +18,6 @@ export async function GET(request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Fetch agent - prefer unique ID lookup + username verification
     let agent = null;
     if (payload.id) {
       try {
@@ -42,15 +41,15 @@ export async function GET(request) {
 
     const agentId = agent.id;
 
-    // Fetch data in parallel
-    const [allBookings, allAgents, allPromoCodes, settings] = await Promise.all([
+    const [allBookings, allAgents, allPromoCodes, settings, allTrips, allPackages] = await Promise.all([
       getBookings(),
       getAgents(),
       getPromoCodes().catch(() => []),
       getSettings().catch(() => ({})),
+      getAllTrips().catch(() => []),
+      getPackages().catch(() => []),
     ]);
 
-    // Build merged promo codes for this agent (case-insensitive)
     const agentPromoCodesFromDb = (allPromoCodes || [])
       .filter(pc => String(pc.agentId) === String(agentId))
       .map(pc => (pc.code || '').toUpperCase());
@@ -60,22 +59,67 @@ export async function GET(request) {
       ...agentPromoCodesFromDb,
     ]));
 
-    // Match bookings by agentId OR promo code (case-insensitive)
-    const myBookings = (allBookings || []).filter(b => {
+    const myBookingsRaw = (allBookings || []).filter(b => {
       const byAgentId = b.agentId && (String(b.agentId) === String(agentId) || String(b.agentId) === String(agent.id));
       const byPromo = b.promoCode && mergedPromoCodes.includes(String(b.promoCode).toUpperCase());
       return byAgentId || byPromo;
     });
 
-    // Count active sub-agents
+    // Determine partner tier index: bronze -> 1, silver -> 2, gold/platinum -> 3
+    const rawTier = String(agent.tier || 'bronze').trim().toLowerCase();
+    const tierKey = ['bronze', 'silver', 'gold', 'platinum'].includes(rawTier) ? rawTier : 'bronze';
+    const tierNum = tierKey === 'bronze' ? 1 : tierKey === 'silver' ? 2 : 3;
+
+    const servicesList = [...(allTrips || []), ...(allPackages || [])];
+    const findServiceForBooking = (b) => {
+      if (b.tripId) {
+        const byId = servicesList.find(s => String(s.id) === String(b.tripId));
+        if (byId) return byId;
+      }
+      const bSvc = String(b.service || '').trim().toLowerCase();
+      if (!bSvc) return null;
+      return servicesList.find(s =>
+        String(s.titleEn || '').trim().toLowerCase() === bSvc ||
+        String(s.titleAr || '').trim().toLowerCase() === bSvc ||
+        bSvc.includes(String(s.titleEn || '___').trim().toLowerCase())
+      ) || null;
+    };
+
+    const myBookings = myBookingsRaw.map(b => {
+      const svc = findServiceForBooking(b);
+      let rate = 0;
+      if (svc) {
+        if (tierNum === 1) rate = Number(svc.commissionTier1 ?? 10);
+        else if (tierNum === 2) rate = Number(svc.commissionTier2 ?? 15);
+        else rate = Number(svc.commissionTier3 ?? 20);
+      } else {
+        const fallbackMap = settings.tierCommissions || { bronze: 10, silver: 15, gold: 20, platinum: 25 };
+        rate = Number(fallbackMap[tierKey] ?? 10);
+      }
+      const amt = Number(b.finalAmount) || Number(b.amount) || Number(b.originalAmount) || 0;
+      const calcCommission = Number(b.serviceCommissionAmount ?? (amt * (rate / 100)));
+      return {
+        ...b,
+        serviceCommissionRate: Number(b.serviceCommissionRate ?? rate),
+        serviceCommissionAmount: Number(calcCommission.toFixed(2)),
+        commissionPayoutStatus: b.commissionPayoutStatus === 'transferred' ? 'transferred' : 'processing'
+      };
+    });
+
     const activeSubAgents = (allAgents || []).filter(
-      a => String(a.parentId) === String(agentId) && a.status === 'نشط'
+      a => String(a.parentId) === String(agentId) && (a.status === 'نشط' || a.status === 'Active')
     ).length;
 
     const { password, ...safeAgent } = agent;
 
     const response = NextResponse.json({
-      agent: { ...safeAgent, promoCodes: mergedPromoCodes },
+      agent: {
+        ...safeAgent,
+        promoCodes: mergedPromoCodes,
+        annualTarget: Number(agent.annualTarget ?? (tierKey === 'bronze' ? 48000 : tierKey === 'silver' ? 96000 : 150000)),
+        annualBonusAmount: Number(agent.annualBonusAmount ?? (tierKey === 'bronze' ? 1000 : tierKey === 'silver' ? 2500 : 5000)),
+        annualBonusTransferred: Boolean(agent.annualBonusTransferred),
+      },
       bookings: myBookings,
       activeSubAgentsCount: activeSubAgents,
       tierCommissions: settings.tierCommissions || null,

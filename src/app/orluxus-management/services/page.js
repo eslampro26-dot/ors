@@ -87,6 +87,9 @@ export default function AdminServices() {
     economyAdditionalPersonPrice: '',
     businessAdditionalPersonPrice: '',
     vipAdditionalPersonPrice: '',
+    commissionTier1: '10',
+    commissionTier2: '15',
+    commissionTier3: '20',
     duration: 'Full Day',
     category: '',
     city: '',
@@ -385,6 +388,9 @@ export default function AdminServices() {
       economyAdditionalPersonPrice: String(trip.economyAdditionalPersonPrice || trip.additionalPersonPrice || ''),
       businessAdditionalPersonPrice: String(trip.businessAdditionalPersonPrice || ''),
       vipAdditionalPersonPrice: String(trip.vipAdditionalPersonPrice || ''),
+      commissionTier1: String(trip.commissionTier1 ?? '10'),
+      commissionTier2: String(trip.commissionTier2 ?? '15'),
+      commissionTier3: String(trip.commissionTier3 ?? '20'),
       duration: trip.duration || 'Full Day',
       category: catId,
       city: cityId,
@@ -558,6 +564,9 @@ export default function AdminServices() {
         businessInfantPrice: useTierPrices ? (parseFloat(businessInfantPrice) || 0) : 0,
         vipInfantPrice: useTierPrices ? (parseFloat(vipInfantPrice) || 0) : 0,
         additionalPersonPrice: parseFloat(additionalPersonPrice) || 0,
+        commissionTier1: parseFloat(formData.commissionTier1) || 0,
+        commissionTier2: parseFloat(formData.commissionTier2) || 0,
+        commissionTier3: parseFloat(formData.commissionTier3) || 0,
         economyAdditionalPersonPrice: useTierPrices ? (parseFloat(economyAdditionalPersonPrice) || parseFloat(additionalPersonPrice) || 0) : (parseFloat(additionalPersonPrice) || 0),
         businessAdditionalPersonPrice: useTierPrices ? (parseFloat(businessAdditionalPersonPrice) || 0) : 0,
         vipAdditionalPersonPrice: useTierPrices ? (parseFloat(vipAdditionalPersonPrice) || 0) : 0,
@@ -791,6 +800,9 @@ export default function AdminServices() {
           businessInfantPrice: useTierPrices ? (parseFloat(businessInfantPrice) || 0) : 0,
           vipInfantPrice: useTierPrices ? (parseFloat(vipInfantPrice) || 0) : 0,
           additionalPersonPrice: parseFloat(additionalPersonPrice) || 0,
+        commissionTier1: parseFloat(formData.commissionTier1) || 0,
+        commissionTier2: parseFloat(formData.commissionTier2) || 0,
+        commissionTier3: parseFloat(formData.commissionTier3) || 0,
           economyAdditionalPersonPrice: useTierPrices ? (parseFloat(economyAdditionalPersonPrice) || parseFloat(additionalPersonPrice) || 0) : (parseFloat(additionalPersonPrice) || 0),
           businessAdditionalPersonPrice: useTierPrices ? (parseFloat(businessAdditionalPersonPrice) || 0) : 0,
           vipAdditionalPersonPrice: useTierPrices ? (parseFloat(vipAdditionalPersonPrice) || 0) : 0,
@@ -1651,6 +1663,60 @@ export default function AdminServices() {
               {/* Special Requests */}
               {modalType === 'trip' && (
                 <>
+                  {/* 3-Tier Partner Commission Rates */}
+                  <div style={{ padding: '1rem', background: 'rgba(16,185,129,0.06)', borderRadius: '10px', border: '1px solid rgba(16,185,129,0.3)', marginTop: '0.8rem' }}>
+                    <h4 style={{ margin: '0 0 0.35rem 0', color: '#10b981', fontSize: '0.95rem' }}>
+                      💼 Partner Commission Rates by Tier (%)
+                    </h4>
+                    <p style={{ margin: '0 0 0.8rem 0', fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
+                      Set fixed commission % per service for each of the 3 partner tiers (credited upon confirmed &amp; paid bookings).
+                    </p>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.8rem' }}>
+                      <div className={styles.formGroup} style={{ margin: 0 }}>
+                        <label style={{ fontSize: '0.82rem', color: '#fb923c' }}>🥉 Tier 1 (Bronze %)</label>
+                        <input
+                          type="number"
+                          name="commissionTier1"
+                          value={formData.commissionTier1}
+                          onChange={handleInputChange}
+                          placeholder="e.g. 10"
+                          className={styles.input}
+                          min="0"
+                          max="100"
+                          step="0.5"
+                        />
+                      </div>
+                      <div className={styles.formGroup} style={{ margin: 0 }}>
+                        <label style={{ fontSize: '0.82rem', color: '#94a3b8' }}>🥈 Tier 2 (Silver %)</label>
+                        <input
+                          type="number"
+                          name="commissionTier2"
+                          value={formData.commissionTier2}
+                          onChange={handleInputChange}
+                          placeholder="e.g. 15"
+                          className={styles.input}
+                          min="0"
+                          max="100"
+                          step="0.5"
+                        />
+                      </div>
+                      <div className={styles.formGroup} style={{ margin: 0 }}>
+                        <label style={{ fontSize: '0.82rem', color: '#fbbf24' }}>🥇 Tier 3 (Gold / VIP %)</label>
+                        <input
+                          type="number"
+                          name="commissionTier3"
+                          value={formData.commissionTier3}
+                          onChange={handleInputChange}
+                          placeholder="e.g. 20"
+                          className={styles.input}
+                          min="0"
+                          max="100"
+                          step="0.5"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
                   <div className={styles.formGroup} style={{ marginTop: '1rem' }}>
                     <label style={{ color: 'var(--gold-400)', fontWeight: 'bold' }}>
                       📜 Custom Cancellation & Refund Policy (Optional - shown at checkout)

@@ -31,6 +31,9 @@ export default function AdminAgents() {
   const [newAgentPhoto, setNewAgentPhoto] = useState('');
   const [newAgentJoinDate, setNewAgentJoinDate] = useState(new Date().toISOString().split('T')[0]);
   const [newAgentPromoDiscount, setNewAgentPromoDiscount] = useState(10);
+  const [newAgentAnnualTarget, setNewAgentAnnualTarget] = useState('96000');
+  const [newAgentAnnualBonus, setNewAgentAnnualBonus] = useState('2500');
+  const [newAgentAnnualTransferred, setNewAgentAnnualTransferred] = useState(false);
   
   // Details Modal State
   const [selectedAgentDetails, setSelectedAgentDetails] = useState(null);
@@ -82,6 +85,9 @@ export default function AdminAgents() {
     setNewAgentPartnerId(agent.partnerId || '');
     setNewAgentPhoto(agent.photo || '');
     setNewAgentJoinDate(agent.joinDate || new Date().toISOString().split('T')[0]);
+    setNewAgentAnnualTarget(String(agent.annualTarget ?? 96000));
+    setNewAgentAnnualBonus(String(agent.annualBonusAmount ?? 2500));
+    setNewAgentAnnualTransferred(Boolean(agent.annualBonusTransferred));
     setIsModalOpen(true);
   };
 
@@ -111,18 +117,39 @@ export default function AdminAgents() {
     }
 
     try {
-      // Verify username is unique (excluding the agent itself if editing)
+      // Verify username, password, and promo code uniqueness
       const isTaken = agents.some(a => 
         a.username.toLowerCase() === newAgentUsername.trim().toLowerCase() && 
         (!editingAgent || String(a.id) !== String(editingAgent.id))
       );
       if (isTaken) {
-        alert('This username is already taken! Please choose a different username.');
+        alert('❌ This username is already taken! Duplicate usernames are not allowed.');
         return;
       }
 
-      const parentIdParsed = parentAgentId ? parseInt(parentAgentId, 10) : null;
+      const isPassTaken = agents.some(a =>
+        a.password && a.password === newAgentPassword &&
+        (!editingAgent || String(a.id) !== String(editingAgent.id))
+      );
+      if (isPassTaken) {
+        alert('❌ This password is already in use by another partner! Please choose a unique password.');
+        return;
+      }
+
       const cleanPromo = newAgentPromo.trim().toUpperCase();
+      if (cleanPromo) {
+        const isPromoTaken = agents.some(a =>
+          Array.isArray(a.promoCodes) &&
+          a.promoCodes.some(c => String(c || '').trim().toUpperCase() === cleanPromo) &&
+          (!editingAgent || String(a.id) !== String(editingAgent.id))
+        );
+        if (isPromoTaken) {
+          alert(`❌ Promo code "${cleanPromo}" already exists! Duplicate promo codes are not allowed.`);
+          return;
+        }
+      }
+
+      const parentIdParsed = parentAgentId ? parseInt(parentAgentId, 10) : null;
 
       const agentData = {
         name: newAgentName,
@@ -139,6 +166,9 @@ export default function AdminAgents() {
         partnerId: newAgentPartnerId || `PRT-${Date.now().toString().slice(-6)}`,
         photo: newAgentPhoto,
         joinDate: newAgentJoinDate,
+        annualTarget: Number(newAgentAnnualTarget) || 96000,
+        annualBonusAmount: Number(newAgentAnnualBonus) || 2500,
+        annualBonusTransferred: Boolean(newAgentAnnualTransferred),
       };
 
       if (editingAgent) {
@@ -512,6 +542,17 @@ export default function AdminAgents() {
                           </button>
                           <button 
                             className={styles.actionBtn} 
+                            onClick={async () => {
+                              await updateAgent(agent.id, { annualBonusTransferred: !agent.annualBonusTransferred });
+                              await loadData();
+                            }}
+                            title="Toggle Annual Year-End Bonus Transfer Status"
+                            style={{ padding: '2px 6px', fontSize: '0.72rem', color: agent.annualBonusTransferred ? '#10b981' : '#f59e0b', borderColor: agent.annualBonusTransferred ? 'rgba(16,185,129,0.4)' : 'rgba(245,158,11,0.4)' }}
+                          >
+                            {agent.annualBonusTransferred ? '✅ Bonus Paid' : '⏳ Bonus Pending'}
+                          </button>
+                          <button 
+                            className={styles.actionBtn} 
                             onClick={() => handleEditAgentClick(agent)}
                             title="Edit Agent Data"
                             style={{ padding: '2px 6px', fontSize: '0.75rem', color: 'var(--gold-400)', borderColor: 'rgba(251,191,36,0.3)' }}
@@ -707,6 +748,41 @@ export default function AdminAgents() {
                     ))}
                   </select>
                 </div>
+              </div>
+
+              {/* Annual Sales Target & Year-End Bonus */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', padding: '0.85rem', background: 'rgba(16,185,129,0.06)', borderRadius: '8px', border: '1px solid rgba(16,185,129,0.25)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                  <label style={{ fontSize: 'var(--font-size-sm)', fontWeight: 'bold', color: '#10b981' }}>🎯 Annual Sales Target (€)</label>
+                  <input
+                    type="number"
+                    value={newAgentAnnualTarget}
+                    onChange={(e) => setNewAgentAnnualTarget(e.target.value)}
+                    placeholder="96000"
+                    min="0"
+                    style={{ padding: '0.7rem 0.9rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-medium)', background: 'var(--bg-primary)', color: 'var(--text-primary)', outline: 'none' }}
+                  />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                  <label style={{ fontSize: 'var(--font-size-sm)', fontWeight: 'bold', color: '#fbbf24' }}>🏆 Annual Year-End Bonus (€)</label>
+                  <input
+                    type="number"
+                    value={newAgentAnnualBonus}
+                    onChange={(e) => setNewAgentAnnualBonus(e.target.value)}
+                    placeholder="2500"
+                    min="0"
+                    style={{ padding: '0.7rem 0.9rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-medium)', background: 'var(--bg-primary)', color: 'var(--text-primary)', outline: 'none' }}
+                  />
+                </div>
+                <label style={{ gridColumn: 'span 2', display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: '600' }}>
+                  <input
+                    type="checkbox"
+                    checked={newAgentAnnualTransferred}
+                    onChange={(e) => setNewAgentAnnualTransferred(e.target.checked)}
+                    style={{ width: '16px', height: '16px', accentColor: '#10b981' }}
+                  />
+                  <span>✅ Mark Annual Year-End Bonus as Transferred to Partner</span>
+                </label>
               </div>
 
               {/* Profile Photo */}

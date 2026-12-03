@@ -242,6 +242,27 @@ export default function AdminBookings() {
     }
   };
 
+  const handleToggleCommissionPayout = async (booking) => {
+    const nextStatus = booking.commissionPayoutStatus === 'transferred' ? 'processing' : 'transferred';
+    setActionLoading(true);
+    try {
+      const res = await fetch('/api/bookings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: booking.id, commissionPayoutStatus: nextStatus })
+      });
+      if (res.ok) {
+        await loadBookings();
+      } else {
+        alert('Failed to update commission payout status');
+      }
+    } catch (e) {
+      alert('Error updating commission payout status');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   // Print Digital Agreement
   const handlePrintAgreement = async (booking) => {
     // 1. Fetch custom terms from settings BEFORE opening popup window
@@ -1032,6 +1053,27 @@ export default function AdminBookings() {
                             }}
                           >
                             📎 Receipt
+                          </button>
+                        )}
+                        {(booking.agentId || booking.promoCode) && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleCommissionPayout(booking)}
+                            disabled={actionLoading}
+                            title="Toggle Partner Service Commission Transfer Status"
+                            style={{
+                              padding: '5px 9px',
+                              background: booking.commissionPayoutStatus === 'transferred' ? 'rgba(16,185,129,0.18)' : 'rgba(245,158,11,0.15)',
+                              color: booking.commissionPayoutStatus === 'transferred' ? '#10b981' : '#f59e0b',
+                              border: booking.commissionPayoutStatus === 'transferred' ? '1px solid #10b981' : '1px solid rgba(245,158,11,0.5)',
+                              borderRadius: '6px',
+                              cursor: 'pointer',
+                              fontSize: '0.75rem',
+                              fontWeight: 'bold',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            {booking.commissionPayoutStatus === 'transferred' ? '✅ Comm. Transferred' : '⏳ Transfer Comm.'}
                           </button>
                         )}
 

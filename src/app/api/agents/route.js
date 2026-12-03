@@ -1,18 +1,16 @@
 import { NextResponse } from 'next/server';
-import { getAgents, addAgent, updateAgent, deleteAgent, saveAgents } from '@/lib/db';
-
+import { getAgents, addAgent, updateAgent, deleteAgent, saveAgents, getPromoCodes } from '@/lib/db';
 
 /**
- * Fixes [C-4]: All API routes now require admin authentication.
- * Requests must include a valid admin_session cookie OR x-api-secret header.
+ * Agents API
+ * Enforces strict uniqueness on username, password, and promoCodes.
  */
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request) {
+export async function GET() {
   try {
     const agents = await getAgents();
-    // Strip passwords before sending to client (C-2 mitigation)
     const safe = agents.map(({ password, ...rest }) => rest);
     return NextResponse.json(safe);
   } catch (e) {
@@ -20,13 +18,60 @@ export async function GET(request) {
   }
 }
 
+async function checkAgentDuplicates(body, excludeId = null) {
+  const [agents, promoCodes] = await Promise.all([
+    getAgents().catch(() => []),
+    getPromoCodes().catch(() => [])
+  ]);
+
+  const others = (agents || []).filter(a => !excludeId || String(a.id) !== String(excludeId));
+
+  if (body.username) {
+    const cleanUser = String(body.username).trim().toLowerCase();
+    if (others.some(a => String(a.username || '').trim().toLowerCase() === cleanUser)) {
+      return 'Username already exists. Duplicate usernames are not allowed.';
+    }
+  }
+
+  if (body.password) {
+    const cleanPass = String(body.password);
+    if (others.some(a => a.password && String(a.password) === cleanPass)) {
+      return 'Password is already in use by another account. Please choose a unique password.';
+    }
+  }
+
+  if (Array.isArray(body.promoCodes) && body.promoCodes.length > 0) {
+    for (const rawCode of body.promoCodes) {
+      const code = String(rawCode || '').trim().toUpperCase();
+      if (!code) continue;
+      const inOtherAgent = others.some(a =>
+        Array.isArray(a.promoCodes) && a.promoCodes.some(c => String(c || '').trim().toUpperCase() === code)
+      );
+      const inPromoDb = (promoCodes || []).some(p =>
+        String(p.code || '').trim().toUpperCase() === code &&
+        (!excludeId || String(p.agentId) !== String(excludeId))
+      );
+      if (inOtherAgent || inPromoDb) {
+        return `Promo code "${code}" already exists. Duplicate promo codes are not allowed.`;
+      }
+    }
+  }
+
+  return null;
+}
+
 export async function POST(request) {
   try {
     const body = await request.json();
-    // Basic input validation
     if (!body.name || !body.username || !body.email) {
-      return NextResponse.json({ error: 'بيانات ناقصة.' }, { status: 400 });
+      return NextResponse.json({ error: 'Missing required fields (name, username, email).' }, { status: 400 });
     }
+
+    const dupError = await checkAgentDuplicates(body, null);
+    if (dupError) {
+      return NextResponse.json({ error: dupError }, { status: 400 });
+    }
+
     const result = await addAgent(body);
     if (!result) {
       return NextResponse.json({ error: 'Failed to add agent' }, { status: 500 });
@@ -47,6 +92,12 @@ export async function PUT(request) {
     }
     const { id, ...data } = body;
     if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+
+    const dupError = await checkAgentDuplicates(data, id);
+    if (dupError) {
+      return NextResponse.json({ error: dupError }, { status: 400 });
+    }
+
     const result = await updateAgent(id, data);
     return NextResponse.json({ success: result });
   } catch (e) {

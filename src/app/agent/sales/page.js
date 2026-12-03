@@ -26,19 +26,18 @@ export default function AgentSales() {
         const data = await res.json();
         const { agent, bookings } = data;
 
-        const commissionRate = tierConfig[agent?.tier || 'bronze'].commission;
-
         const mapped = (bookings || []).map(b => {
           const amt = Number(b.finalAmount) || Number(b.amount) || Number(b.originalAmount) || 0;
-          const comm = amt * (commissionRate / 100);
+          const comm = Number(b.serviceCommissionAmount ?? (amt * ((tierConfig[agent?.tier || 'bronze']?.commission || 10) / 100)));
           return {
             id: b.id,
             date: b.date,
             customer: b.customer,
             service: b.service,
-            city: b.city || 'شرم الشيخ',
+            city: b.city || 'Hurghada',
             amount: `€${amt.toLocaleString()}`,
-            commission: `€${comm.toFixed(2)}`,
+            commission: `€${comm.toFixed(2)} (${b.serviceCommissionRate ?? 0}%)`,
+            payoutStatus: b.commissionPayoutStatus === 'transferred' ? 'transferred' : 'processing',
             status: b.status,
             rawAmount: amt,
             rawCommission: comm
@@ -127,10 +126,11 @@ export default function AgentSales() {
                 <th>التاريخ</th>
                 <th>العميل</th>
                 <th>الخدمة والوجهة</th>
-                <th>المدينة</th>
-                <th>القيمة المدفوعة</th>
-                <th>عمولتي</th>
-                <th>الحالة</th>
+                <th>City</th>
+                <th>Amount Paid</th>
+                <th>Service Commission</th>
+                <th>Commission Payout</th>
+                <th>Status</th>
               </tr>
             </thead>
             <tbody>
@@ -148,7 +148,12 @@ export default function AgentSales() {
                   <td style={{ fontFamily: 'var(--font-en)' }}>{trx.amount}</td>
                   <td className={styles.textEmerald} style={{ fontFamily: 'var(--font-en)', fontWeight: 'bold' }}><strong>{trx.commission}</strong></td>
                   <td>
-                    <span className={`badge badge-${trx.status === 'مؤكد' ? 'emerald' : trx.status === 'مكتمل' ? 'ocean' : trx.status === 'ملغي' ? 'coral' : 'gold'}`}>
+                    <span style={{ padding: '3px 8px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: '700', background: trx.payoutStatus === 'transferred' ? 'rgba(16,185,129,0.16)' : 'rgba(245,158,11,0.14)', color: trx.payoutStatus === 'transferred' ? '#10b981' : '#f59e0b' }}>
+                      {trx.payoutStatus === 'transferred' ? '✅ Transferred' : '⏳ Processing'}
+                    </span>
+                  </td>
+                  <td>
+                    <span className={`badge badge-${trx.status === 'مؤكد' || trx.status === 'Confirmed' ? 'emerald' : trx.status === 'مكتمل' || trx.status === 'Completed' ? 'ocean' : trx.status === 'ملغي' || trx.status === 'Cancelled' ? 'coral' : 'gold'}`}>
                       {trx.status}
                     </span>
                   </td>

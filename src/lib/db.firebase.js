@@ -843,6 +843,27 @@ export async function addBooking(bookingData) {
   }
 }
 
+export async function updateBookingCommissionPayout(id, commissionPayoutStatus) {
+  try {
+    let bookingRef = doc(db, COL.BOOKINGS, id);
+    let bookingSnap = await safeGetDoc(bookingRef);
+    if (!bookingSnap.exists()) {
+      const q = query(collection(db, COL.BOOKINGS), where('id', '==', id), limit(1));
+      const snapshot = await safeGetDocs(q);
+      if (snapshot.empty) return false;
+      bookingRef = snapshot.docs[0].ref;
+    }
+    await safeUpdateDoc(bookingRef, {
+      commissionPayoutStatus,
+      commissionTransferredAt: commissionPayoutStatus === 'transferred' ? new Date().toISOString() : null
+    });
+    return true;
+  } catch (e) {
+    console.error('Error updating booking commission payout:', e);
+    return false;
+  }
+}
+
 export async function updateBookingStatus(id, newStatus) {
   try {
     // 1) Try direct document path lookup first

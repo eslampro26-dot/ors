@@ -75,6 +75,15 @@ export default function AdminPromoCodes() {
       const agentIdVal = selectedAgentId ? parseInt(selectedAgentId, 10) : null;
       const maxUsesVal = maxUses ? parseInt(maxUses, 10) : null;
       const newCodeStr = codeStr.trim().toUpperCase();
+      const duplicateCode = (promoCodes || []).some(p =>
+        String(p.code || '').trim().toUpperCase() === newCodeStr &&
+        (!editingCode || String(p.id) !== String(editingCode.id))
+      );
+      if (duplicateCode) {
+        alert(`❌ Promo code "${newCodeStr}" already exists! Duplicate promo codes are not allowed.`);
+        setIsSaving(false);
+        return;
+      }
 
       if (editingCode) {
         // ─── EDIT MODE ───────────────────────────────────────────
