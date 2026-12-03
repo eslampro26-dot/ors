@@ -63,9 +63,6 @@ export default function ReviewsPage() {
   const [imagePreviews, setImagePreviews] = useState([]);
   const [videoPreview, setVideoPreview] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [editingReview, setEditingReview] = useState(null);
-  const [editSaving, setEditSaving] = useState(false);
 
   const POLICY_FIELDS = {
     vision:            { arField: 'vision',            enField: 'visionEn',            msgKey: 'footer.visionBody' },
@@ -99,57 +96,7 @@ export default function ReviewsPage() {
       }
     };
     loadData();
-    fetch('/api/auth/verify-admin', { credentials: 'include', cache: 'no-store' })
-      .then(r => { if (r.ok) setIsAdmin(true); })
-      .catch(() => {});
   }, [siteSettings]);
-
-  const handleDeleteReview = async (reviewId) => {
-    if (!confirm('Are you sure you want to delete this review?')) return;
-    try {
-      const res = await fetch('/api/reviews?id=' + encodeURIComponent(reviewId), {
-        method: 'DELETE',
-        credentials: 'include'
-      });
-      if (res.ok) {
-        setReviews(prev => prev.filter(r => r.id !== reviewId));
-      } else {
-        alert('Failed to delete review');
-      }
-    } catch (e) {
-      alert('Error deleting review');
-    }
-  };
-
-  const handleSaveEditReview = async (e) => {
-    e.preventDefault();
-    if (!editingReview?.id) return;
-    setEditSaving(true);
-    try {
-      const res = await fetch('/api/reviews', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          id: editingReview.id,
-          name: editingReview.name,
-          country: editingReview.country,
-          text: editingReview.text,
-          rating: Number(editingReview.rating) || 5
-        })
-      });
-      if (res.ok) {
-        setReviews(prev => prev.map(r => r.id === editingReview.id ? { ...r, ...editingReview } : r));
-        setEditingReview(null);
-      } else {
-        alert('Failed to update review');
-      }
-    } catch (e) {
-      alert('Error updating review');
-    } finally {
-      setEditSaving(false);
-    }
-  };
 
   const [uploadingMedia, setUploadingMedia] = useState(false);
 
@@ -787,30 +734,8 @@ export default function ReviewsPage() {
                             {review.country} {review.date ? `· ${review.date}` : ''}
                           </span>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <div style={{ color: 'var(--gold-400)', fontSize: '0.95rem', whiteSpace: 'nowrap' }}>
-                            {'★'.repeat(Math.max(1, review.rating || 0))}
-                          </div>
-                          {isAdmin && (
-                            <div style={{ display: 'flex', gap: '6px' }}>
-                              <button
-                                type="button"
-                                onClick={() => setEditingReview({ ...review })}
-                                style={{ padding: '4px 8px', fontSize: '0.75rem', borderRadius: '6px', border: '1px solid rgba(251,191,36,0.4)', background: 'rgba(251,191,36,0.12)', color: '#fbbf24', cursor: 'pointer' }}
-                                title="Edit Review"
-                              >
-                                ✏️ Edit
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteReview(review.id)}
-                                style={{ padding: '4px 8px', fontSize: '0.75rem', borderRadius: '6px', border: '1px solid rgba(239,68,68,0.4)', background: 'rgba(239,68,68,0.12)', color: '#f87171', cursor: 'pointer' }}
-                                title="Delete Review"
-                              >
-                                🗑️ Delete
-                              </button>
-                            </div>
-                          )}
+                        <div style={{ color: 'var(--gold-400)', fontSize: '0.95rem', whiteSpace: 'nowrap' }}>
+                          {'★'.repeat(Math.max(1, review.rating || 0))}
                         </div>
                       </div>
                     </div>
@@ -828,49 +753,6 @@ export default function ReviewsPage() {
       </section>
 
 
-
-      {/* Admin Edit Review Modal */}
-      {editingReview && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <form onSubmit={handleSaveEditReview} className="glass-card" style={{ width: '100%', maxWidth: '480px', padding: '1.5rem', background: 'var(--bg-primary)', border: '1px solid var(--gold-500)', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <h3 style={{ margin: 0, color: 'var(--gold-400)' }}>✏️ Edit Review</h3>
-            <input
-              type="text"
-              value={editingReview.name || ''}
-              onChange={e => setEditingReview(prev => ({ ...prev, name: e.target.value }))}
-              placeholder="Guest Name"
-              required
-              style={{ padding: '10px', borderRadius: '8px', background: 'rgba(255,255,255,0.06)', border: '1px solid var(--border-medium)', color: '#fff' }}
-            />
-            <input
-              type="text"
-              value={editingReview.country || ''}
-              onChange={e => setEditingReview(prev => ({ ...prev, country: e.target.value }))}
-              placeholder="Country"
-              style={{ padding: '10px', borderRadius: '8px', background: 'rgba(255,255,255,0.06)', border: '1px solid var(--border-medium)', color: '#fff' }}
-            />
-            <select
-              value={editingReview.rating || 5}
-              onChange={e => setEditingReview(prev => ({ ...prev, rating: Number(e.target.value) }))}
-              style={{ padding: '10px', borderRadius: '8px', background: 'var(--bg-secondary)', border: '1px solid var(--border-medium)', color: '#fff' }}
-            >
-              {[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} Stars</option>)}
-            </select>
-            <textarea
-              rows={4}
-              value={editingReview.text || ''}
-              onChange={e => setEditingReview(prev => ({ ...prev, text: e.target.value }))}
-              placeholder="Review text..."
-              required
-              style={{ padding: '10px', borderRadius: '8px', background: 'rgba(255,255,255,0.06)', border: '1px solid var(--border-medium)', color: '#fff', resize: 'vertical' }}
-            />
-            <div style={{ display: 'flex', gap: '0.8rem', justifyContent: 'flex-end' }}>
-              <button type="button" onClick={() => setEditingReview(null)} className="btn btn-secondary">Cancel</button>
-              <button type="submit" disabled={editSaving} className="btn btn-primary">{editSaving ? 'Saving...' : 'Save Changes'}</button>
-            </div>
-          </form>
-        </div>
-      )}
 
       {/* Back Button */}
       <div style={{ padding: 'var(--space-xl) 0' }}>

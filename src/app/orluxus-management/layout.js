@@ -210,6 +210,7 @@ export default function AdminLayout({ children }) {
     { name: aL.promoCodes, href: '/orluxus-management/promo-codes', icon: '◐' },
     { name: aL.tiers, href: '/orluxus-management/tiers', icon: '◆' },
     { name: aL.bookings, href: '/orluxus-management/bookings', icon: '▣' },
+    { name: 'Manage Reviews', href: '/orluxus-management/reviews', icon: '★' },
     { name: aL.reports, href: '/orluxus-management/reports', icon: '▲' },
     { name: aL.backups, href: '/orluxus-management/backups', icon: '💾' },
     { name: aL.settings, href: '/orluxus-management/settings', icon: '◎' },
