@@ -745,6 +745,9 @@ export function getTripTiers(trip) {
     },
     price: hasCustomTiers ? (Number(trip.economyPrice) || basePrice) : basePrice,
     childPrice: hasCustomTiers ? (Number(trip.economyChildPrice) || Number(trip.childPrice) || 0) : (Number(trip.childPrice) || 0),
+    childPrice2: hasCustomTiers
+      ? (trip.economyChildPrice2 !== null && trip.economyChildPrice2 !== undefined ? Number(trip.economyChildPrice2) : (trip.childPrice2 !== null && trip.childPrice2 !== undefined ? Number(trip.childPrice2) : null))
+      : (trip.childPrice2 !== null && trip.childPrice2 !== undefined ? Number(trip.childPrice2) : null),
     infantPrice: hasCustomTiers ? (Number(trip.economyInfantPrice) || Number(trip.infantPrice) || 0) : (Number(trip.infantPrice) || 0),
     additionalPersonPrice: hasCustomTiers ? (Number(trip.economyAdditionalPersonPrice) || Number(trip.additionalPersonPrice) || 0) : (Number(trip.additionalPersonPrice) || 0),
     descriptions: {
@@ -777,6 +780,9 @@ export function getTripTiers(trip) {
       },
       price: hasCustomTiers ? Number(trip.businessPrice) : Math.round(basePrice * 1.5),
       childPrice: hasCustomTiers ? (Number(trip.businessChildPrice) || Number(trip.childPrice) || 0) : (Number(trip.childPrice) || 0),
+      childPrice2: hasCustomTiers
+        ? (trip.businessChildPrice2 !== null && trip.businessChildPrice2 !== undefined ? Number(trip.businessChildPrice2) : (trip.childPrice2 !== null && trip.childPrice2 !== undefined ? Number(trip.childPrice2) : null))
+        : (trip.childPrice2 !== null && trip.childPrice2 !== undefined ? Number(trip.childPrice2) : null),
       infantPrice: hasCustomTiers ? (Number(trip.businessInfantPrice) || Number(trip.infantPrice) || 0) : (Number(trip.infantPrice) || 0),
       additionalPersonPrice: hasCustomTiers ? (Number(trip.businessAdditionalPersonPrice) || Number(trip.additionalPersonPrice) || 0) : (Number(trip.additionalPersonPrice) || 0),
       descriptions: {
@@ -802,6 +808,9 @@ export function getTripTiers(trip) {
       },
       price: hasCustomTiers ? Number(trip.vipPrice) : Math.round(basePrice * 2.3),
       childPrice: hasCustomTiers ? (Number(trip.vipChildPrice) || Number(trip.childPrice) || 0) : (Number(trip.childPrice) || 0),
+      childPrice2: hasCustomTiers
+        ? (trip.vipChildPrice2 !== null && trip.vipChildPrice2 !== undefined ? Number(trip.vipChildPrice2) : (trip.childPrice2 !== null && trip.childPrice2 !== undefined ? Number(trip.childPrice2) : null))
+        : (trip.childPrice2 !== null && trip.childPrice2 !== undefined ? Number(trip.childPrice2) : null),
       infantPrice: hasCustomTiers ? (Number(trip.vipInfantPrice) || Number(trip.infantPrice) || 0) : (Number(trip.infantPrice) || 0),
       additionalPersonPrice: hasCustomTiers ? (Number(trip.vipAdditionalPersonPrice) || Number(trip.additionalPersonPrice) || 0) : (Number(trip.additionalPersonPrice) || 0),
       descriptions: {

@@ -42,6 +42,9 @@ export default function AdminSettings() {
   const [xpayApiKey, setXpayApiKey] = useState('');
   const [xpayEnabled, setXpayEnabled] = useState(true);
 
+  // Google Maps API Key
+  const [googleMapsApiKey, setGoogleMapsApiKey] = useState('');
+
   // Paytabs Payment Gateway Settings
   const [paytabsProfileId, setPaytabsProfileId] = useState('152340');
   const [paytabsServerKey, setPaytabsServerKey] = useState('S6J9TZWKZW-J92RJLWRLR-K92HRBZRKN');
@@ -216,6 +219,9 @@ export default function AdminSettings() {
           if (data.xpayApiKey) setXpayApiKey(data.xpayApiKey);
           if (data.xpayEnabled !== undefined) setXpayEnabled(data.xpayEnabled === true || data.xpayEnabled === 'true');
 
+          // Google Maps API Key
+          if (data.googleMapsApiKey) setGoogleMapsApiKey(data.googleMapsApiKey);
+
           // Paytabs Settings
           if (data.paytabsProfileId) setPaytabsProfileId(data.paytabsProfileId);
           if (data.paytabsServerKey) setPaytabsServerKey(data.paytabsServerKey);
@@ -326,6 +332,7 @@ export default function AdminSettings() {
           companyEmail,
           xpayApiKey,
           xpayEnabled,
+          googleMapsApiKey,
           paytabsProfileId,
           paytabsServerKey,
           paytabsClientKey,
@@ -987,12 +994,12 @@ export default function AdminSettings() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <span style={{ fontSize: '1.5rem' }}>⚡</span>
               <div>
-                <h3 style={{ margin: 0, color: '#10b981', fontSize: '1.15rem' }}>XPay Payment Gateway (البوابة الرئيسية المباشرة)</h3>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>بوابة الدفع الإلكتروني المباشرة المرتبطة بحساب شركة ORLUXUS MARKETING AND BRANDING</span>
+                <h3 style={{ margin: 0, color: '#10b981', fontSize: '1.15rem' }}>XPay Payment Gateway (Primary Live Gateway)</h3>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>Direct live electronic payment gateway linked to ORLUXUS MARKETING AND BRANDING</span>
               </div>
             </div>
             <span style={{ background: xpayEnabled ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)', color: xpayEnabled ? '#10b981' : '#ef4444', border: xpayEnabled ? '1px solid #10b981' : '1px solid #ef4444', padding: '2px 10px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 'bold' }}>
-              {xpayEnabled ? '✓ Enabled (نشط ورئيسي)' : '✕ Disabled (معطل)'}
+              {xpayEnabled ? '✓ Enabled (Primary)' : '✕ Disabled'}
             </span>
           </div>
 
@@ -1007,15 +1014,15 @@ export default function AdminSettings() {
                 id="xpayToggle"
               />
               <label htmlFor="xpayToggle" style={{ display: 'block', cursor: 'pointer' }}>
-                <span style={{ display: 'block', color: 'var(--text-primary)', fontWeight: 'bold' }}>تفعيل بوابة XPay كبوابة دفع رئيسية في صفحة الدفع</span>
-                <span style={{ display: 'block', color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>تدعم الدفع بالفيزا / ماستركارد، فوري (Fawry)، و ValU مباشرة لشركة ORLUXUS</span>
+                <span style={{ display: 'block', color: 'var(--text-primary)', fontWeight: 'bold' }}>Enable XPay as primary card gateway at Checkout</span>
+                <span style={{ display: 'block', color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>Supports Visa / Mastercard payments directly to ORLUXUS</span>
               </label>
             </div>
 
             {/* XPay API Key */}
             <div>
               <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold', fontSize: '0.88rem' }}>
-                🔑 XPay API Key (مفتاح الربط الحي):
+                🔑 XPay API Key:
               </label>
               <input 
                 type="text" 
@@ -1035,7 +1042,34 @@ export default function AdminSettings() {
                 }} 
               />
               <span style={{ fontSize: '0.75rem', color: '#10b981', display: 'block', marginTop: '4px' }}>
-                ✓ متصل ومتحقق منه لحساب: ORLUXUS MARKETING AND BRANDING (Visa, Mastercard, Fawry, ValU)
+                ✓ Connected &amp; verified for: ORLUXUS MARKETING AND BRANDING (Visa, Mastercard)
+              </span>
+            </div>
+
+            {/* Google Maps API Key */}
+            <div style={{ paddingTop: '0.8rem', borderTop: '1px solid var(--border-subtle)' }}>
+              <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold', fontSize: '0.88rem' }}>
+                🗺️ Google Maps API Key:
+              </label>
+              <input 
+                type="text" 
+                value={googleMapsApiKey} 
+                onChange={(e) => setGoogleMapsApiKey(e.target.value)}
+                placeholder="Google Maps API Key"
+                autoComplete="off"
+                style={{ 
+                  width: '100%', 
+                  padding: '10px 14px', 
+                  background: 'rgba(255,255,255,0.04)', 
+                  border: '1px solid var(--border-medium)', 
+                  borderRadius: '8px', 
+                  color: 'var(--text-primary)',
+                  fontSize: '0.9rem',
+                  fontFamily: 'monospace'
+                }} 
+              />
+              <span style={{ fontSize: '0.75rem', color: '#10b981', display: 'block', marginTop: '4px' }}>
+                ✓ Connected for interactive Google Maps &amp; location previews
               </span>
             </div>
           </div>
@@ -1048,11 +1082,11 @@ export default function AdminSettings() {
               <span style={{ fontSize: '1.5rem' }}>💳</span>
               <div>
                 <h3 style={{ margin: 0, color: 'var(--text-primary)', fontSize: '1.15rem' }}>Paytabs Payment Gateway</h3>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>بوابة الدفع الإلكتروني الرسمية للفيزا والماستركارد مع تأكيد OTP التلقائي</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>Official card gateway for Visa & Mastercard with automatic OTP verification</span>
               </div>
             </div>
             <span style={{ background: paytabsEnabled ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)', color: paytabsEnabled ? '#10b981' : '#ef4444', border: paytabsEnabled ? '1px solid #10b981' : '1px solid #ef4444', padding: '2px 10px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 'bold' }}>
-              {paytabsEnabled ? '✓ Enabled (نشط)' : '✕ Disabled (معطل)'}
+              {paytabsEnabled ? '✓ Enabled' : '✕ Disabled'}
             </span>
           </div>
           
@@ -1068,15 +1102,15 @@ export default function AdminSettings() {
                 id="paytabsToggle"
               />
               <label htmlFor="paytabsToggle" style={{ display: 'block', cursor: 'pointer' }}>
-                <span style={{ display: 'block', color: 'var(--text-primary)', fontWeight: 'bold' }}>تفعيل بوابة Paytabs للدفع بالفيزا والبطاقات</span>
-                <span style={{ display: 'block', color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>يسمح للعملاء بالدفع الفوري ببطاقاتهم مع خصم المبلغ وإيداعه في حسابك البنكي تلقائياً</span>
+                <span style={{ display: 'block', color: 'var(--text-primary)', fontWeight: 'bold' }}>Enable Paytabs Card Payment Gateway</span>
+                <span style={{ display: 'block', color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>Allows clients to pay instantly by card with automatic bank settlement</span>
               </label>
             </div>
 
             {/* Paytabs Profile ID */}
             <div>
               <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold', fontSize: '0.88rem' }}>
-                🔑 Paytabs Profile ID (معرف الحساب):
+                🔑 Paytabs Profile ID:
               </label>
               <input 
                 type="text" 
@@ -1101,7 +1135,7 @@ export default function AdminSettings() {
             {/* Paytabs Server Key */}
             <div>
               <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold', fontSize: '0.88rem' }}>
-                🔒 Paytabs Server Key (مفتاح السيرفر):
+                🔒 Paytabs Server Key:
               </label>
               <input 
                 type="text" 
@@ -1126,7 +1160,7 @@ export default function AdminSettings() {
             {/* Paytabs Client Key */}
             <div>
               <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold', fontSize: '0.88rem' }}>
-                🌐 Paytabs Client Key (المفتاح العام):
+                🌐 Paytabs Client Key:
               </label>
               <input 
                 type="text" 
@@ -1151,7 +1185,7 @@ export default function AdminSettings() {
             {/* Paytabs API URL / Region Selector */}
             <div>
               <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold', fontSize: '0.88rem' }}>
-                🌍 Paytabs API Endpoint (سيرفر المنطقة):
+                🌍 Paytabs API Endpoint:
               </label>
               
               {/* Region Presets */}
@@ -1170,7 +1204,7 @@ export default function AdminSettings() {
                     fontWeight: 'bold'
                   }}
                 >
-                  🇪🇬 Egypt (مصر)
+                  🇪🇬 Egypt
                 </button>
                 <button
                   type="button"
@@ -1186,7 +1220,7 @@ export default function AdminSettings() {
                     fontWeight: 'bold'
                   }}
                 >
-                  🌍 Global / UAE (دولي / الإمارات)
+                  🌍 Global / UAE
                 </button>
                 <button
                   type="button"
@@ -1202,7 +1236,7 @@ export default function AdminSettings() {
                     fontWeight: 'bold'
                   }}
                 >
-                  🇸🇦 Saudi Arabia (السعودية)
+                  🇸🇦 Saudi Arabia
                 </button>
               </div>
 
@@ -1274,7 +1308,7 @@ export default function AdminSettings() {
           </div>
         </div>
 
-        {/* Direct PayPal Transfer Gateway (بوابة الدفع المباشر عبر باي بال) */}
+        {/* Direct PayPal Transfer Gateway  */}
         <div className="glass-card animate-fade-in-up" style={{ animationDelay: '0.17s', gridColumn: 'span 1' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.2rem', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.6rem' }}>
             <div>
@@ -1282,7 +1316,7 @@ export default function AdminSettings() {
                 🅿️ PayPal Direct Payment Gateway
               </h3>
               <span style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)' }}>
-                بوابة الدفع والتحويل المباشر عبر حساب باي بال الرسمي
+                Direct PayPal transfer & payment gateway
               </span>
             </div>
           </div>
@@ -1302,7 +1336,7 @@ export default function AdminSettings() {
                   Enable PayPal Gateway at Checkout
                 </span>
                 <span style={{ display: 'block', color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>
-                  تفعيل خيار الدفع والتحويل المباشر عبر PayPal في صفحة إتمام الحجز
+                  Enable PayPal option at Checkout
                 </span>
               </label>
             </div>
@@ -1310,7 +1344,7 @@ export default function AdminSettings() {
             {/* Recipient PayPal Email */}
             <div>
               <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
-                Official Company PayPal Email (بريد باي بال الرسمي)
+                Official Company PayPal Email
               </label>
               <input 
                 type="email" 
@@ -1333,7 +1367,7 @@ export default function AdminSettings() {
             {/* PayPal.Me Link or Handle */}
             <div>
               <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
-                PayPal.me Direct Link / Username (رابط الدفع السريع)
+                PayPal.me Direct Link / Username
               </label>
               <input 
                 type="text" 
@@ -1356,7 +1390,7 @@ export default function AdminSettings() {
             {/* Account / Business Name */}
             <div>
               <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
-                PayPal Business Name (اسم الحساب التجاري)
+                PayPal Business Name
               </label>
               <input 
                 type="text" 
@@ -1444,7 +1478,7 @@ export default function AdminSettings() {
               <span style={{ fontSize: '1.4rem' }}>🍏</span>
               <div>
                 <h3 style={{ margin: 0, color: 'var(--text-primary)', fontSize: '1.15rem' }}>Apple Pay Gateway</h3>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>إعدادات وحساب استقبال مدفوعات Apple Pay</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>Apple Pay gateway configuration</span>
               </div>
             </div>
             <span style={{ background: applePayEnabled ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)', color: applePayEnabled ? '#10b981' : '#ef4444', border: applePayEnabled ? '1px solid #10b981' : '1px solid #ef4444', padding: '2px 10px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 'bold' }}>
@@ -1463,7 +1497,7 @@ export default function AdminSettings() {
                 id="enableApplePayGatewayToggle"
               />
               <label htmlFor="enableApplePayGatewayToggle" style={{ cursor: 'pointer', color: '#fff', fontSize: '0.9rem', fontWeight: 'bold' }}>
-                تفعيل الدفع عبر Apple Pay في صفحة الدفع (Checkout)
+                Enable Apple Pay at Checkout
               </label>
             </div>
 
@@ -1484,7 +1518,7 @@ export default function AdminSettings() {
             {/* Display Name */}
             <div>
               <label style={{ display: 'block', marginBottom: '0.4rem', color: 'var(--text-secondary)', fontWeight: 'bold', fontSize: '0.85rem' }}>
-                🏢 Merchant Display Name (اسم التاجر الظاهر للعميل):
+                🏢 Merchant Display Name:
               </label>
               <input
                 type="text"
@@ -1526,7 +1560,7 @@ export default function AdminSettings() {
               <span style={{ fontSize: '1.4rem' }}>🤖</span>
               <div>
                 <h3 style={{ margin: 0, color: 'var(--text-primary)', fontSize: '1.15rem' }}>Google Pay Gateway</h3>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>إعدادات وحساب استقبال مدفوعات Google Pay</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>Google Pay gateway configuration</span>
               </div>
             </div>
             <span style={{ background: googlePayEnabled ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)', color: googlePayEnabled ? '#10b981' : '#ef4444', border: googlePayEnabled ? '1px solid #10b981' : '1px solid #ef4444', padding: '2px 10px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 'bold' }}>
@@ -1545,7 +1579,7 @@ export default function AdminSettings() {
                 id="enableGooglePayGatewayToggle"
               />
               <label htmlFor="enableGooglePayGatewayToggle" style={{ cursor: 'pointer', color: '#fff', fontSize: '0.9rem', fontWeight: 'bold' }}>
-                تفعيل الدفع عبر Google Pay في صفحة الدفع (Checkout)
+                Enable Google Pay at Checkout
               </label>
             </div>
 
@@ -1566,7 +1600,7 @@ export default function AdminSettings() {
             {/* Merchant Name */}
             <div>
               <label style={{ display: 'block', marginBottom: '0.4rem', color: 'var(--text-secondary)', fontWeight: 'bold', fontSize: '0.85rem' }}>
-                🏢 Google Pay Merchant Name (اسم التاجر الظاهر للعميل):
+                🏢 Google Pay Merchant Name:
               </label>
               <input
                 type="text"
@@ -2012,7 +2046,7 @@ export default function AdminSettings() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(212,175,55,0.3)', paddingBottom: '1rem' }}>
               <div>
                 <h3 style={{ color: '#fbbf24', margin: 0, fontSize: '1.3rem', fontWeight: '800' }}>
-                  {editingBankIndex !== null ? '✏️ Edit Bank Account (تعديل الحساب البنكي)' : '➕ Add New Bank Account (إضافة حساب بنكي جديد)'}
+                  {editingBankIndex !== null ? '✏️ Edit Bank Account ' : '➕ Add New Bank Account '}
                 </h3>
                 <span style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
                   Enter your official corporate bank account information clearly
@@ -2030,7 +2064,7 @@ export default function AdminSettings() {
               {/* Bank Name */}
               <div>
                 <label style={{ display: 'block', fontSize: '0.9rem', color: '#ffffff', marginBottom: '6px', fontWeight: '700' }}>
-                  🏛️ Bank Name (اسم البنك) *
+                  🏛️ Bank Name  *
                 </label>
                 <input
                   type="text"
@@ -2044,7 +2078,7 @@ export default function AdminSettings() {
               {/* Account Holder Name */}
               <div>
                 <label style={{ display: 'block', fontSize: '0.9rem', color: '#ffffff', marginBottom: '6px', fontWeight: '700' }}>
-                  👤 Account Holder Name (اسم المستفيد / صاحب الحساب) *
+                  👤 Account Holder Name  *
                 </label>
                 <input
                   type="text"
@@ -2059,7 +2093,7 @@ export default function AdminSettings() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.9rem', color: '#ffffff', marginBottom: '6px', fontWeight: '700' }}>
-                    💰 Currency (العملة)
+                    💰 Currency 
                   </label>
                   <select
                     value={bankForm.currency}
@@ -2068,15 +2102,15 @@ export default function AdminSettings() {
                   >
                     <option value="EUR">Euro (€)</option>
                     <option value="USD">USD ($)</option>
-                    <option value="EGP">EGP (جنيه)</option>
+                    <option value="EGP">EGP </option>
                     <option value="GBP">GBP (£)</option>
-                    <option value="AED">AED (درهم)</option>
-                    <option value="SAR">SAR (ريال)</option>
+                    <option value="AED">AED </option>
+                    <option value="SAR">SAR </option>
                   </select>
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.9rem', color: '#ffffff', marginBottom: '6px', fontWeight: '700' }}>
-                    🌍 Country (الدولة)
+                    🌍 Country 
                   </label>
                   <input
                     type="text"
@@ -2091,7 +2125,7 @@ export default function AdminSettings() {
               {/* IBAN / Account Number */}
               <div>
                 <label style={{ display: 'block', fontSize: '0.9rem', color: '#ffffff', marginBottom: '6px', fontWeight: '700' }}>
-                  🔢 IBAN / Account Number (رقم الآيبان أو رقم الحساب) *
+                  🔢 IBAN / Account Number  *
                 </label>
                 <input
                   type="text"
@@ -2105,7 +2139,7 @@ export default function AdminSettings() {
               {/* SWIFT / BIC Code */}
               <div>
                 <label style={{ display: 'block', fontSize: '0.9rem', color: '#ffffff', marginBottom: '6px', fontWeight: '700' }}>
-                  🌐 SWIFT / BIC Code (رمز السويفت)
+                  🌐 SWIFT / BIC Code 
                 </label>
                 <input
                   type="text"
@@ -2154,7 +2188,7 @@ export default function AdminSettings() {
                   style={{ width: '20px', height: '20px', cursor: 'pointer' }}
                 />
                 <label htmlFor="modalBankActive" style={{ color: '#ffffff', fontSize: '0.9rem', fontWeight: '600', cursor: 'pointer' }}>
-                  Active &amp; visible to clients at checkout (تفعيل الحساب ليظهر للعملاء في الدفع)
+                  Active &amp; visible to clients at checkout 
                 </label>
               </div>
             </div>
@@ -2166,7 +2200,7 @@ export default function AdminSettings() {
                 className="btn btn-secondary"
                 style={{ flex: 1, padding: '10px', color: '#cbd5e1', borderColor: '#475569' }}
               >
-                Cancel (إلغاء)
+                Cancel
               </button>
               <button
                 type="button"
@@ -2174,7 +2208,7 @@ export default function AdminSettings() {
                 className="btn btn-primary"
                 style={{ flex: 1, padding: '10px', fontWeight: '800', fontSize: '1rem' }}
               >
-                💾 Save Bank Account (حفظ الحساب)
+                💾 Save Bank Account
               </button>
             </div>
           </div>
@@ -2215,7 +2249,7 @@ export default function AdminSettings() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(59,130,246,0.3)', paddingBottom: '1rem' }}>
               <div>
                 <h3 style={{ color: '#60a5fa', margin: 0, fontSize: '1.3rem', fontWeight: '800' }}>
-                  {editingCardIndex !== null ? '✏️ Edit Card / Visa Account (تعديل حساب الفيزا/البطاقة)' : '➕ Add Visa / Card Account (إضافة حساب فيزا وبطاقة جديد)'}
+                  {editingCardIndex !== null ? '✏️ Edit Card / Visa Account ' : '➕ Add Visa / Card Account (إضافة حساب فيزا وبطاقة جديد)'}
                 </h3>
                 <span style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
                   Configure multiple merchant or direct Visa/Mastercard payment options
@@ -2233,7 +2267,7 @@ export default function AdminSettings() {
               {/* Card / Gateway Name */}
               <div>
                 <label style={{ display: 'block', fontSize: '0.9rem', color: '#ffffff', marginBottom: '6px', fontWeight: '700' }}>
-                  💳 Card / Account Name (اسم البطاقة أو بوابة الفيزا) *
+                  💳 Card / Account Name  *
                 </label>
                 <input
                   type="text"
@@ -2248,15 +2282,15 @@ export default function AdminSettings() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.9rem', color: '#ffffff', marginBottom: '6px', fontWeight: '700' }}>
-                    🏷️ Card Type (نوع البطاقة)
+                    🏷️ Card Type 
                   </label>
                   <select
                     value={cardForm.cardType}
                     onChange={(e) => setCardForm({ ...cardForm, cardType: e.target.value })}
                     style={{ width: '100%', padding: '10px 14px', background: '#172033', border: '1.5px solid #475569', borderRadius: '8px', color: '#ffffff', fontSize: '0.95rem', outline: 'none', cursor: 'pointer' }}
                   >
-                    <option value="Visa">Visa (فيزا)</option>
-                    <option value="Mastercard">Mastercard (ماستركارد)</option>
+                    <option value="Visa">Visa </option>
+                    <option value="Mastercard">Mastercard </option>
                     <option value="Visa / Mastercard">Visa / Mastercard</option>
                     <option value="American Express">American Express (AMEX)</option>
                     <option value="Debit Card">Debit / Mada Card</option>
@@ -2264,7 +2298,7 @@ export default function AdminSettings() {
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.9rem', color: '#ffffff', marginBottom: '6px', fontWeight: '700' }}>
-                    💰 Currency (العملة)
+                    💰 Currency 
                   </label>
                   <select
                     value={cardForm.currency}
@@ -2273,10 +2307,10 @@ export default function AdminSettings() {
                   >
                     <option value="EUR">Euro (€)</option>
                     <option value="USD">USD ($)</option>
-                    <option value="EGP">EGP (جنيه)</option>
+                    <option value="EGP">EGP </option>
                     <option value="GBP">GBP (£)</option>
-                    <option value="AED">AED (درهم)</option>
-                    <option value="SAR">SAR (ريال)</option>
+                    <option value="AED">AED </option>
+                    <option value="SAR">SAR </option>
                   </select>
                 </div>
               </div>
@@ -2284,7 +2318,7 @@ export default function AdminSettings() {
               {/* Cardholder Name */}
               <div>
                 <label style={{ display: 'block', fontSize: '0.9rem', color: '#ffffff', marginBottom: '6px', fontWeight: '700' }}>
-                  👤 Cardholder / Merchant Name (اسم المستفيد أو التاجر) *
+                  👤 Cardholder / Merchant Name  *
                 </label>
                 <input
                   type="text"
@@ -2299,7 +2333,7 @@ export default function AdminSettings() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.9rem', color: '#ffffff', marginBottom: '6px', fontWeight: '700' }}>
-                    🏛️ Bank / Issuer (البنك / جهة الإصدار)
+                    🏛️ Bank / Issuer 
                   </label>
                   <input
                     type="text"
@@ -2311,7 +2345,7 @@ export default function AdminSettings() {
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.9rem', color: '#ffffff', marginBottom: '6px', fontWeight: '700' }}>
-                    🌍 Country (الدولة)
+                    🌍 Country 
                   </label>
                   <input
                     type="text"
@@ -2326,7 +2360,7 @@ export default function AdminSettings() {
               {/* Masked Card Reference / Number */}
               <div>
                 <label style={{ display: 'block', fontSize: '0.9rem', color: '#ffffff', marginBottom: '6px', fontWeight: '700' }}>
-                  🔢 Card Masked Display / Ref Number (رقم أو رمز البطاقة التعريفي)
+                  🔢 Card Masked Display / Ref Number 
                 </label>
                 <input
                   type="text"
@@ -2375,7 +2409,7 @@ export default function AdminSettings() {
                   style={{ width: '20px', height: '20px', cursor: 'pointer' }}
                 />
                 <label htmlFor="modalCardActive" style={{ color: '#ffffff', fontSize: '0.9rem', fontWeight: '600', cursor: 'pointer' }}>
-                  Active &amp; visible to clients at checkout (تفعيل خيار الفيزا ليظهر للعملاء في الدفع)
+                  Active &amp; visible to clients at checkout 
                 </label>
               </div>
             </div>
@@ -2387,7 +2421,7 @@ export default function AdminSettings() {
                 className="btn btn-secondary"
                 style={{ flex: 1, padding: '10px', color: '#cbd5e1', borderColor: '#475569' }}
               >
-                Cancel (إلغاء)
+                Cancel
               </button>
               <button
                 type="button"
@@ -2395,7 +2429,7 @@ export default function AdminSettings() {
                 className="btn btn-primary"
                 style={{ flex: 1, padding: '10px', fontWeight: '800', fontSize: '1rem', background: '#2563eb', borderColor: '#3b82f6' }}
               >
-                💾 Save Visa Account (حفظ حساب الفيزا)
+                💾 Save Card Account
               </button>
             </div>
           </div>

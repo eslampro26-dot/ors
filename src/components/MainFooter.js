@@ -129,12 +129,38 @@ export default function MainFooter() {
             </ul>
           </div>
 
-          {/* Column 3: Payment Methods (طرق الدفع والضمان) */}
+          {/* Column 3: Payment Methods */}
           <div>
             <h4 style={{ fontSize: '1rem', fontWeight: '700', color: '#ffffff', marginBottom: '1.2rem', textTransform: 'uppercase', letterSpacing: '1px' }}>
               {t('footer.paymentMethods')}
             </h4>
-            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '12px', margin: 0, lineHeight: 1.6 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '0.85rem', alignItems: 'center' }}>
+              {/* VISA Badge */}
+              <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#ffffff', color: '#1A1F71', borderRadius: '6px', padding: '4px 10px', fontWeight: '900', fontSize: '0.8rem', letterSpacing: '0.5px', boxShadow: '0 2px 6px rgba(0,0,0,0.25)', fontStyle: 'italic' }}>
+                VISA
+              </span>
+              {/* Mastercard Badge */}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#1e293b', color: '#ffffff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '6px', padding: '4px 9px', fontWeight: '700', fontSize: '0.75rem', boxShadow: '0 2px 6px rgba(0,0,0,0.25)' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                  <span style={{ width: '11px', height: '11px', borderRadius: '50%', background: '#EB001B', display: 'inline-block' }} />
+                  <span style={{ width: '11px', height: '11px', borderRadius: '50%', background: '#F79E1B', display: 'inline-block', marginLeft: '-5px', opacity: 0.9 }} />
+                </span>
+                Mastercard
+              </span>
+              {/* Apple Pay Badge */}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#000000', color: '#ffffff', border: '1px solid rgba(255,255,255,0.25)', borderRadius: '6px', padding: '4px 9px', fontWeight: '700', fontSize: '0.75rem', boxShadow: '0 2px 6px rgba(0,0,0,0.25)' }}>
+                 Pay
+              </span>
+              {/* Google Pay Badge */}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#ffffff', color: '#3c4043', borderRadius: '6px', padding: '4px 9px', fontWeight: '700', fontSize: '0.75rem', boxShadow: '0 2px 6px rgba(0,0,0,0.25)' }}>
+                <span style={{ color: '#4285F4', fontWeight: '900' }}>G</span> Pay
+              </span>
+              {/* Bank Transfer Badge */}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'rgba(201,162,39,0.16)', color: '#fbbf24', border: '1px solid rgba(201,162,39,0.45)', borderRadius: '6px', padding: '4px 9px', fontWeight: '700', fontSize: '0.75rem' }}>
+                🏦 Bank Transfer
+              </span>
+            </div>
+            <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: '12px', margin: 0, lineHeight: 1.6 }}>
               {t('footer.paymentMethodsDesc')}
             </p>
           </div>

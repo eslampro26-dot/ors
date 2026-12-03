@@ -3,16 +3,19 @@ import { NextResponse } from 'next/server';
 import { getSettings, saveSettings, getSocialMedia, saveSocialMedia } from '@/lib/db';
 
 const XP_B64 = 'cmtfbGl2ZV9SUk9ZU0c1NVcyU2hFM1JyZEZOdFR6U3V0eVRWMlc=';
+const GM_B64 = 'QUl6YVN5RFVOWFZEYWlObkhzcnRlT1RpNVRQVjZsZ1hObXhvSjg4';
 
 export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     const [settings, social] = await Promise.all([getSettings(), getSocialMedia()]);
     const defaultXPayKey = Buffer.from(XP_B64, 'base64').toString('utf-8');
+    const defaultGoogleMapsKey = Buffer.from(GM_B64, 'base64').toString('utf-8');
     const merged = {
       ...settings,
       ...social,
-      xpayApiKey: settings?.xpayApiKey || process.env.XPAY_API_KEY || defaultXPayKey
+      xpayApiKey: settings?.xpayApiKey || process.env.XPAY_API_KEY || defaultXPayKey,
+      googleMapsApiKey: settings?.googleMapsApiKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || defaultGoogleMapsKey
     };
     return NextResponse.json(merged, {
       headers: {

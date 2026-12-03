@@ -185,7 +185,7 @@ export default function AdminBookings() {
   // Manual Send/Resend Email Ticket to Guest
   const handleSendTicketEmail = async (booking) => {
     if (!booking.email) {
-      alert('⚠️ هذا الحجز لا يحتوي على بريد إلكتروني للعميل / No customer email found in this booking.');
+      alert('⚠️ No customer email found in this booking.');
       return;
     }
     
@@ -230,13 +230,13 @@ export default function AdminBookings() {
 
       const data = await res.json();
       if (res.ok && data.success) {
-        alert(`✅ تم إرسال تذكرة وفاتورة الحجز بنجاح إلى بريد العميل:\n${booking.email}`);
+        alert(`✅ Booking ticket & invoice sent successfully to:\n${booking.email}`);
       } else {
-        alert(`❌ تعذر إرسال الإيميل: ${data.error || 'يرجى مراجعة إعدادات الـ SMTP'}`);
+        alert(`❌ Failed to send email: ${data.error || 'Please check SMTP settings'}`);
       }
     } catch (e) {
       console.error('Error sending ticket email:', e);
-      alert('❌ حدث خطأ أثناء إرسال البريد الإلكتروني.');
+      alert('❌ Error occurred while sending email.');
     } finally {
       setActionLoading(false);
     }
@@ -262,7 +262,7 @@ export default function AdminBookings() {
     // 2. Open print window AFTER async fetch is complete (prevents about:blank detached window)
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      alert('الرجاء السماح بالنوافذ المنبثقة لطباعة الفاتورة / Please allow popups to print ticket');
+      alert('Please allow popups to print ticket');
       return;
     }
 
@@ -824,7 +824,7 @@ export default function AdminBookings() {
                   {pendingCount} Booking(s) Awaiting Bank Payment Confirmation
                 </strong>
                 <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                  يوجد {pendingCount} حجز عبر التحويل البنكي بانتظار مراجعة الإيصال وتأكيد الدفع
+                  {pendingCount} bank transfer booking(s) awaiting receipt review and payment confirmation
                 </span>
               </div>
             </div>
@@ -1185,7 +1185,7 @@ export default function AdminBookings() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.8rem' }}>
               <div>
                 <h3 style={{ color: 'var(--gold-400)', margin: 0, fontSize: '1.2rem' }}>
-                  📎 Bank Payment Receipt (إيصال التحويل)
+                  📎 Bank Payment Receipt
                 </h3>
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)' }}>
                   Booking #{receiptModal.booking.id} — {receiptModal.booking.customer}

@@ -3,7 +3,6 @@ import { NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 
 const LANG_MAP = {
-  ar: 'ar',
   en: 'en',
   de: 'de',
   fr: 'fr',
@@ -81,7 +80,7 @@ export async function POST(request) {
       return NextResponse.json({ translatedText: '' });
     }
     
-    const target = to || 'ar';
+    const target = (to && to !== 'ar') ? to : 'en';
     const targetCode = LANG_MAP[target] || target;
 
     if (target === 'en' && /^[a-zA-Z0-9\s.,!?'"()\-:;]+$/.test(text.slice(0, 100))) {

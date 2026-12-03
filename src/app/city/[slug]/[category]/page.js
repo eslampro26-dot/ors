@@ -12,6 +12,7 @@ import TranslatedText from '@/components/TranslatedText';
 import TranslatedTextWithFallback from '@/components/TranslatedTextWithFallback';
 import ServiceReviews from '@/components/ServiceReviews';
 import DualPrice from '@/components/DualPrice';
+import { buildGoogleMapsEmbedUrl } from '@/lib/googleMaps';
 
 
 export default function CategoryPage({ params }) {
@@ -560,7 +561,7 @@ export default function CategoryPage({ params }) {
                     )}
                     
                     <Link 
-                      href={`/checkout?tripId=${trip.id}&price=${activeTier.price}&titleAr=${encodeURIComponent(tiers.length > 1 ? (trip.titleAr + ' - ' + activeTier.names.ar) : trip.titleAr)}&titleEn=${encodeURIComponent(tiers.length > 1 ? ((trip.titleEn || trip.titleAr) + ' - ' + activeTier.names.en) : (trip.titleEn || trip.titleAr))}&type=trip&city=${encodeURIComponent(city.nameAr)}&category=${category}&tier=${activeTier.id}&tierDesc=${encodeURIComponent(activeTier.descriptions[locale] || activeTier.descriptions.en || activeTier.descriptions.ar || '')}&childPrice=${activeTier.childPrice ?? trip.childPrice ?? 0}&infantPrice=${activeTier.infantPrice ?? trip.infantPrice ?? 0}&additionalPersonPrice=${activeTier.additionalPersonPrice ?? trip.additionalPersonPrice ?? 0}&allowedRequests=${encodeURIComponent(JSON.stringify(trip.specialRequests || []))}&policy=${encodeURIComponent(trip.customCancellationPolicy || '')}`} 
+                      href={`/checkout?tripId=${trip.id}&price=${activeTier.price}&titleAr=${encodeURIComponent(tiers.length > 1 ? (trip.titleAr + ' - ' + activeTier.names.ar) : trip.titleAr)}&titleEn=${encodeURIComponent(tiers.length > 1 ? ((trip.titleEn || trip.titleAr) + ' - ' + activeTier.names.en) : (trip.titleEn || trip.titleAr))}&type=trip&city=${encodeURIComponent(city.nameAr)}&category=${category}&tier=${activeTier.id}&tierDesc=${encodeURIComponent(activeTier.descriptions[locale] || activeTier.descriptions.en || activeTier.descriptions.ar || '')}&childPrice=${activeTier.childPrice ?? trip.childPrice ?? 0}&childPrice2=${activeTier.childPrice2 ?? trip.childPrice2 ?? ''}&infantPrice=${activeTier.infantPrice ?? trip.infantPrice ?? 0}&additionalPersonPrice=${activeTier.additionalPersonPrice ?? trip.additionalPersonPrice ?? 0}&allowedRequests=${encodeURIComponent(JSON.stringify(trip.specialRequests || []))}&policy=${encodeURIComponent(trip.customCancellationPolicy || '')}`} 
                       className="btn btn-primary" 
                       style={{ width: '100%', display: 'inline-flex', justifyContent: 'center' }}
                     >
@@ -838,16 +839,27 @@ export default function CategoryPage({ params }) {
                   </div>
                 )}
 
-                {/* Location link */}
+                {/* Location link & Embedded Google Map */}
                 {mdTrip.locationUrl && (
-                  <a href={mdTrip.locationUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary" style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-                    📍 {lbl('viewMap')}
-                  </a>
+                  <div style={{ marginBottom: '1rem' }}>
+                    <iframe
+                      title="Location Map"
+                      src={buildGoogleMapsEmbedUrl(mdTrip.locationUrl)}
+                      width="100%"
+                      height="200"
+                      style={{ border: '1px solid rgba(255,255,255,0.12)', borderRadius: '10px', marginBottom: '0.6rem' }}
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                    />
+                    <a href={mdTrip.locationUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary" style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem' }}>
+                      📍 {lbl('viewMap')}
+                    </a>
+                  </div>
                 )}
 
                 {/* Book Now */}
                 <a
-                  href={`/checkout?tripId=${mdTrip.id}&price=${mdTier?.price || mdTrip.price}&titleAr=${encodeURIComponent(mdTiers.length > 1 ? (mdTrip.titleAr + ' - ' + (mdTier?.names?.ar || '')) : mdTrip.titleAr)}&titleEn=${encodeURIComponent(mdTiers.length > 1 ? ((mdTrip.titleEn || mdTrip.titleAr) + ' - ' + (mdTier?.names?.en || '')) : (mdTrip.titleEn || mdTrip.titleAr))}&type=trip&city=${encodeURIComponent(city.nameAr)}&category=${category}&tier=${mdTier?.id || 'economy'}&tierDesc=${encodeURIComponent(mdTier?.descriptions?.[locale] || mdTier?.descriptions?.en || mdTier?.descriptions?.ar || '')}&childPrice=${mdTier?.childPrice ?? mdTrip.childPrice ?? 0}&infantPrice=${mdTier?.infantPrice ?? mdTrip.infantPrice ?? 0}&additionalPersonPrice=${mdTier?.additionalPersonPrice ?? mdTrip.additionalPersonPrice ?? 0}&allowedRequests=${encodeURIComponent(JSON.stringify(mdTrip.specialRequests || []))}&policy=${encodeURIComponent(mdTrip.customCancellationPolicy || '')}`}
+                  href={`/checkout?tripId=${mdTrip.id}&price=${mdTier?.price || mdTrip.price}&titleAr=${encodeURIComponent(mdTiers.length > 1 ? (mdTrip.titleAr + ' - ' + (mdTier?.names?.ar || '')) : mdTrip.titleAr)}&titleEn=${encodeURIComponent(mdTiers.length > 1 ? ((mdTrip.titleEn || mdTrip.titleAr) + ' - ' + (mdTier?.names?.en || '')) : (mdTrip.titleEn || mdTrip.titleAr))}&type=trip&city=${encodeURIComponent(city.nameAr)}&category=${category}&tier=${mdTier?.id || 'economy'}&tierDesc=${encodeURIComponent(mdTier?.descriptions?.[locale] || mdTier?.descriptions?.en || mdTier?.descriptions?.ar || '')}&childPrice=${mdTier?.childPrice ?? mdTrip.childPrice ?? 0}&childPrice2=${mdTier?.childPrice2 ?? mdTrip.childPrice2 ?? ''}&infantPrice=${mdTier?.infantPrice ?? mdTrip.infantPrice ?? 0}&additionalPersonPrice=${mdTier?.additionalPersonPrice ?? mdTrip.additionalPersonPrice ?? 0}&allowedRequests=${encodeURIComponent(JSON.stringify(mdTrip.specialRequests || []))}&policy=${encodeURIComponent(mdTrip.customCancellationPolicy || '')}`}
                   className="btn btn-primary"
                   style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.6rem', padding: '15px', fontSize: '1.05rem', fontWeight: '800', borderRadius: '12px', boxShadow: '0 4px 20px rgba(201,162,39,0.3)', textDecoration: 'none' }}
                 >

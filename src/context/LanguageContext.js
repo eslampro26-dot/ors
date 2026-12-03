@@ -16,7 +16,9 @@ function detectInitialLocale() {
 
   // 1. Check localStorage first (user's explicit previous choice - highest priority)
   const savedLocale = localStorage.getItem('orluxus_locale');
-  if (savedLocale && SUPPORTED_LOCALES.includes(savedLocale)) {
+  if (savedLocale === 'ar') {
+    localStorage.setItem('orluxus_locale', 'en');
+  } else if (savedLocale && SUPPORTED_LOCALES.includes(savedLocale)) {
     return savedLocale;
   }
 

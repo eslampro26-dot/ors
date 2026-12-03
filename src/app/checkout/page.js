@@ -71,7 +71,7 @@ function CheckoutContent() {
       payLaterTab: '💵 Pay Later (On Arrival)',
       payNowDesc: 'Select your preferred secure online payment method:',
       payLaterTitle: 'Pay Cash on Arrival',
-      payLaterDesc: 'You can secure your booking now and pay later when the tour starts in cash.',
+      payLaterDesc: 'You can secure your booking now and pay later.',
       cashBtn: 'Confirm Booking & Pay Cash on Arrival',
       editBtn: '← Edit Traveler Details',
       payingMessage: 'Connecting to PayPal secure server...',
@@ -133,7 +133,7 @@ function CheckoutContent() {
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [modalContent, setModalContent] = useState('');
   const [modalTitle, setModalTitle] = useState('');
-  const [customerLanguage, setCustomerLanguage] = useState(locale || 'ar');
+  const [customerLanguage, setCustomerLanguage] = useState(locale && locale !== 'ar' ? locale : 'en');
   const [electronicSignature, setElectronicSignature] = useState(null);
   const [signatureTimestamp, setSignatureTimestamp] = useState(null);
 
@@ -246,6 +246,7 @@ function CheckoutContent() {
   
   // Resolve additional person price, child price, and infant price from query params or settings
   const paramChildPrice = parseFloat(searchParams.get('childPrice'));
+  const paramChildPrice2 = parseFloat(searchParams.get('childPrice2'));
   const paramInfantPrice = parseFloat(searchParams.get('infantPrice'));
   const paramAddPersonPrice = parseFloat(searchParams.get('additionalPersonPrice'));
 
@@ -270,6 +271,13 @@ function CheckoutContent() {
     }
   }
 
+  const childPrice2 = (!isNaN(paramChildPrice2) && paramChildPrice2 >= 0) ? paramChildPrice2 : childPrice;
+
+  // Flexible children total: 1st child uses childPrice, 2nd+ children use childPrice2
+  const childrenTotal = children <= 0
+    ? 0
+    : (children === 1 ? childPrice : childPrice + (childPrice2 * (children - 1)));
+
   let infantPrice = (!isNaN(paramInfantPrice) && paramInfantPrice >= 0) ? paramInfantPrice : 0;
   if (isNaN(paramInfantPrice) && settings?.infantPrices) {
     const resolvedCategory = category || (type === 'package' ? 'packages' : '');
@@ -281,8 +289,8 @@ function CheckoutContent() {
 
   // Calculate total: first person pays basePrice, others pay additionalPersonPrice, children & infants extra
   const originalTotal = travelers <= 1
-    ? basePrice + (childPrice * children) + (infantPrice * infants) + extrasTotal
-    : basePrice + (additionalPersonPrice * (travelers - 1)) + (childPrice * children) + (infantPrice * infants) + extrasTotal;
+    ? basePrice + childrenTotal + (infantPrice * infants) + extrasTotal
+    : basePrice + (additionalPersonPrice * (travelers - 1)) + childrenTotal + (infantPrice * infants) + extrasTotal;
 
   let discountAmount = 0;
   if (promoDetails) {
@@ -1922,7 +1930,7 @@ function CheckoutContent() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
                     <span style={{ color: 'var(--text-tertiary)' }}>• {translate('childrenLabel')} ×{children}</span>
                     <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-en)' }}>
-                      {childPrice > 0 ? `+€${(childPrice * children).toFixed(2)}` : (locale === 'ar' ? 'مجاناً' : '✓ Free')}
+                      {childrenTotal > 0 ? `+€${childrenTotal.toFixed(2)}` : '✓ Free'}
                     </span>
                   </div>
                 )}
@@ -2257,22 +2265,36 @@ function CheckoutContent() {
                             </p>
 
                             {/* Accepted Card Badges */}
-                            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.3rem' }}>
-                              <span style={{ fontSize: '0.75rem', background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '6px', padding: '3px 10px', fontWeight: 'bold' }}>💳 Visa</span>
-                              <span style={{ fontSize: '0.75rem', background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '6px', padding: '3px 10px', fontWeight: 'bold' }}>💳 Mastercard</span>
-                              <span style={{ fontSize: '0.75rem', background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '6px', padding: '3px 10px', fontWeight: 'bold' }}>⚡ ValU</span>
-                              <span style={{ fontSize: '0.75rem', background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '6px', padding: '3px 10px', fontWeight: 'bold' }}>🪙 Fawry</span>
-                              <span style={{ fontSize: '0.75rem', background: 'rgba(16,185,129,0.15)', color: '#10b981', border: '1px solid rgba(16,185,129,0.4)', borderRadius: '6px', padding: '3px 10px', fontWeight: 'bold' }}>⚡ XPay Live</span>
+                            <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', marginTop: '0.3rem', alignItems: 'center' }}>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', background: '#ffffff', color: '#1A1F71', borderRadius: '6px', padding: '4px 11px', fontWeight: '900', fontSize: '0.8rem', letterSpacing: '0.5px', fontStyle: 'italic' }}>
+                                VISA
+                              </span>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#1e293b', color: '#ffffff', border: '1px solid rgba(255,255,255,0.22)', borderRadius: '6px', padding: '4px 10px', fontWeight: '700', fontSize: '0.76rem' }}>
+                                <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                                  <span style={{ width: '11px', height: '11px', borderRadius: '50%', background: '#EB001B', display: 'inline-block' }} />
+                                  <span style={{ width: '11px', height: '11px', borderRadius: '50%', background: '#F79E1B', display: 'inline-block', marginLeft: '-5px', opacity: 0.9 }} />
+                                </span>
+                                Mastercard
+                              </span>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#000000', color: '#ffffff', border: '1px solid rgba(255,255,255,0.25)', borderRadius: '6px', padding: '4px 10px', fontWeight: '700', fontSize: '0.76rem' }}>
+                                 Pay
+                              </span>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#ffffff', color: '#3c4043', borderRadius: '6px', padding: '4px 10px', fontWeight: '700', fontSize: '0.76rem' }}>
+                                <span style={{ color: '#4285F4', fontWeight: '900' }}>G</span> Pay
+                              </span>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'rgba(201,162,39,0.18)', color: '#fbbf24', border: '1px solid rgba(201,162,39,0.45)', borderRadius: '6px', padding: '4px 10px', fontWeight: '700', fontSize: '0.76rem' }}>
+                                🏦 Bank Transfer
+                              </span>
                             </div>
 
                             {/* Amount Summary */}
                             <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: '8px', padding: '0.8rem 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.3rem' }}>
-                              <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>{isAr ? 'المبلغ الإجمالي للدفع:' : 'Total Amount to Pay:'}</span>
+                              <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Total Amount to Pay:</span>
                               <strong style={{ color: '#4ade80', fontSize: '1.2rem' }}>€{totalAmount.toFixed(2)}</strong>
                             </div>
                           </div>
 
-                          {/* Pay with XPay (Primary Live Gateway) */}
+                          {/* Pay with Card (Primary Live Gateway) */}
                           <button
                             type="button"
                             onClick={() => handleXPayPayment()}
@@ -2295,11 +2317,11 @@ function CheckoutContent() {
                             }}
                           >
                             {isSimulatingPayment ? (
-                              <span>{isAr ? '⏳ جارٍ الانتقال لبوابة XPay الآمنة...' : '⏳ Connecting to XPay Secure Gateway...'}</span>
+                              <span>⏳ Connecting to Secure Card Gateway...</span>
                             ) : (
                               <>
                                 <span>🔒</span>
-                                <span>{isAr ? `الانتقال للدفع الآمن عبر XPay (€${totalAmount.toFixed(2)})` : `Proceed to Secure Payment with XPay (€${totalAmount.toFixed(2)})`}</span>
+                                <span>{`Proceed to Secure Card Payment (€${totalAmount.toFixed(2)})`}</span>
                               </>
                             )}
                           </button>
@@ -2904,7 +2926,7 @@ function CheckoutContent() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
                   <span style={{ color: 'var(--text-tertiary)' }}>• {translate('childrenLabel')} ×{children}</span>
                   <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-en)' }}>
-                    {childPrice > 0 ? `+${currencyDetails?.symbol || 'EGP'} ${convert(childPrice * children).toLocaleString()}` : (locale === 'ar' ? 'مجاناً' : '✓ Free')}
+                    {childrenTotal > 0 ? `+${currencyDetails?.symbol || 'EGP'} ${convert(childrenTotal).toLocaleString()}` : '✓ Free'}
                   </span>
                 </div>
               )}
@@ -3122,7 +3144,6 @@ function CheckoutContent() {
                   }}
                   required
                 >
-                  <option value="ar">🇸🇦 العربية (Arabic)</option>
                   <option value="en">🇬🇧 English</option>
                   <option value="de">🇩🇪 Deutsch (German)</option>
                   <option value="fr">🇫🇷 Français (French)</option>

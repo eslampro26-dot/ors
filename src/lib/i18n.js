@@ -3,9 +3,9 @@
  * Central helpers for locale detection, direction, and translation
  */
 
-export const SUPPORTED_LOCALES = ['en', 'ar', 'de', 'fr', 'es', 'it', 'ru', 'tr', 'zh', 'ja'];
+export const SUPPORTED_LOCALES = ['en', 'de', 'fr', 'es', 'it', 'ru', 'tr', 'zh', 'ja'];
 export const DEFAULT_LOCALE = 'en';
-export const RTL_LOCALES = ['ar'];
+export const RTL_LOCALES = [];
 
 /**
  * Check if a locale is RTL
@@ -81,7 +81,6 @@ export function switchLocalePath(currentPath, newLocale) {
  */
 export const LOCALE_INFO = {
   en: { name: 'English', nativeName: 'English', flag: '🇬🇧', dir: 'ltr' },
-  ar: { name: 'Arabic', nativeName: 'العربية', flag: '🇪🇬', dir: 'rtl' },
   de: { name: 'German', nativeName: 'Deutsch', flag: '🇩🇪', dir: 'ltr' },
   fr: { name: 'French', nativeName: 'Français', flag: '🇫🇷', dir: 'ltr' },
   es: { name: 'Spanish', nativeName: 'Español', flag: '🇪🇸', dir: 'ltr' },

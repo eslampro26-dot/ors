@@ -6,7 +6,6 @@ import styles from './LanguageSwitcher.module.css';
 
 const LANGUAGES = [
   { code: 'en', name: 'English', flag: '🇬🇧', nameEn: 'English' },
-  { code: 'ar', name: 'العربية', flag: '🇪🇬', nameEn: 'Arabic' },
   { code: 'de', name: 'Deutsch', flag: '🇩🇪', nameEn: 'German' },
   { code: 'fr', name: 'Français', flag: '🇫🇷', nameEn: 'French' },
   { code: 'es', name: 'Español', flag: '🇪🇸', nameEn: 'Spanish' },

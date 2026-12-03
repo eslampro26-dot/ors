@@ -72,9 +72,13 @@ export default function AdminServices() {
     businessPrice: '',
     vipPrice: '',
     childPrice: '',
+    childPrice2: '',
     economyChildPrice: '',
+    economyChildPrice2: '',
     businessChildPrice: '',
+    businessChildPrice2: '',
     vipChildPrice: '',
+    vipChildPrice2: '',
     infantPrice: '',
     economyInfantPrice: '',
     businessInfantPrice: '',
@@ -187,12 +191,12 @@ export default function AdminServices() {
 
   // Translate all existing trips with progressive batches and live progress
   const handleTranslateAllTrips = async () => {
-    if (!confirm('هل تريد ترجمة جميع الرحلات الموجودة إلى 10 لغات؟')) {
+    if (!confirm('Translate all existing trips into all supported languages?')) {
       return;
     }
 
     setIsTranslating(true);
-    setTranslateProgress('جاري فحص الرحلات...');
+    setTranslateProgress('Scanning trips...');
     try {
       // 1. Fetch list of all trips from database
       const listRes = await fetch('/api/translate-existing-trips', {
@@ -204,15 +208,15 @@ export default function AdminServices() {
       const tripsList = listData.trips || [];
 
       if (tripsList.length === 0) {
-        alert('لا توجد رحلات لترجمتها.');
+        alert('No trips found to translate.');
         return;
       }
 
       let successCount = 0;
       for (let i = 0; i < tripsList.length; i++) {
         const trip = tripsList[i];
-        const tripName = trip.titleEn || trip.titleAr || `رحلة #${i + 1}`;
-        setTranslateProgress(`🌐 (${i + 1}/${tripsList.length}) جاري ترجمة: ${tripName.slice(0, 20)}...`);
+        const tripName = trip.titleEn || trip.titleAr || `Trip #${i + 1}`;
+        setTranslateProgress(`🌐 (${i + 1}/${tripsList.length}) Translating: ${tripName.slice(0, 20)}...`);
 
         try {
           const transRes = await fetch('/api/translate-existing-trips', {
@@ -228,11 +232,11 @@ export default function AdminServices() {
         }
       }
 
-      alert(`✅ تم الانتهاء بنجاح! تم ترجمة ${successCount} من أصل ${tripsList.length} رحلة لجميع اللغات العشر.`);
+      alert(`✅ Completed! Translated ${successCount} of ${tripsList.length} trips.`);
       await reloadCurrentCity();
     } catch (err) {
       console.error('Translation error:', err);
-      alert('حدث خطأ أثناء الترجمة: ' + (err.message || 'NetworkError'));
+      alert('Translation error: ' + (err.message || 'NetworkError'));
     } finally {
       setIsTranslating(false);
       setTranslateProgress('');
@@ -366,9 +370,13 @@ export default function AdminServices() {
       businessPrice: String(trip.businessPrice || ''),
       vipPrice: String(trip.vipPrice || ''),
       childPrice: String(trip.childPrice || ''),
+      childPrice2: String(trip.childPrice2 !== undefined && trip.childPrice2 !== null ? trip.childPrice2 : ''),
       economyChildPrice: String(trip.economyChildPrice || ''),
+      economyChildPrice2: String(trip.economyChildPrice2 !== undefined && trip.economyChildPrice2 !== null ? trip.economyChildPrice2 : ''),
       businessChildPrice: String(trip.businessChildPrice || ''),
+      businessChildPrice2: String(trip.businessChildPrice2 !== undefined && trip.businessChildPrice2 !== null ? trip.businessChildPrice2 : ''),
       vipChildPrice: String(trip.vipChildPrice || ''),
+      vipChildPrice2: String(trip.vipChildPrice2 !== undefined && trip.vipChildPrice2 !== null ? trip.vipChildPrice2 : ''),
       infantPrice: String(trip.infantPrice || ''),
       economyInfantPrice: String(trip.economyInfantPrice || ''),
       businessInfantPrice: String(trip.businessInfantPrice || ''),
@@ -414,7 +422,7 @@ export default function AdminServices() {
     e.preventDefault();
 
     if (modalType === 'trip') {
-      const { city, category, titleEn, titleDe, titleAr, price, economyPrice, businessPrice, vipPrice, childPrice, economyChildPrice, businessChildPrice, vipChildPrice, infantPrice, economyInfantPrice, businessInfantPrice, vipInfantPrice, additionalPersonPrice, economyAdditionalPersonPrice, businessAdditionalPersonPrice, vipAdditionalPersonPrice, duration, image, images, locationUrl, videoUrl, economyDesc, businessDesc, vipDesc, tripDescription, tripDescriptionEn, specialRequests } = formData;
+      const { city, category, titleEn, titleDe, titleAr, price, economyPrice, businessPrice, vipPrice, childPrice, childPrice2, economyChildPrice, economyChildPrice2, businessChildPrice, businessChildPrice2, vipChildPrice, vipChildPrice2, infantPrice, economyInfantPrice, businessInfantPrice, vipInfantPrice, additionalPersonPrice, economyAdditionalPersonPrice, businessAdditionalPersonPrice, vipAdditionalPersonPrice, duration, image, images, locationUrl, videoUrl, economyDesc, businessDesc, vipDesc, tripDescription, tripDescriptionEn, specialRequests } = formData;
       
       const targetCity = city || selectedCity || 'hurghada';
       const targetCategory = category || 'sea-trips';
@@ -538,9 +546,13 @@ export default function AdminServices() {
         businessPrice: useTierPrices ? (parseFloat(businessPrice) || null) : null,
         vipPrice: useTierPrices ? (parseFloat(vipPrice) || null) : null,
         childPrice: parseFloat(childPrice) || 0,
+        childPrice2: childPrice2 !== '' && childPrice2 !== undefined ? (parseFloat(childPrice2) || 0) : null,
         economyChildPrice: useTierPrices ? (parseFloat(economyChildPrice) || 0) : 0,
+        economyChildPrice2: useTierPrices && economyChildPrice2 !== '' && economyChildPrice2 !== undefined ? (parseFloat(economyChildPrice2) || 0) : null,
         businessChildPrice: useTierPrices ? (parseFloat(businessChildPrice) || 0) : 0,
+        businessChildPrice2: useTierPrices && businessChildPrice2 !== '' && businessChildPrice2 !== undefined ? (parseFloat(businessChildPrice2) || 0) : null,
         vipChildPrice: useTierPrices ? (parseFloat(vipChildPrice) || 0) : 0,
+        vipChildPrice2: useTierPrices && vipChildPrice2 !== '' && vipChildPrice2 !== undefined ? (parseFloat(vipChildPrice2) || 0) : null,
         infantPrice: parseFloat(infantPrice) || 0,
         economyInfantPrice: useTierPrices ? (parseFloat(economyInfantPrice) || 0) : 0,
         businessInfantPrice: useTierPrices ? (parseFloat(businessInfantPrice) || 0) : 0,
@@ -632,7 +644,7 @@ export default function AdminServices() {
         }
 
         if (!result) {
-          alert('❌ فشل الحفظ في قاعدة البيانات. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
+          alert('❌ Failed to save to database. Please check your internet connection and try again.');
           setIsTranslating(false);
           return;
         }
@@ -642,12 +654,12 @@ export default function AdminServices() {
         setEditingTrip(null);
         setFormData({ titleAr:'',titleEn:'',titleDe:'',titleFr:'',titleEs:'',titleIt:'',titleRu:'',titleTr:'',titleZh:'',titleJa:'',price:'',economyPrice:'',businessPrice:'',vipPrice:'',childPrice:'',economyChildPrice:'',businessChildPrice:'',vipChildPrice:'',infantPrice:'',economyInfantPrice:'',businessInfantPrice:'',vipInfantPrice:'',additionalPersonPrice:'',duration:'Full Day',category:'',city:'',description:'',descriptionEn:'',tripDescription:'',tripDescriptionEn:'',icon:'✈️',image:'',images:[],locationUrl:'',videoUrl:'', economyDesc:'', businessDesc:'', vipDesc:'', specialRequests:[] });
         setUseTierPrices(false);
-        alert(wasEditing ? '✅ تم تحديث الرحلة بنجاح!' : '✅ تم إضافة الرحلة بنجاح!');
+        alert(wasEditing ? '✅ Service updated successfully!' : '✅ Service added successfully!');
         // ✅ Always reload from Firestore after save to ensure correct state
         await reloadCurrentCity();
       } catch (err) {
         console.error('Error saving trip:', err);
-        alert('❌ حدث خطأ أثناء حفظ الرحلة.');
+        alert('❌ An error occurred while saving the service.');
       } finally {
         setIsTranslating(false);
       }
@@ -838,7 +850,7 @@ export default function AdminServices() {
   };
 
   const handleDeleteTrip = async (cityId, catId, tripId) => {
-    if (confirm('هل أنت متأكد من حذف هذه الخدمة؟ لا يمكن التراجع عن الحذف.\nAre you sure you want to delete this service?')) {
+    if (confirm('Are you sure you want to delete this service? This action cannot be undone.')) {
       // 1. Add to local deleted set IMMEDIATELY – prevents it re-appearing from static data
       setLocalDeletedTripIds(prev => new Set([...prev, String(tripId)]));
 
@@ -926,7 +938,7 @@ export default function AdminServices() {
               transition: 'all 0.2s ease'
             }}
           >
-            {isTranslating ? (translateProgress || '⏳ جاري الترجمة...') : '🌐 ترجمة كل الرحلات (10 لغات)'}
+            {isTranslating ? (translateProgress || '⏳ Translating...') : '🌐 Auto-Translate All Services'}
           </button>
           <button 
             className="btn btn-ocean" 
@@ -1363,16 +1375,28 @@ export default function AdminServices() {
                 )}
               </div>
 
-              {/* Child, Infant, Additional Person Prices — always visible */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.8rem', padding: '0.8rem 1rem', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+              {/* Child, 2nd+ Child, Infant, Additional Person Prices — always visible */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.8rem', padding: '0.8rem 1rem', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
                 <div className={styles.formGroup} style={{ margin: 0 }}>
-                  <label style={{ fontSize: '0.82rem', color: 'var(--emerald-400)' }}>👶 Child Price (€) <span style={{ color: 'var(--text-tertiary)', fontSize: '0.75rem' }}>Ages 2-12</span></label>
+                  <label style={{ fontSize: '0.82rem', color: 'var(--emerald-400)' }}>👶 1st Child Price (€) <span style={{ color: 'var(--text-tertiary)', fontSize: '0.75rem' }}>Ages 2-12</span></label>
                   <input
                     type="number"
                     name="childPrice"
                     value={formData.childPrice}
                     onChange={handleInputChange}
-                    placeholder="e.g. 25"
+                    placeholder="e.g. 25 (or 0 for free)"
+                    className={styles.input}
+                    min="0"
+                  />
+                </div>
+                <div className={styles.formGroup} style={{ margin: 0 }}>
+                  <label style={{ fontSize: '0.82rem', color: 'var(--emerald-400)' }}>👶👶 2nd+ Child Price (€) <span style={{ color: 'var(--text-tertiary)', fontSize: '0.75rem' }}>Flexible (optional)</span></label>
+                  <input
+                    type="number"
+                    name="childPrice2"
+                    value={formData.childPrice2 || ''}
+                    onChange={handleInputChange}
+                    placeholder="Leave blank to match 1st child"
                     className={styles.input}
                     min="0"
                   />
@@ -1629,13 +1653,13 @@ export default function AdminServices() {
                 <>
                   <div className={styles.formGroup} style={{ marginTop: '1rem' }}>
                     <label style={{ color: 'var(--gold-400)', fontWeight: 'bold' }}>
-                      📜 سياسة الإلغاء والاسترداد الخاصة بهذه الخدمة (اختياري - تظهر للعميل في مرحلة الدفع)
+                      📜 Custom Cancellation & Refund Policy (Optional - shown at checkout)
                     </label>
                     <textarea
                       name="customCancellationPolicy"
                       value={formData.customCancellationPolicy}
                       onChange={handleInputChange}
-                      placeholder="مثال: إلغاء مجاني حتى 48 ساعة قبل الرحلة، استرداد 50% بعد ذلك..."
+                      placeholder="Example: Free cancellation up to 48 hours before service, 50% refund afterwards..."
                       className={styles.input}
                       rows="2"
                     ></textarea>
@@ -1683,10 +1707,10 @@ export default function AdminServices() {
                         <span style={{ fontSize: '1.5rem' }}>🏨</span>
                         <div>
                           <h4 style={{ margin: 0, color: 'var(--gold-400)', fontSize: '1.1rem', fontWeight: '800' }}>
-                            إعدادات نظام الفندق والغرف المتقدم (Hotels System)
+                            Advanced Hotel & Room Categories System
                           </h4>
                           <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                            تحديد تقييم النجوم، الموقع، الغرف، الأسعار للفرد والفردين، والخصم وسياسة الإلغاء
+                            Configure star rating, location, room categories, single/double nightly rates, discounts, and cancellation policy
                           </span>
                         </div>
                       </div>
@@ -1694,7 +1718,7 @@ export default function AdminServices() {
                       {/* City Target & Star Rating */}
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
                         <div className={styles.formGroup} style={{ margin: 0 }}>
-                          <label style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>📍 المدينة التابع لها الفندق</label>
+                          <label style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>📍 Hotel City</label>
                           <select
                             name="hotelCity"
                             value={formData.hotelCity}
@@ -1709,7 +1733,7 @@ export default function AdminServices() {
                         </div>
 
                         <div className={styles.formGroup} style={{ margin: 0 }}>
-                          <label style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>⭐ تقييم الفندق (النجوم)</label>
+                          <label style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>⭐ Hotel Star Rating</label>
                           <select
                             name="hotelRating"
                             value={formData.hotelRating}
@@ -1717,21 +1741,21 @@ export default function AdminServices() {
                             className={styles.input}
                             style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}
                           >
-                            <option value="5">⭐⭐⭐⭐⭐ 5 نجوم (فاخر Luxury)</option>
-                            <option value="4">⭐⭐⭐⭐ 4 نجوم (ممتاز Deluxe)</option>
-                            <option value="3">⭐⭐⭐ 3 نجوم (جيد Standard)</option>
-                            <option value="7">⭐⭐⭐⭐⭐⭐⭐ 7 نجوم (فائق الفخامة Ultra Luxury)</option>
+                            <option value="5">⭐⭐⭐⭐⭐ 5 Stars (Luxury)</option>
+                            <option value="4">⭐⭐⭐⭐ 4 Stars (Deluxe)</option>
+                            <option value="3">⭐⭐⭐ 3 Stars (Standard)</option>
+                            <option value="7">⭐⭐⭐⭐⭐⭐⭐ 7 Stars (Ultra Luxury)</option>
                           </select>
                         </div>
 
                         <div className={styles.formGroup} style={{ margin: 0 }}>
-                          <label style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>🏷️ نسبة الخصم المتاح % (إن وجد)</label>
+                          <label style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>🏷️ Discount Percentage % (Optional)</label>
                           <input
                             type="number"
                             name="hotelDiscount"
                             value={formData.hotelDiscount}
                             onChange={handleInputChange}
-                            placeholder="مثال: 15 (يعني خصم 15%)"
+                            placeholder="Example: 15 (15% off)"
                             className={styles.input}
                             min="0"
                             max="90"
@@ -1742,19 +1766,19 @@ export default function AdminServices() {
                       {/* Hotel Address / Location Details */}
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
                         <div className={styles.formGroup} style={{ margin: 0 }}>
-                          <label style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>📌 عنوان الفندق / المنطقة بالتفصيل</label>
+                          <label style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>📌 Hotel Address / Area</label>
                           <input
                             type="text"
                             name="hotelAddress"
                             value={formData.hotelAddress}
                             onChange={handleInputChange}
-                            placeholder="مثال: الممشى السياحي، طريق القرى، الغردقة"
+                            placeholder="Example: El Mamsha Promenade, Hurghada"
                             className={styles.input}
                           />
                         </div>
 
                         <div className={styles.formGroup} style={{ margin: 0 }}>
-                          <label style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>🗺️ رابط موقع الفندق (Google Maps)</label>
+                          <label style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>🗺️ Hotel Location Link (Google Maps)</label>
                           <input
                             type="text"
                             name="locationUrl"
@@ -1769,13 +1793,13 @@ export default function AdminServices() {
                       {/* Hotel Cancellation Policy */}
                       <div className={styles.formGroup} style={{ marginBottom: '1.2rem' }}>
                         <label style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>
-                          📜 سياسة الإلغاء والاسترداد الخاصة بهذا الفندق (تظهر للعميل في الحجز والدفع)
+                          📜 Hotel Cancellation & Refund Policy (Shown at booking & checkout)
                         </label>
                         <textarea
                           name="hotelCancellationPolicy"
                           value={formData.hotelCancellationPolicy}
                           onChange={handleInputChange}
-                          placeholder="مثال: إلغاء مجاني حتى 48 ساعة قبل موعد الوصول. في حال الإلغاء المتأخر يتم خصم قيمة أول ليلة."
+                          placeholder="Example: Free cancellation up to 48 hours prior to check-in. Late cancellation charges first night."
                           className={styles.input}
                           rows="2"
                         ></textarea>

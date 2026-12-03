@@ -250,7 +250,7 @@ export default function AdminDestinations() {
                     value={displayDescAr}
                     onChange={(e) => handleInputChange(city.slug, 'descriptionAr', e.target.value)}
                     dir="rtl"
-                    placeholder="الوصف بالعربية..."
+                    placeholder="Description..."
                     style={{ 
                       width: '100%', 
                       background: 'rgba(255,255,255,0.05)', 
