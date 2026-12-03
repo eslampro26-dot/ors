@@ -252,7 +252,7 @@ function BookingConfirmationContent() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                   <div>
                     <h2 style={{ fontSize: '1.8rem', fontWeight: '900', color: '#d97706', margin: 0, letterSpacing: '2px', fontFamily: 'var(--font-en)' }}>ORLUXUS</h2>
-                    <span style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: '700', display: 'block' }}>MARKETING &amp; TOURISM AGENCY</span>
+                    <span style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: '700', display: 'block' }}>ORLUXUS MARKETING AND BRANDING TOURISM LLC</span>
                     <span style={{ fontSize: '0.75rem', color: '#334155', display: 'block', marginTop: '2px' }}>
                       📍 <a href="https://maps.app.goo.gl/7tsNKEHJ8cEBcR9Q6" target="_blank" rel="noopener noreferrer" style={{ color: '#0284c7', textDecoration: 'underline' }}>Taksim El-Nasr, Hurghada 1, Red Sea Governorate 1966533</a>
                     </span>

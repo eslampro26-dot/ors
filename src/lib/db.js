@@ -24,6 +24,7 @@ export {
   consumePromoCode,
   getReviews,
   addReview,
+  updateReview,
   deleteReview,
   getSocialMedia,
   saveSocialMedia,

@@ -35,6 +35,8 @@ export async function POST(request) {
       customerPhone: paymentData.customerPhone,
       productName: paymentData.productName || 'ORLUXUS Travel Excursion',
       orderId: orderId,
+      paymentMethod: paymentData.paymentMethod || 'card',
+      paymentMethodConfigurationId: paymentData.paymentMethod === 'apple_pay' ? (settings?.applePayConfigId || undefined) : undefined,
       successUrl: successUrl,
       cancelUrl: cancelUrl,
       metadata: {

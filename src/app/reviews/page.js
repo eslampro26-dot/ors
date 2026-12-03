@@ -63,6 +63,9 @@ export default function ReviewsPage() {
   const [imagePreviews, setImagePreviews] = useState([]);
   const [videoPreview, setVideoPreview] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [editingReview, setEditingReview] = useState(null);
+  const [editSaving, setEditSaving] = useState(false);
 
   const POLICY_FIELDS = {
     vision:            { arField: 'vision',            enField: 'visionEn',            msgKey: 'footer.visionBody' },
@@ -96,7 +99,57 @@ export default function ReviewsPage() {
       }
     };
     loadData();
+    fetch('/api/auth/verify-admin', { credentials: 'include', cache: 'no-store' })
+      .then(r => { if (r.ok) setIsAdmin(true); })
+      .catch(() => {});
   }, [siteSettings]);
+
+  const handleDeleteReview = async (reviewId) => {
+    if (!confirm('Are you sure you want to delete this review?')) return;
+    try {
+      const res = await fetch('/api/reviews?id=' + encodeURIComponent(reviewId), {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+      if (res.ok) {
+        setReviews(prev => prev.filter(r => r.id !== reviewId));
+      } else {
+        alert('Failed to delete review');
+      }
+    } catch (e) {
+      alert('Error deleting review');
+    }
+  };
+
+  const handleSaveEditReview = async (e) => {
+    e.preventDefault();
+    if (!editingReview?.id) return;
+    setEditSaving(true);
+    try {
+      const res = await fetch('/api/reviews', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          id: editingReview.id,
+          name: editingReview.name,
+          country: editingReview.country,
+          text: editingReview.text,
+          rating: Number(editingReview.rating) || 5
+        })
+      });
+      if (res.ok) {
+        setReviews(prev => prev.map(r => r.id === editingReview.id ? { ...r, ...editingReview } : r));
+        setEditingReview(null);
+      } else {
+        alert('Failed to update review');
+      }
+    } catch (e) {
+      alert('Error updating review');
+    } finally {
+      setEditSaving(false);
+    }
+  };
 
   const [uploadingMedia, setUploadingMedia] = useState(false);
 
@@ -167,7 +220,7 @@ export default function ReviewsPage() {
     if (!file) return;
 
     if (file.size > 50 * 1024 * 1024) {
-      alert(locale === 'ar' ? 'حجم مقطع الفيديو يجب ألا يتجاوز 50 ميجابايت!' : 'Video size must not exceed 50MB!');
+      alert('Video size must not exceed 50MB!');
       return;
     }
 
@@ -198,12 +251,12 @@ export default function ReviewsPage() {
     e.preventDefault();
     
     if (!formData.name || !formData.country || !formData.rating || !formData.text) {
-      alert(locale === 'ar' ? 'يرجى ملء جميع الحقول وتحديد التقييم!' : 'Please fill all required fields and select a rating!');
+      alert('Please fill all required fields and select a rating!');
       return;
     }
 
     if (formData.text.trim().length < 3) {
-      alert(locale === 'ar' ? 'يرجى كتابة تقييم أطول (3 أحرف على الأقل)' : 'Please write a longer review (at least 3 characters)');
+      alert('Please write a longer review (at least 3 characters)');
       return;
     }
 
@@ -233,7 +286,7 @@ export default function ReviewsPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        alert(data.error || (locale === 'ar' ? '❌ حدث خطأ في إرسال التقييم.' : '❌ Error submitting review.'));
+        alert(data.error || ('❌ Error submitting review.'));
         return;
       }
 
@@ -242,13 +295,13 @@ export default function ReviewsPage() {
         setFormData({ name: '', country: '', rating: 0, text: '', image: '', images: [], video: '' });
         setImagePreviews([]);
         setVideoPreview('');
-        alert(locale === 'ar' ? '✅ شكراً! تم إضافة تقييمك بنجاح!' : '✅ Thank you! Your review has been submitted successfully!');
+        alert('✅ Thank you! Your review has been submitted successfully!');
       } else {
-        alert(locale === 'ar' ? '❌ حدث خطأ في إرسال التقييم. يرجى المحاولة مرة أخرى.' : '❌ Error submitting review. Please try again.');
+        alert('❌ Error submitting review. Please try again.');
       }
     } catch (error) {
       console.error('Error submitting review:', error);
-      alert(locale === 'ar' ? '❌ حدث خطأ في الاتصال. يرجى المحاولة مرة أخرى.' : '❌ Connection error. Please try again.');
+      alert('❌ Connection error. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -295,7 +348,7 @@ export default function ReviewsPage() {
             lineHeight: 1.2,
             marginBottom: '1.5rem'
           }}>
-            {locale === 'ar' ? 'تجارب وتقييمات عملائنا 🌟' : 'Guest Reviews & Experiences 🌟'}
+            {'Guest Reviews & Experiences 🌟'}
           </h1>
           <p style={{
             fontSize: 'var(--font-size-lg)',
@@ -304,9 +357,7 @@ export default function ReviewsPage() {
             margin: '0 auto 1.5rem',
             lineHeight: '1.7'
           }}>
-            {locale === 'ar'
-              ? 'تجارب حقيقية موثقة من ضيوفنا في مصر. شارك تجربتك وانطباعك بالصور أو مقاطع الفيديو!'
-              : 'Authentic verified experiences from our guests in Egypt. Share your feedback with photos or short videos!'}
+            {'Authentic verified experiences from our guests in Egypt. Share your feedback with photos or short videos!'}
           </p>
 
           {/* 🛡️ Guarantee Badge */}
@@ -325,9 +376,7 @@ export default function ReviewsPage() {
           }}>
             <span style={{ fontSize: '1.3rem' }}>🛡️</span>
             <span>
-              {locale === 'ar'
-                ? 'إلغاء مجاني حتى 24 ساعة واسترداد كامل 100%'
-                : 'Free Cancellation up to 24h & 100% Full Refund'}
+              {'Free Cancellation up to 24h & 100% Full Refund'}
             </span>
           </div>
         </div>
@@ -347,18 +396,18 @@ export default function ReviewsPage() {
                 borderRadius: '12px'
               }}>
                 <h2 style={{ marginBottom: '1.5rem', color: 'var(--text-primary)', fontSize: '1.5rem', fontWeight: 'bold' }}>
-                  ✍️ اكتب تقييمك
+                  ✍️ Write a Review
                 </h2>
                 
                 <form onSubmit={handleSubmitReview} style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
                   {/* Name Input */}
                   <div>
                     <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
-                      👤 الاسم
+                      👤 Your Name
                     </label>
                     <input
                       type="text"
-                      placeholder="أدخل اسمك"
+                      placeholder="Enter your name"
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       style={{
@@ -370,7 +419,7 @@ export default function ReviewsPage() {
                         border: '1px solid rgba(201,162,39,0.3)',
                         borderRadius: '6px',
                         outline: 'none',
-                        textAlign: 'right',
+                        textAlign: 'left',
                         fontSize: 'inherit',
                         boxSizing: 'border-box',
                       }}
@@ -380,11 +429,11 @@ export default function ReviewsPage() {
                   {/* Country Input */}
                   <div>
                     <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
-                      🌍 الدولة / الجنسية
+                      🌍 Country / Nationality
                     </label>
                     <input
                       type="text"
-                      placeholder="مصر، أمريكا، فرنسا..."
+                      placeholder="Germany, UK, France, USA..."
                       value={formData.country}
                       onChange={(e) => setFormData({ ...formData, country: e.target.value })}
                       style={{
@@ -396,7 +445,7 @@ export default function ReviewsPage() {
                         border: '1px solid rgba(201,162,39,0.3)',
                         borderRadius: '6px',
                         outline: 'none',
-                        textAlign: 'right',
+                        textAlign: 'left',
                         fontSize: 'inherit',
                         boxSizing: 'border-box',
                       }}
@@ -406,9 +455,9 @@ export default function ReviewsPage() {
                   {/* Rating Stars */}
                   <div>
                     <label style={{ display: 'block', marginBottom: '0.8rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
-                      ⭐ التقييم (1-5 نجوم)
+                      ⭐ Rating (1-5 Stars)
                     </label>
-                    <div style={{ display: 'flex', gap: '0.8rem', justifyContent: 'flex-end' }}>
+                    <div style={{ display: 'flex', gap: '0.8rem', justifyContent: 'flex-start' }}>
                       {[1, 2, 3, 4, 5].map((star) => (
                         <button
                           key={star}
@@ -436,10 +485,10 @@ export default function ReviewsPage() {
                   {/* Review Text */}
                   <div>
                     <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
-                      📝 تقييمك وانطباعك
+                      📝 Your Review &amp; Feedback
                     </label>
                     <textarea
-                      placeholder="شارك تجربتك مع خدماتنا... ماذا أعجبك؟ هل لديك أي ملاحظات؟"
+                      placeholder="Share your experience with our services... What did you enjoy most?"
                       value={formData.text}
                       onChange={(e) => setFormData({ ...formData, text: e.target.value })}
                       rows="5"
@@ -452,7 +501,7 @@ export default function ReviewsPage() {
                         border: '1px solid rgba(201,162,39,0.3)',
                         borderRadius: '6px',
                         outline: 'none',
-                        textAlign: 'right',
+                        textAlign: 'left',
                         fontFamily: 'inherit',
                         resize: 'vertical',
                         fontSize: 'inherit',
@@ -464,7 +513,7 @@ export default function ReviewsPage() {
                   {/* Image Upload */}
                   <div>
                     <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
-                      📷 أضف صورة (اختياري)
+                      📷 Add Photos (Optional)
                     </label>
                     <div style={{
                       position: 'relative',
@@ -532,14 +581,14 @@ export default function ReviewsPage() {
                               </div>
                             ))}
                           </div>
-                          <p style={{ color: 'var(--gold-400)', fontSize: '0.9rem' }}>✓ تم تحديد {imagePreviews.length} صور</p>
-                          <p style={{ color: 'var(--text-tertiary)', fontSize: '0.8rem' }}>اضغط لإضافة المزيد (حد أقصى 5 صور)</p>
+                          <p style={{ color: 'var(--gold-400)', fontSize: '0.9rem' }}>✓ {imagePreviews.length} photo(s) selected</p>
+                          <p style={{ color: 'var(--text-tertiary)', fontSize: '0.8rem' }}>Click to add more (max 5 photos)</p>
                         </div>
                       ) : (
                         <div>
                           <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>📸</div>
-                          <p style={{ color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>اسحب صور أو اضغط للاختيار</p>
-                          <p style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>JPG, PNG - أقل من 5MB (حد أقصى 5 صور)</p>
+                          <p style={{ color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>Drag photos or click to select</p>
+                          <p style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>JPG, PNG - Under 5MB (max 5 photos)</p>
                         </div>
                       )}
                     </div>
@@ -548,7 +597,7 @@ export default function ReviewsPage() {
                   {/* Video Upload (Optional) */}
                   <div>
                     <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
-                      🎬 {locale === 'ar' ? 'أضف مقطع فيديو قصير (اختياري)' : 'Add Short Video (Optional)'}
+                      🎬 {'Add Short Video (Optional)'}
                     </label>
                     <div style={{
                       position: 'relative',
@@ -586,7 +635,7 @@ export default function ReviewsPage() {
                               fontWeight: 'bold'
                             }}
                           >
-                            🗑️ {locale === 'ar' ? 'حذف مقطع الفيديو' : 'Remove Video'}
+                            🗑️ {'Remove Video'}
                           </button>
                         </div>
                       ) : (
@@ -599,7 +648,7 @@ export default function ReviewsPage() {
                           />
                           <div style={{ fontSize: '2rem', marginBottom: '0.4rem' }}>🎥</div>
                           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '0.3rem' }}>
-                            {locale === 'ar' ? 'اضغط لرفع فيديو قصير من تجربتك' : 'Click to upload a short experience video'}
+                            {'Click to upload a short experience video'}
                           </p>
                           <p style={{ color: 'var(--text-tertiary)', fontSize: '0.8rem' }}>MP4, WebM — Max 25MB</p>
                         </div>
@@ -637,7 +686,7 @@ export default function ReviewsPage() {
                       }
                     }}
                   >
-                    {isSubmitting ? (locale === 'ar' ? '⏳ جاري الإرسال...' : '⏳ Submitting...') : (locale === 'ar' ? '📤 إرسال التقييم' : '📤 Submit Review')}
+                    {isSubmitting ? ('⏳ Submitting...') : ('📤 Submit Review')}
                   </button>
                 </form>
               </div>
@@ -658,7 +707,7 @@ export default function ReviewsPage() {
                   border: '1px solid rgba(201, 162, 39, 0.25)',
                   fontWeight: '700'
                 }}>
-                  ⭐ 5.0 · {reviews.length} {locale === 'ar' ? 'تقييم' : 'Reviews'}
+                  ⭐ 5.0 · {reviews.length} {'Reviews'}
                 </span>
               </div>
               
@@ -731,15 +780,37 @@ export default function ReviewsPage() {
                               {review.name}
                             </h4>
                             <span style={{ fontSize: '0.72rem', color: '#10b981', background: 'rgba(16, 185, 129, 0.1)', padding: '2px 6px', borderRadius: '10px' }}>
-                              ✓ {locale === 'ar' ? 'موثق' : 'Verified'}
+                              ✓ Verified
                             </span>
                           </div>
                           <span style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)' }}>
                             {review.country} {review.date ? `· ${review.date}` : ''}
                           </span>
                         </div>
-                        <div style={{ color: 'var(--gold-400)', fontSize: '0.95rem', whiteSpace: 'nowrap' }}>
-                          {'★'.repeat(Math.max(1, review.rating || 0))}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <div style={{ color: 'var(--gold-400)', fontSize: '0.95rem', whiteSpace: 'nowrap' }}>
+                            {'★'.repeat(Math.max(1, review.rating || 0))}
+                          </div>
+                          {isAdmin && (
+                            <div style={{ display: 'flex', gap: '6px' }}>
+                              <button
+                                type="button"
+                                onClick={() => setEditingReview({ ...review })}
+                                style={{ padding: '4px 8px', fontSize: '0.75rem', borderRadius: '6px', border: '1px solid rgba(251,191,36,0.4)', background: 'rgba(251,191,36,0.12)', color: '#fbbf24', cursor: 'pointer' }}
+                                title="Edit Review"
+                              >
+                                ✏️ Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteReview(review.id)}
+                                style={{ padding: '4px 8px', fontSize: '0.75rem', borderRadius: '6px', border: '1px solid rgba(239,68,68,0.4)', background: 'rgba(239,68,68,0.12)', color: '#f87171', cursor: 'pointer' }}
+                                title="Delete Review"
+                              >
+                                🗑️ Delete
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -757,6 +828,49 @@ export default function ReviewsPage() {
       </section>
 
 
+
+      {/* Admin Edit Review Modal */}
+      {editingReview && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+          <form onSubmit={handleSaveEditReview} className="glass-card" style={{ width: '100%', maxWidth: '480px', padding: '1.5rem', background: 'var(--bg-primary)', border: '1px solid var(--gold-500)', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <h3 style={{ margin: 0, color: 'var(--gold-400)' }}>✏️ Edit Review</h3>
+            <input
+              type="text"
+              value={editingReview.name || ''}
+              onChange={e => setEditingReview(prev => ({ ...prev, name: e.target.value }))}
+              placeholder="Guest Name"
+              required
+              style={{ padding: '10px', borderRadius: '8px', background: 'rgba(255,255,255,0.06)', border: '1px solid var(--border-medium)', color: '#fff' }}
+            />
+            <input
+              type="text"
+              value={editingReview.country || ''}
+              onChange={e => setEditingReview(prev => ({ ...prev, country: e.target.value }))}
+              placeholder="Country"
+              style={{ padding: '10px', borderRadius: '8px', background: 'rgba(255,255,255,0.06)', border: '1px solid var(--border-medium)', color: '#fff' }}
+            />
+            <select
+              value={editingReview.rating || 5}
+              onChange={e => setEditingReview(prev => ({ ...prev, rating: Number(e.target.value) }))}
+              style={{ padding: '10px', borderRadius: '8px', background: 'var(--bg-secondary)', border: '1px solid var(--border-medium)', color: '#fff' }}
+            >
+              {[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} Stars</option>)}
+            </select>
+            <textarea
+              rows={4}
+              value={editingReview.text || ''}
+              onChange={e => setEditingReview(prev => ({ ...prev, text: e.target.value }))}
+              placeholder="Review text..."
+              required
+              style={{ padding: '10px', borderRadius: '8px', background: 'rgba(255,255,255,0.06)', border: '1px solid var(--border-medium)', color: '#fff', resize: 'vertical' }}
+            />
+            <div style={{ display: 'flex', gap: '0.8rem', justifyContent: 'flex-end' }}>
+              <button type="button" onClick={() => setEditingReview(null)} className="btn btn-secondary">Cancel</button>
+              <button type="submit" disabled={editSaving} className="btn btn-primary">{editSaving ? 'Saving...' : 'Save Changes'}</button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Back Button */}
       <div style={{ padding: 'var(--space-xl) 0' }}>

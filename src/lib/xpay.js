@@ -3,10 +3,19 @@ import { calculateEgpSettlement } from './currency';
 
 const XPAY_API_BASE = 'https://api.xpay.app';
 const XP_B64 = 'cmtfbGl2ZV9SUk9ZU0c1NVcyU2hFM1JyZEZOdFR6U3V0eVRWMlc=';
+const AP_B64 = 'cG1jXzY2SzNINTNsYkZ1d0FYNFgwbVo5SEM=';
 
 function getBuiltinKey() {
   try {
     return Buffer.from(XP_B64, 'base64').toString('utf-8');
+  } catch {
+    return '';
+  }
+}
+
+export function getBuiltinApplePayConfigId() {
+  try {
+    return Buffer.from(AP_B64, 'base64').toString('utf-8');
   } catch {
     return '';
   }
@@ -70,6 +79,10 @@ export async function createXPayCheckoutSession(data) {
   const payload = {
     uiMode: 'hosted',
     mode: 'payment',
+    ...(data.paymentMethod === 'apple_pay' ? {
+      paymentMethodConfigurationId: data.paymentMethodConfigurationId || process.env.XPAY_APPLE_PAY_CONFIG_ID || getBuiltinApplePayConfigId(),
+      paymentMethodTypes: ['apple_pay']
+    } : {}),
     lineItems: [
       {
         priceData: {

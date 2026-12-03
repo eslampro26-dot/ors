@@ -1162,11 +1162,23 @@ export async function addReview(reviewData) {
   }
 }
 
+export async function updateReview(id, reviewData) {
+  try {
+    await safeUpdateDoc(doc(db, COL.REVIEWS, id), reviewData);
+    return true;
+  } catch (e) {
+    console.error('Error updating review:', e);
+    return false;
+  }
+}
+
 export async function deleteReview(id) {
   try {
     await safeDeleteDoc(doc(db, COL.REVIEWS, id));
+    return true;
   } catch (e) {
     console.error('Error deleting review:', e);
+    return false;
   }
 }
 

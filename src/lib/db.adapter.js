@@ -37,6 +37,7 @@ import {
   clearAllData as fbClearAllData,
   getReviews as fbGetReviews,
   addReview as fbAddReview,
+  updateReview as fbUpdateReview,
   deleteReview as fbDeleteReview,
   getSocialMedia as fbGetSocialMedia,
   saveSocialMedia as fbSaveSocialMedia,
@@ -487,9 +488,16 @@ export async function addReview(reviewData) {
   return await apiCall('/api/reviews', 'POST', reviewData);
 }
 
+export async function updateReview(id, data) {
+  if (!isClient) return fbUpdateReview(id, data);
+  const res = await apiCall('/api/reviews', 'PUT', { id, ...data });
+  return res ? res.success : false;
+}
+
 export async function deleteReview(id) {
   if (!isClient) return fbDeleteReview(id);
-  return false;
+  const res = await apiCall('/api/reviews?id=' + encodeURIComponent(id), 'DELETE');
+  return res ? res.success : false;
 }
 
 // -- SOCIAL MEDIA --

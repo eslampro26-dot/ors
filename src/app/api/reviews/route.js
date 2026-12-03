@@ -1,12 +1,11 @@
-
 import { NextResponse } from 'next/server';
-import { getReviews, addReview } from '@/lib/db';
+import { getReviews, addReview, updateReview, deleteReview } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
+import { verifyAdminToken, getCookieFromRequest } from '@/lib/auth';
 
 /**
  * Reviews API
- * Fixes [M-4]: Input validation added to POST endpoint.
- * GET is intentionally public (reviews are visible to all visitors).
+ * GET is public; POST is rate-limited; PUT and DELETE require admin session.
  */
 
 export const dynamic = 'force-dynamic';
@@ -30,7 +29,7 @@ export async function POST(request) {
     if (!rateCheck.allowed) {
       const retryAfterMin = Math.ceil(rateCheck.retryAfter / 60);
       return NextResponse.json(
-        { error: `تم تجاوز الحد الأقصى للمراجعات المسموح بها. الرجاء الانتظار ${retryAfterMin} دقيقة قبل إضافة مراجعة أخرى.` },
+        { error: `Maximum review limit reached. Please wait ${retryAfterMin} minute(s) before submitting another review.` },
         { status: 429 }
       );
     }
@@ -39,16 +38,16 @@ export async function POST(request) {
 
     // Input validation
     if (!body.name || typeof body.name !== 'string' || body.name.trim().length < 2) {
-      return NextResponse.json({ error: 'الاسم مطلوب (على الأقل حرفان).' }, { status: 400 });
+      return NextResponse.json({ error: 'Name is required (at least 2 characters).' }, { status: 400 });
     }
     if (!body.text || typeof body.text !== 'string' || body.text.trim().length < 3) {
-      return NextResponse.json({ error: 'نص المراجعة مطلوب (على الأقل 3 أحرف).' }, { status: 400 });
+      return NextResponse.json({ error: 'Review text is required (at least 3 characters).' }, { status: 400 });
     }
     if (body.text.trim().length > 1000) {
-      return NextResponse.json({ error: 'نص المراجعة طويل جداً (الحد الأقصى 1000 حرف).' }, { status: 400 });
+      return NextResponse.json({ error: 'Review text is too long (max 1000 characters).' }, { status: 400 });
     }
     if (typeof body.rating !== 'number' || body.rating < 1 || body.rating > 5) {
-      return NextResponse.json({ error: 'التقييم يجب أن يكون بين 1 و5.' }, { status: 400 });
+      return NextResponse.json({ error: 'Rating must be between 1 and 5.' }, { status: 400 });
     }
 
     const sanitized = {
@@ -70,5 +69,53 @@ export async function POST(request) {
     return NextResponse.json(result, { status: 201 });
   } catch (e) {
     return NextResponse.json({ error: 'Failed to add review' }, { status: 500 });
+  }
+}
+
+export async function PUT(request) {
+  try {
+    const token = getCookieFromRequest(request, 'admin_session');
+    if (!verifyAdminToken(token)) {
+      return NextResponse.json({ error: 'Unauthorized: Admin access required' }, { status: 401 });
+    }
+
+    const body = await request.json();
+    if (!body.id) {
+      return NextResponse.json({ error: 'Missing review id' }, { status: 400 });
+    }
+
+    const updates = {};
+    if (body.name !== undefined) updates.name = String(body.name).trim().slice(0, 100);
+    if (body.country !== undefined) updates.country = String(body.country).trim().slice(0, 50);
+    if (body.text !== undefined) updates.text = String(body.text).trim().slice(0, 1000);
+    if (body.rating !== undefined) updates.rating = Math.min(5, Math.max(1, Math.round(Number(body.rating) || 5)));
+
+    const success = await updateReview(body.id, updates);
+    if (!success) {
+      return NextResponse.json({ error: 'Failed to update review' }, { status: 500 });
+    }
+    return NextResponse.json({ success: true, id: body.id, ...updates });
+  } catch (e) {
+    return NextResponse.json({ error: 'Failed to update review' }, { status: 500 });
+  }
+}
+
+export async function DELETE(request) {
+  try {
+    const token = getCookieFromRequest(request, 'admin_session');
+    if (!verifyAdminToken(token)) {
+      return NextResponse.json({ error: 'Unauthorized: Admin access required' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+    if (!id) {
+      return NextResponse.json({ error: 'Missing review id' }, { status: 400 });
+    }
+
+    const success = await deleteReview(id);
+    return NextResponse.json({ success: !!success });
+  } catch (e) {
+    return NextResponse.json({ error: 'Failed to delete review' }, { status: 500 });
   }
 }

@@ -266,9 +266,16 @@ export default function AdminBookings() {
       return;
     }
 
-    // Always use English for invoice
+    // Always use English & EGP for official printed invoice
     const isAr = false;
-    const currSym = (booking.currency === 'EGP' || booking.currency === 'ج.م') ? 'EGP ' : (booking.currency || '€');
+    const isBookingAlreadyEgp = booking.currency === 'EGP' || booking.currency === 'ج.م' || booking.settlement_currency === 'EGP';
+    const egpRate = Number(booking.applied_exchange_rate) || 53.5;
+    const toEgp = (val) => {
+      const n = Number(val || 0);
+      if (isBookingAlreadyEgp) return n;
+      return Math.round(n * egpRate);
+    };
+    const currSym = 'EGP ';
     const txId = (booking.txId || booking.id || '').toUpperCase();
     const dateFormatted = new Date(booking.createdAt || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
     const bookingTimeFormatted = new Date(booking.createdAt || Date.now()).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
@@ -276,7 +283,7 @@ export default function AdminBookings() {
     const t = {
       title: 'BOOKING INVOICE',
       ref: 'Booking Reference',
-      traveler: 'Traveler Details',
+      traveler: 'Customer Information',
       name: 'Full Name',
       phone: 'Phone Number',
       email: 'Email Address',
@@ -285,7 +292,7 @@ export default function AdminBookings() {
       service: 'Service Requested',
       city: 'City / Destination',
       date: 'Scheduled Date',
-      travelersCount: 'Number of Travelers',
+      travelersCount: 'Number of Customers',
       pickup: 'Pickup Location',
       payment: 'Payment Method',
       payStatus: 'Payment Status',
@@ -506,7 +513,7 @@ export default function AdminBookings() {
           <div class="header">
             <div class="logo-area">
               <div class="logo-text">
-                <h2>ORLUXUS MARKETING &amp; TOURISM AGENCY</h2>
+                <h2>ORLUXUS MARKETING AND BRANDING TOURISM LLC</h2>
                 <p style="margin: 4px 0 2px 0; font-size: 0.8rem; color: #333333; font-weight: 600;">
                   📍 Taksim El-Nasr, Hurghada 1, Red Sea Governorate 1966533
                 </p>
@@ -569,23 +576,23 @@ export default function AdminBookings() {
               <tr>
                 <td><strong>${booking.service}</strong> (${booking.city}) — Adults</td>
                 <td style="text-align: center;">${booking.travelers || 1}</td>
-                <td style="text-align: right;">${currSym}${Number(booking.adultPrice || (Number(booking.travelers || 1) > 1 ? (Number(booking.originalAmount || booking.finalAmount) - (Number(booking.children || 0) * Number(booking.childPrice || 0)) - (Number(booking.infants || 0) * Number(booking.infantPrice || 0))) / Number(booking.travelers || 1) : Number(booking.originalAmount || booking.finalAmount) - (Number(booking.children || 0) * Number(booking.childPrice || 0)) - (Number(booking.infants || 0) * Number(booking.infantPrice || 0)))).toFixed(2)}</td>
-                <td style="text-align: right; font-weight: bold;">${currSym}${(Number(booking.travelers || 1) * Number(booking.adultPrice || ((Number(booking.originalAmount || booking.finalAmount) - (Number(booking.children || 0) * Number(booking.childPrice || 0)) - (Number(booking.infants || 0) * Number(booking.infantPrice || 0))) / Number(booking.travelers || 1)))).toFixed(2)}</td>
+                <td style="text-align: right;">${currSym}${toEgp(booking.adultPrice || (Number(booking.travelers || 1) > 1 ? (Number(booking.originalAmount || booking.finalAmount) - (Number(booking.children || 0) * Number(booking.childPrice || 0)) - (Number(booking.infants || 0) * Number(booking.infantPrice || 0))) / Number(booking.travelers || 1) : Number(booking.originalAmount || booking.finalAmount) - (Number(booking.children || 0) * Number(booking.childPrice || 0)) - (Number(booking.infants || 0) * Number(booking.infantPrice || 0)))).toFixed(2)}</td>
+                <td style="text-align: right; font-weight: bold;">${currSym}${toEgp(Number(booking.travelers || 1) * Number(booking.adultPrice || ((Number(booking.originalAmount || booking.finalAmount) - (Number(booking.children || 0) * Number(booking.childPrice || 0)) - (Number(booking.infants || 0) * Number(booking.infantPrice || 0))) / Number(booking.travelers || 1)))).toFixed(2)}</td>
               </tr>
               ${(booking.children > 0 || Number(booking.children) > 0) ? `
                 <tr>
                   <td><strong>Children Ticket</strong></td>
                   <td style="text-align: center;">${booking.children}</td>
-                  <td style="text-align: right;">${currSym}${Number(booking.childPrice || 0).toFixed(2)}</td>
-                  <td style="text-align: right; font-weight: bold;">${currSym}${(Number(booking.children || 0) * Number(booking.childPrice || 0)).toFixed(2)}</td>
+                  <td style="text-align: right;">${currSym}${toEgp(booking.childPrice || 0).toFixed(2)}</td>
+                  <td style="text-align: right; font-weight: bold;">${currSym}${toEgp(Number(booking.children || 0) * Number(booking.childPrice || 0)).toFixed(2)}</td>
                 </tr>
               ` : ''}
               ${(booking.infants > 0 || Number(booking.infants) > 0) ? `
                 <tr>
                   <td><strong>Infants Ticket</strong></td>
                   <td style="text-align: center;">${booking.infants}</td>
-                  <td style="text-align: right;">${currSym}${Number(booking.infantPrice || 0).toFixed(2)}</td>
-                  <td style="text-align: right; font-weight: bold;">${currSym}${(Number(booking.infants || 0) * Number(booking.infantPrice || 0)).toFixed(2)}</td>
+                  <td style="text-align: right;">${currSym}${toEgp(booking.infantPrice || 0).toFixed(2)}</td>
+                  <td style="text-align: right; font-weight: bold;">${currSym}${toEgp(Number(booking.infants || 0) * Number(booking.infantPrice || 0)).toFixed(2)}</td>
                 </tr>
               ` : ''}
               ${(() => {
@@ -604,8 +611,8 @@ export default function AdminBookings() {
                   return `<tr>
                   <td><strong>${extrasLabel}</strong></td>
                   <td style="text-align: center;">1</td>
-                  <td style="text-align: right;">${currSym}${extrasAmt.toFixed(2)}</td>
-                  <td style="text-align: right; font-weight: bold;">${currSym}${extrasAmt.toFixed(2)}</td>
+                  <td style="text-align: right;">${currSym}${toEgp(extrasAmt).toFixed(2)}</td>
+                  <td style="text-align: right; font-weight: bold;">${currSym}${toEgp(extrasAmt).toFixed(2)}</td>
                 </tr>`;
                 }
                 return '';
@@ -615,7 +622,7 @@ export default function AdminBookings() {
                   <td><strong>Promo Discount</strong> ${booking.promoCode ? `(${booking.promoCode})` : ''}</td>
                   <td style="text-align: center;">-</td>
                   <td style="text-align: right;">-</td>
-                  <td style="text-align: right; font-weight: bold;">-${currSym}${Number(booking.discountAmount).toFixed(2)}</td>
+                  <td style="text-align: right; font-weight: bold;">-${currSym}${toEgp(booking.discountAmount).toFixed(2)}</td>
                 </tr>
               ` : ''}
             </tbody>
@@ -630,7 +637,7 @@ export default function AdminBookings() {
             </div>
             <div style="text-align: right;">
               <span style="font-size: 0.85rem; color: #000000; display: block; margin-bottom: 4px;">${t.finalPrice}</span>
-              <span class="total-amount">${currSym}${Number(booking.finalAmount).toFixed(2)}</span>
+              <span class="total-amount">${currSym}${Number(booking.final_egp_amount || toEgp(booking.finalAmount)).toFixed(2)}</span>
             </div>
           </div>
 

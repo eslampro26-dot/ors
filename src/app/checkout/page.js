@@ -46,9 +46,9 @@ function CheckoutContent() {
     }
     // Ultimate safety fallback (English hardcoded)
     const enFallback = {
-      title: 'Booking & Traveler Details',
-      subtitle: 'Please fill traveler details correctly to confirm booking.',
-      nameLabel: "Traveler's Full Name *",
+      title: 'Booking & Customer Details',
+      subtitle: 'Please fill customer details correctly to confirm booking.',
+      nameLabel: "Customer's Full Name *",
       namePlaceholder: 'First and last name as in passport',
       emailLabel: 'Email Address *',
       emailPlaceholder: 'name@example.com (for invoice delivery)',
@@ -56,7 +56,7 @@ function CheckoutContent() {
       whatsappLabel: 'WhatsApp Number (optional)',
       whatsappPlaceholder: 'Same number or another',
       dateLabel: 'Excursion Start Date *',
-      travelersLabel: 'Number of Travelers (persons)',
+      travelersLabel: 'Number of Customers (persons)',
       pickupLabel: 'Hotel Pickup Location (Optional)',
       languageLabel: 'Preferred Language *',
       pickupPlaceholder: 'Hotel name, room number, or address',
@@ -73,14 +73,14 @@ function CheckoutContent() {
       payLaterTitle: 'Pay Cash on Arrival',
       payLaterDesc: 'You can secure your booking now and pay later.',
       cashBtn: 'Confirm Booking & Pay Cash on Arrival',
-      editBtn: '← Edit Traveler Details',
+      editBtn: '← Edit Customer Details',
       payingMessage: 'Connecting to PayPal secure server...',
       fillAlert: 'Please fill all required fields correctly!',
       sslSecure: '🔒 SSL SECURE 256-BIT CONNECTION',
       summary: 'Order Summary',
       serviceRequested: 'Service Requested',
       basePrice: 'Base Price',
-      travelers: 'Travelers',
+      travelers: 'Customers',
       discount: 'Discount',
       totalDue: 'Total Due',
       appliedPromo: 'Applied promo code: {code}',
@@ -518,73 +518,9 @@ function CheckoutContent() {
     }
   };
 
-  // Apple Pay Payment
+  // Apple Pay Payment (Live via XPay Apple Pay Configuration)
   const handleApplePayPayment = async () => {
-    setIsSimulatingPayment(true);
-    const txId = `applepay-tx-${Date.now()}`;
-    const bookingId = `BK-${Date.now().toString().slice(-6)}`;
-
-    try {
-      await addBooking({
-        id: bookingId,
-        customer: customerName,
-        email: email,
-        phone: phone,
-        whatsapp: whatsapp || phone,
-        service: titleEn || titleAr || 'Travel Excursion',
-        city: searchParams.get('city') || 'شرم الشيخ',
-        agentId: promoDetails ? promoDetails.agentId || null : null,
-        agentName: promoDetails ? promoDetails.agentName : translate('directAgent'),
-        originalAmount: originalTotal,
-        discountAmount: discountAmount,
-        finalAmount: totalAmount,
-        travelers: travelers,
-        date: bookingDate,
-        status: 'في انتظار تأكيد الدفع',
-        promoCode: promoDetails ? promoDetails.code : '',
-        paymentType: 'apple_pay',
-        txId: txId,
-        bookingRefCode: bookingRefCode,
-        pickupLocation: pickupLocation,
-        extras: getSelectedExtrasString(),
-        extrasDetails: getSelectedExtrasList(),
-        children: children,
-        infants: infants,
-        adultPrice: additionalPersonPrice || basePrice,
-        childPrice: childPrice,
-        infantPrice: infantPrice,
-        specialRequests: specialRequests,
-        customerLanguage: customerLanguage,
-        electronicSignature: electronicSignature,
-        signatureTimestamp: signatureTimestamp
-      });
-
-      sendBookingEmail({
-        customerName, email, phone, whatsapp: whatsapp || phone,
-        date: bookingDate, travelers,
-        serviceName: titleEn || titleAr || 'Travel Excursion',
-        originalAmount: originalTotal, discountAmount, finalAmount: totalAmount,
-        paymentType: 'apple_pay', txId,
-        extras: getSelectedExtrasString(),
-        extrasDetails: getSelectedExtrasList(),
-        pickupLocation,
-        promoCode: promoDetails?.code || '',
-        agentName: promoDetails?.agentName || translate('directAgent'),
-        children, infants, specialRequests,
-        electronicSignature, signatureTimestamp, city: searchParams.get('city') || 'شرم الشيخ',
-        adultPrice: additionalPersonPrice || basePrice,
-        childPrice: childPrice,
-        infantPrice: infantPrice
-      });
-
-      setIsSimulatingPayment(false);
-      const successUrl = `/checkout?status=success&tx=${txId}&bookingId=${bookingId}&tripId=${tripId}&amount=${totalAmount}&originalAmount=${originalTotal}&discountAmount=${discountAmount}&promoCode=${promoDetails ? promoDetails.code : ''}&agentId=${promoDetails ? promoDetails.agentId || '' : ''}&agentName=${encodeURIComponent(promoDetails ? promoDetails.agentName : translate('directAgent'))}&customerName=${encodeURIComponent(customerName)}&email=${encodeURIComponent(email)}&phone=${encodeURIComponent(phone)}&whatsapp=${encodeURIComponent(whatsapp || phone)}&date=${encodeURIComponent(bookingDate)}&travelers=${travelers}&children=${children}&infants=${infants}&basePrice=${basePrice}&additionalPersonPrice=${additionalPersonPrice}&childPrice=${childPrice}&infantPrice=${infantPrice}&title=${encodeURIComponent(titleEn || titleAr)}&paymentType=apple_pay&pickupLocation=${encodeURIComponent(pickupLocation)}&extras=${encodeURIComponent(getSelectedExtrasString())}&extrasList=${encodeURIComponent(JSON.stringify(getSelectedExtrasList()))}&specialRequests=${encodeURIComponent(specialRequests)}&refCode=${encodeURIComponent(bookingRefCode)}`;
-      router.push(successUrl);
-    } catch (err) {
-      console.error('Error saving Apple Pay booking:', err);
-      setIsSimulatingPayment(false);
-      alert(isAr ? 'حدث خطأ أثناء معالجة Apple Pay. يرجى المحاولة مرة أخرى.' : 'Error processing Apple Pay. Please try again.');
-    }
+    return handleXPayPayment('apple_pay');
   };
 
   // Handle Card Payment through Dafah
@@ -617,11 +553,11 @@ function CheckoutContent() {
     router.push(url.pathname + url.search);
   };
 
-  // Handle Primary Card Payment through XPay (Visa, Mastercard, Fawry, ValU)
-  const handleXPayPayment = async () => {
+  // Handle Primary Card / Apple Pay Payment through XPay
+  const handleXPayPayment = async (paymentMethod = 'card') => {
     setIsSimulatingPayment(true);
-    const txId = `xpay-tx-${Date.now()}`;
-    const bookingId = `BK-${txId.replace('xpay-tx-', '')}`;
+    const txId = `${paymentMethod === 'apple_pay' ? 'applepay' : 'xpay'}-tx-${Date.now()}`;
+    const bookingId = `BK-${Date.now().toString().slice(-6)}`;
     const serviceTitle = locale === 'ar' ? (titleAr || titleEn || 'Travel Excursion') : (titleEn || titleAr || 'Travel Excursion');
 
     try {
@@ -675,6 +611,7 @@ function CheckoutContent() {
           customerEmail: email,
           customerPhone: phone,
           orderId: bookingId,
+          paymentMethod: paymentMethod,
           productName: `${serviceTitle} (${bookingId})`,
           successUrl: `${window.location.origin}/booking-confirmation?status=success&paymentType=xpay&ref=${bookingId}&tx=${txId}&tripId=${tripId}&price=${basePrice}&titleAr=${encodeURIComponent(titleAr)}&titleEn=${encodeURIComponent(titleEn)}&type=${type}&category=${category}&city=${searchParams.get('city')}&originalAmount=${convertedTotal}&originalCurrency=${currency}&egpAmount=${finalEgpAmount}&session_id={CHECKOUT_SESSION_ID}`,
           cancelUrl: `${window.location.origin}/checkout?status=cancelled&tripId=${tripId}&price=${basePrice}&titleAr=${encodeURIComponent(titleAr)}&type=${type}`

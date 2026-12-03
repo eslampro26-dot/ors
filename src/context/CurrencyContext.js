@@ -17,15 +17,19 @@ export function CurrencyProvider({ children }) {
   const [rates, setRates] = useState(DEFAULT_EXCHANGE_RATES);
   const [isLoading, setIsLoading] = useState(true);
 
-  // 1. Force EGP mode temporarily for Geidea payment gateway approval
+  // 1. Default to EUR (with live EGP equivalent displayed underneath)
   useEffect(() => {
-    // Always force EGP
-    setCurrencyState('EGP');
     try {
-      localStorage.setItem('orluxus_currency', 'EGP');
-      document.cookie = 'orluxus_currency=EGP; path=/; max-age=31536000; SameSite=Lax';
+      const saved = localStorage.getItem('orluxus_currency');
+      if (saved && SUPPORTED_CURRENCIES[saved]) {
+        setCurrencyState(saved);
+      } else {
+        setCurrencyState('EUR');
+        localStorage.setItem('orluxus_currency', 'EUR');
+        document.cookie = 'orluxus_currency=EUR; path=/; max-age=31536000; SameSite=Lax';
+      }
     } catch (e) {
-      // ignore
+      setCurrencyState('EUR');
     }
   }, []);
 
