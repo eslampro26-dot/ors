@@ -328,6 +328,26 @@ export default function AdminServices() {
     }
   };
 
+  const handleRoomImageUpload = async (roomIdx, e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setUploadingImages(true);
+    setUploadProgress(`Uploading room #${roomIdx + 1} image...`);
+    try {
+      const url = await uploadImageToStorage(file);
+      setFormData(prev => {
+        const newRooms = [...(prev.hotelRooms || [])];
+        if (newRooms[roomIdx]) {
+          newRooms[roomIdx] = { ...newRooms[roomIdx], image: url };
+        }
+        return { ...prev, hotelRooms: newRooms };
+      });
+    } finally {
+      setUploadingImages(false);
+      setUploadProgress('');
+    }
+  };
+
   const handleMultipleImagesUpload = async (e) => {
     const files = Array.from(e.target.files);
     if (files.length === 0) return;
@@ -899,7 +919,8 @@ export default function AdminServices() {
             priceDouble: parseFloat(r.priceDouble) || 0,
             priceTriple: parseFloat(r.priceTriple) || 0,
             descriptionAr: r.descriptionAr || '',
-            descriptionEn: r.descriptionEn || ''
+            descriptionEn: r.descriptionEn || '',
+            image: r.image || ''
           }))
         };
 
@@ -1824,77 +1845,9 @@ export default function AdminServices() {
                 </div>
               )}
 
-              {/* Special Requests */}
+              {/* Special Requests (Trips only) */}
               {modalType === 'trip' && (
                 <>
-                  {/* 4-Tier Partner Commission Rates */}
-                  <div style={{ padding: '1rem', background: 'rgba(16,185,129,0.06)', borderRadius: '10px', border: '1px solid rgba(16,185,129,0.3)', marginTop: '0.8rem' }}>
-                    <h4 style={{ margin: '0 0 0.35rem 0', color: '#10b981', fontSize: '0.95rem' }}>
-                      💼 Partner Commission Rates by Tier (% of Total Booking)
-                    </h4>
-                    <p style={{ margin: '0 0 0.8rem 0', fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
-                      Set fixed commission % per service for all 4 partner tiers (automatically credited to partner profile upon confirmed booking).
-                    </p>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.8rem' }}>
-                      <div className={styles.formGroup} style={{ margin: 0 }}>
-                        <label style={{ fontSize: '0.82rem', color: '#fb923c' }}>🥉 Tier 1 (Bronze %)</label>
-                        <input
-                          type="number"
-                          name="commissionTier1"
-                          value={formData.commissionTier1}
-                          onChange={handleInputChange}
-                          placeholder="e.g. 10"
-                          className={styles.input}
-                          min="0"
-                          max="100"
-                          step="0.5"
-                        />
-                      </div>
-                      <div className={styles.formGroup} style={{ margin: 0 }}>
-                        <label style={{ fontSize: '0.82rem', color: '#94a3b8' }}>🥈 Tier 2 (Silver %)</label>
-                        <input
-                          type="number"
-                          name="commissionTier2"
-                          value={formData.commissionTier2}
-                          onChange={handleInputChange}
-                          placeholder="e.g. 15"
-                          className={styles.input}
-                          min="0"
-                          max="100"
-                          step="0.5"
-                        />
-                      </div>
-                      <div className={styles.formGroup} style={{ margin: 0 }}>
-                        <label style={{ fontSize: '0.82rem', color: '#fbbf24' }}>🥇 Tier 3 (Gold %)</label>
-                        <input
-                          type="number"
-                          name="commissionTier3"
-                          value={formData.commissionTier3}
-                          onChange={handleInputChange}
-                          placeholder="e.g. 20"
-                          className={styles.input}
-                          min="0"
-                          max="100"
-                          step="0.5"
-                        />
-                      </div>
-                      <div className={styles.formGroup} style={{ margin: 0 }}>
-                        <label style={{ fontSize: '0.82rem', color: '#38bdf8' }}>💎 Tier 4 (Platinum %)</label>
-                        <input
-                          type="number"
-                          name="commissionTier4"
-                          value={formData.commissionTier4}
-                          onChange={handleInputChange}
-                          placeholder="e.g. 25"
-                          className={styles.input}
-                          min="0"
-                          max="100"
-                          step="0.5"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
                   <div className={styles.formGroup} style={{ marginTop: '1rem' }}>
                     <label style={{ color: 'var(--gold-400)', fontWeight: 'bold' }}>
                       📜 Custom Cancellation & Refund Policy (Optional - shown at checkout)
@@ -1934,6 +1887,74 @@ export default function AdminServices() {
                   </div>
                 </>
               )}
+
+              {/* 4-Tier Partner Commission Rates (Applies to Trips, Hotels, and Packages) */}
+              <div style={{ padding: '1rem', background: 'rgba(16,185,129,0.06)', borderRadius: '10px', border: '1px solid rgba(16,185,129,0.3)', marginTop: '0.8rem', marginBottom: '0.8rem' }}>
+                <h4 style={{ margin: '0 0 0.35rem 0', color: '#10b981', fontSize: '0.95rem' }}>
+                  💼 Partner Commission Rates by Tier (% of Total Booking)
+                </h4>
+                <p style={{ margin: '0 0 0.8rem 0', fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
+                  Set fixed commission % per service/hotel for all 4 partner tiers (automatically credited to partner profile upon confirmed booking).
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.8rem' }}>
+                  <div className={styles.formGroup} style={{ margin: 0 }}>
+                    <label style={{ fontSize: '0.82rem', color: '#fb923c' }}>🥉 Tier 1 (Bronze %)</label>
+                    <input
+                      type="number"
+                      name="commissionTier1"
+                      value={formData.commissionTier1}
+                      onChange={handleInputChange}
+                      placeholder="e.g. 10"
+                      className={styles.input}
+                      min="0"
+                      max="100"
+                      step="0.5"
+                    />
+                  </div>
+                  <div className={styles.formGroup} style={{ margin: 0 }}>
+                    <label style={{ fontSize: '0.82rem', color: '#94a3b8' }}>🥈 Tier 2 (Silver %)</label>
+                    <input
+                      type="number"
+                      name="commissionTier2"
+                      value={formData.commissionTier2}
+                      onChange={handleInputChange}
+                      placeholder="e.g. 15"
+                      className={styles.input}
+                      min="0"
+                      max="100"
+                      step="0.5"
+                    />
+                  </div>
+                  <div className={styles.formGroup} style={{ margin: 0 }}>
+                    <label style={{ fontSize: '0.82rem', color: '#fbbf24' }}>🥇 Tier 3 (Gold %)</label>
+                    <input
+                      type="number"
+                      name="commissionTier3"
+                      value={formData.commissionTier3}
+                      onChange={handleInputChange}
+                      placeholder="e.g. 20"
+                      className={styles.input}
+                      min="0"
+                      max="100"
+                      step="0.5"
+                    />
+                  </div>
+                  <div className={styles.formGroup} style={{ margin: 0 }}>
+                    <label style={{ fontSize: '0.82rem', color: '#38bdf8' }}>💎 Tier 4 (Platinum %)</label>
+                    <input
+                      type="number"
+                      name="commissionTier4"
+                      value={formData.commissionTier4}
+                      onChange={handleInputChange}
+                      placeholder="e.g. 25"
+                      className={styles.input}
+                      min="0"
+                      max="100"
+                      step="0.5"
+                    />
+                  </div>
+                </div>
+              </div>
 
               {modalType === 'package' ? (
                 <>
@@ -2196,6 +2217,43 @@ export default function AdminServices() {
                                   className={styles.input}
                                   style={{ width: '100%', minHeight: '82px', padding: '0.55rem 0.75rem', fontSize: '0.86rem', lineHeight: 1.5, resize: 'vertical' }}
                                 />
+                              </div>
+
+                              <div style={{ marginTop: '0.6rem' }}>
+                                <label style={{ fontSize: '0.78rem', color: 'var(--gold-400)', display: 'block', marginBottom: '4px' }}>
+                                  🖼️ Room Category Image (Optional)
+                                </label>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={(e) => handleRoomImageUpload(rIdx, e)}
+                                    className={styles.input}
+                                    style={{ flex: 1, minWidth: '180px', padding: '0.35rem 0.55rem', fontSize: '0.8rem' }}
+                                  />
+                                  {room.image && (
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                      <img
+                                        src={room.image}
+                                        alt={room.nameEn || 'Room'}
+                                        style={{ width: '56px', height: '42px', objectFit: 'cover', borderRadius: '6px', border: '1px solid rgba(201,162,39,0.4)' }}
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setFormData(prev => {
+                                            const newRooms = [...prev.hotelRooms];
+                                            newRooms[rIdx] = { ...newRooms[rIdx], image: '' };
+                                            return { ...prev, hotelRooms: newRooms };
+                                          });
+                                        }}
+                                        style={{ padding: '3px 7px', borderRadius: '6px', background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.4)', color: '#f87171', fontSize: '0.72rem', cursor: 'pointer' }}
+                                      >
+                                        ✕
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           ))}

@@ -41,14 +41,16 @@ export async function GET(request) {
 
     const agentId = agent.id;
 
-    const [allBookings, allAgents, allPromoCodes, settings, allTrips, allPackages] = await Promise.all([
+    const PACKAGE_CATEGORY_IDS = ['relaxation', 'cultural', 'relaxation-cultural', 'nile-cruise', 'beach', 'entertainment-pkg'];
+    const [allBookings, allAgents, allPromoCodes, settings, allTrips, ...packageLists] = await Promise.all([
       getBookings(),
       getAgents(),
       getPromoCodes().catch(() => []),
       getSettings().catch(() => ({})),
       getAllTrips().catch(() => []),
-      getPackages().catch(() => []),
+      ...PACKAGE_CATEGORY_IDS.map(pid => getPackages(pid).catch(() => [])),
     ]);
+    const allPackages = packageLists.flat().filter(Boolean);
 
     const agentPromoCodesFromDb = (allPromoCodes || [])
       .filter(pc => String(pc.agentId) === String(agentId))
@@ -73,16 +75,19 @@ export async function GET(request) {
     const servicesList = [...(allTrips || []), ...(allPackages || [])];
     const findServiceForBooking = (b) => {
       if (b.tripId) {
-        const byId = servicesList.find(s => String(s.id) === String(b.tripId));
+        const tid = String(b.tripId).trim();
+        const byId = servicesList.find(s => String(s.id) === tid || (s.firestoreDocId && String(s.firestoreDocId) === tid));
         if (byId) return byId;
       }
       const bSvc = String(b.service || '').trim().toLowerCase();
       if (!bSvc) return null;
-      return servicesList.find(s =>
-        String(s.titleEn || '').trim().toLowerCase() === bSvc ||
-        String(s.titleAr || '').trim().toLowerCase() === bSvc ||
-        bSvc.includes(String(s.titleEn || '___').trim().toLowerCase())
-      ) || null;
+      const bSvcBase = bSvc.split(' - ')[0].trim();
+      return servicesList.find(s => {
+        const titles = [s.titleEn, s.titleAr, s.title]
+          .map(t => String(t || '').trim().toLowerCase())
+          .filter(Boolean);
+        return titles.some(t => t === bSvc || t === bSvcBase || bSvc.includes(t) || (bSvcBase && t.includes(bSvcBase)));
+      }) || null;
     };
 
     const myBookings = myBookingsRaw.map(b => {
@@ -93,15 +98,16 @@ export async function GET(request) {
         else if (tierNum === 2) rate = Number(svc.commissionTier2 ?? 15);
         else if (tierNum === 3) rate = Number(svc.commissionTier3 ?? 20);
         else rate = Number(svc.commissionTier4 ?? svc.commissionTier3 ?? 25);
-      } else {
-        const fallbackMap = settings.tierCommissions || { bronze: 10, silver: 15, gold: 20, platinum: 25 };
-        rate = Number(fallbackMap[tierKey] ?? 10);
+      } else if (b.serviceCommissionRate !== undefined && b.serviceCommissionRate !== null) {
+        rate = Number(b.serviceCommissionRate);
       }
       const amt = Number(b.finalAmount) || Number(b.amount) || Number(b.originalAmount) || 0;
-      const calcCommission = Number(b.serviceCommissionAmount ?? (amt * (rate / 100)));
+      const calcCommission = svc
+        ? (amt * (rate / 100))
+        : Number(b.serviceCommissionAmount ?? (amt * (rate / 100)));
       return {
         ...b,
-        serviceCommissionRate: Number(b.serviceCommissionRate ?? rate),
+        serviceCommissionRate: svc ? rate : Number(b.serviceCommissionRate ?? rate),
         serviceCommissionAmount: Number(calcCommission.toFixed(2)),
         commissionPayoutStatus: b.commissionPayoutStatus === 'transferred' ? 'transferred' : 'processing'
       };

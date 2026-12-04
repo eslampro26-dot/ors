@@ -502,22 +502,31 @@ export default function PackagePage({ params }) {
                                 gap: '10px'
                               }}
                             >
-                              <div style={{ flex: 1 }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                  <input
-                                    type="radio"
-                                    name={`room_${item.id}`}
-                                    checked={isRoomSelected}
-                                    onChange={() => {}}
-                                    style={{ accentColor: 'var(--gold-500)', cursor: 'pointer' }}
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
+                                {room.image && (
+                                  <img
+                                    src={room.image}
+                                    alt={isRtl ? room.nameAr : room.nameEn}
+                                    style={{ width: '64px', height: '48px', objectFit: 'cover', borderRadius: '8px', flexShrink: 0, border: '1px solid rgba(255,255,255,0.12)' }}
                                   />
-                                  <strong style={{ fontSize: '0.86rem', color: isRoomSelected ? '#fff' : 'var(--text-primary)' }}>
-                                    {isRtl ? room.nameAr : room.nameEn}
-                                  </strong>
+                                )}
+                                <div style={{ flex: 1 }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                    <input
+                                      type="radio"
+                                      name={`room_${item.id}`}
+                                      checked={isRoomSelected}
+                                      onChange={() => {}}
+                                      style={{ accentColor: 'var(--gold-500)', cursor: 'pointer' }}
+                                    />
+                                    <strong style={{ fontSize: '0.86rem', color: isRoomSelected ? '#fff' : 'var(--text-primary)' }}>
+                                      {isRtl ? room.nameAr : room.nameEn}
+                                    </strong>
+                                  </div>
+                                  <span style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '2px', paddingInlineStart: '20px' }}>
+                                    {isRtl ? room.descriptionAr : room.descriptionEn}
+                                  </span>
                                 </div>
-                                <span style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '2px', paddingInlineStart: '20px' }}>
-                                  {isRtl ? room.descriptionAr : room.descriptionEn}
-                                </span>
                               </div>
 
                               <div style={{ textAlign: isRtl ? 'left' : 'right', flexShrink: 0 }}>

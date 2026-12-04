@@ -534,12 +534,12 @@ export default function AdminAgents() {
                         </span>
                       </td>
                       <td>
-                        <div className={styles.actionsCell} style={{ display: 'flex', gap: '6px' }}>
+                        <div className={styles.actionsCell} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', minWidth: '240px' }}>
                           <button 
                             className={styles.actionBtn} 
                             onClick={() => handleToggleStatus(agent.id)}
                             title={agent.status === 'Active' ? 'Suspend Account' : 'Activate Account'}
-                            style={{ padding: '2px 6px', fontSize: '0.75rem' }}
+                            style={{ padding: '5px 10px', fontSize: '0.78rem', whiteSpace: 'nowrap', margin: 0 }}
                           >
                             {agent.status === 'Active' ? '🔒 Suspend' : '🔓 Activate'}
                           </button>
@@ -550,7 +550,7 @@ export default function AdminAgents() {
                               await loadData();
                             }}
                             title="Toggle Annual Year-End Bonus Transfer Status"
-                            style={{ padding: '2px 6px', fontSize: '0.72rem', color: agent.annualBonusTransferred ? '#10b981' : '#f59e0b', borderColor: agent.annualBonusTransferred ? 'rgba(16,185,129,0.4)' : 'rgba(245,158,11,0.4)' }}
+                            style={{ padding: '5px 10px', fontSize: '0.76rem', whiteSpace: 'nowrap', margin: 0, color: agent.annualBonusTransferred ? '#10b981' : '#f59e0b', borderColor: agent.annualBonusTransferred ? 'rgba(16,185,129,0.4)' : 'rgba(245,158,11,0.4)' }}
                           >
                             {agent.annualBonusTransferred ? '✅ Bonus Paid' : '⏳ Bonus Pending'}
                           </button>
@@ -558,7 +558,7 @@ export default function AdminAgents() {
                             className={styles.actionBtn} 
                             onClick={() => handleEditAgentClick(agent)}
                             title="Edit Agent Data"
-                            style={{ padding: '2px 6px', fontSize: '0.75rem', color: 'var(--gold-400)', borderColor: 'rgba(251,191,36,0.3)' }}
+                            style={{ padding: '5px 10px', fontSize: '0.78rem', whiteSpace: 'nowrap', margin: 0, color: 'var(--gold-400)', borderColor: 'rgba(251,191,36,0.3)' }}
                           >
                             ✏️ Edit
                           </button>
@@ -566,7 +566,7 @@ export default function AdminAgents() {
                             className={styles.actionBtn} 
                             onClick={() => handleDeleteAgent(agent.id)}
                             title="Delete Agent"
-                            style={{ padding: '2px 6px', fontSize: '0.75rem', color: 'var(--coral-500)', borderColor: 'rgba(244,63,94,0.3)' }}
+                            style={{ padding: '5px 10px', fontSize: '0.78rem', whiteSpace: 'nowrap', margin: 0, color: 'var(--coral-500)', borderColor: 'rgba(244,63,94,0.3)' }}
                           >
                             🗑️ Delete
                           </button>
