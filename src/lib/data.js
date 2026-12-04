@@ -732,9 +732,11 @@ export function getTripTiers(trip) {
   const basePrice = Number(trip.price) || Number(trip.economyPrice) || 30;
   
   // Check if 3-tier pricing is explicitly enabled for this trip
-  const hasCustomTiers = trip.enableTiers !== undefined 
-    ? trip.enableTiers === true 
-    : !!(trip.economyPrice && trip.businessPrice && trip.vipPrice && Number(trip.businessPrice) !== Number(trip.economyPrice));
+  const hasBusiness = Number(trip.businessPrice) > 0;
+  const hasVip = Number(trip.vipPrice) > 0;
+  const hasCustomTiers = trip.enableTiers !== undefined
+    ? (trip.enableTiers === true && (hasBusiness || hasVip))
+    : !!(trip.economyPrice && (hasBusiness || hasVip));
 
   const standardTier = {
     id: "economy",
@@ -769,22 +771,20 @@ export function getTripTiers(trip) {
     return [standardTier];
   }
 
-  return [
-    standardTier,
-    {
+  const tiersList = [standardTier];
+  if (hasBusiness) {
+    tiersList.push({
       id: "business",
       names: {
         en: "Business Class", ar: "درجة رجال الأعمال", de: "Business-Klasse", fr: "Classe Affaires",
         es: "Clase Ejecutiva", it: "Classe Business", ru: "Бизнес-класс", tr: "İş Sınıfı",
         zh: "公务舱", ja: "ビジネスクラス"
       },
-      price: hasCustomTiers ? Number(trip.businessPrice) : Math.round(basePrice * 1.5),
-      childPrice: hasCustomTiers ? (Number(trip.businessChildPrice) || Number(trip.childPrice) || 0) : (Number(trip.childPrice) || 0),
-      childPrice2: hasCustomTiers
-        ? (trip.businessChildPrice2 !== null && trip.businessChildPrice2 !== undefined ? Number(trip.businessChildPrice2) : (trip.childPrice2 !== null && trip.childPrice2 !== undefined ? Number(trip.childPrice2) : null))
-        : (trip.childPrice2 !== null && trip.childPrice2 !== undefined ? Number(trip.childPrice2) : null),
-      infantPrice: hasCustomTiers ? (Number(trip.businessInfantPrice) || Number(trip.infantPrice) || 0) : (Number(trip.infantPrice) || 0),
-      additionalPersonPrice: hasCustomTiers ? (Number(trip.businessAdditionalPersonPrice) || Number(trip.additionalPersonPrice) || 0) : (Number(trip.additionalPersonPrice) || 0),
+      price: Number(trip.businessPrice),
+      childPrice: Number(trip.businessChildPrice) || Number(trip.childPrice) || 0,
+      childPrice2: trip.businessChildPrice2 !== null && trip.businessChildPrice2 !== undefined ? Number(trip.businessChildPrice2) : (trip.childPrice2 !== null && trip.childPrice2 !== undefined ? Number(trip.childPrice2) : null),
+      infantPrice: Number(trip.businessInfantPrice) || Number(trip.infantPrice) || 0,
+      additionalPersonPrice: Number(trip.businessAdditionalPersonPrice) || Number(trip.additionalPersonPrice) || 0,
       descriptions: {
         en: trip.businessDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "Upgraded amenities, premium lunch, and priority access.",
         ar: trip.businessDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "مرافق مطورة، وجبة غداء ممتازة، ودخول سريع ذو أولوية.",
@@ -798,21 +798,21 @@ export function getTripTiers(trip) {
         ja: trip.businessDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "アップグレードされたアメニティ、プレミアムランチ、優先入場。"
       },
       richDesc: trip.businessDesc || null
-    },
-    {
+    });
+  }
+  if (hasVip) {
+    tiersList.push({
       id: "vip",
       names: {
         en: "VIP Premium", ar: "VIP فاخرة", de: "VIP-Klasse", fr: "Classe VIP",
         es: "Clase VIP", it: "Classe VIP", ru: "VIP Премиум", tr: "VIP Sınıfı",
         zh: "VIP 豪华舱", ja: "VIPクラス"
       },
-      price: hasCustomTiers ? Number(trip.vipPrice) : Math.round(basePrice * 2.3),
-      childPrice: hasCustomTiers ? (Number(trip.vipChildPrice) || Number(trip.childPrice) || 0) : (Number(trip.childPrice) || 0),
-      childPrice2: hasCustomTiers
-        ? (trip.vipChildPrice2 !== null && trip.vipChildPrice2 !== undefined ? Number(trip.vipChildPrice2) : (trip.childPrice2 !== null && trip.childPrice2 !== undefined ? Number(trip.childPrice2) : null))
-        : (trip.childPrice2 !== null && trip.childPrice2 !== undefined ? Number(trip.childPrice2) : null),
-      infantPrice: hasCustomTiers ? (Number(trip.vipInfantPrice) || Number(trip.infantPrice) || 0) : (Number(trip.infantPrice) || 0),
-      additionalPersonPrice: hasCustomTiers ? (Number(trip.vipAdditionalPersonPrice) || Number(trip.additionalPersonPrice) || 0) : (Number(trip.additionalPersonPrice) || 0),
+      price: Number(trip.vipPrice),
+      childPrice: Number(trip.vipChildPrice) || Number(trip.childPrice) || 0,
+      childPrice2: trip.vipChildPrice2 !== null && trip.vipChildPrice2 !== undefined ? Number(trip.vipChildPrice2) : (trip.childPrice2 !== null && trip.childPrice2 !== undefined ? Number(trip.childPrice2) : null),
+      infantPrice: Number(trip.vipInfantPrice) || Number(trip.infantPrice) || 0,
+      additionalPersonPrice: Number(trip.vipAdditionalPersonPrice) || Number(trip.additionalPersonPrice) || 0,
       descriptions: {
         en: trip.vipDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "Luxury private transfers, dedicated private guide, and elite amenities.",
         ar: trip.vipDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "انتقالات خاصة فاخرة، مرشد خاص مخصص، ومرافق النخبة الراقية.",
@@ -826,8 +826,9 @@ export function getTripTiers(trip) {
         ja: trip.vipDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "豪華なプライベート送迎、専属ガイド、一流のアメニティ。"
       },
       richDesc: trip.vipDesc || null
-    }
-  ];
+    });
+  }
+  return tiersList;
 }
 
 // Agent tier configuration

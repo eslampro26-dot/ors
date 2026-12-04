@@ -302,7 +302,10 @@ function CheckoutContent() {
   }
   // Clamp discount
   discountAmount = Math.min(originalTotal, discountAmount);
-  const totalAmount = originalTotal - discountAmount;
+  const subtotalAfterDiscount = Math.max(0, originalTotal - discountAmount);
+  const isHotelBooking = category === 'hotels' || type === 'hotel';
+  const hotelTaxAmount = isHotelBooking ? Number((subtotalAfterDiscount * 0.14).toFixed(2)) : 0;
+  const totalAmount = Number((subtotalAfterDiscount + hotelTaxAmount).toFixed(2));
 
   // Multi-Currency & EGP Settlement Calculations
   const convertedOriginalTotal = convert(originalTotal);
@@ -2850,7 +2853,14 @@ function CheckoutContent() {
 
               <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: '1rem' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>{translate('basePrice')}</span>
-                <span style={{ fontWeight: 'bold', color: 'var(--text-primary)', fontFamily: 'var(--font-en)' }}>{currencyDetails?.symbol || 'EGP'} {convert(basePrice).toLocaleString()}</span>
+                <div style={{ textAlign: 'right' }}>
+                  <span style={{ fontWeight: 'bold', color: 'var(--text-primary)', fontFamily: 'var(--font-en)', display: 'block' }}>
+                    {currency === 'EGP' ? `€${basePrice.toFixed(2)}` : `${currencyDetails?.symbol || '€'}${convert(basePrice).toLocaleString()}`}
+                  </span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
+                    approx. {getEgpSettlement(convert(basePrice), currency).egpAmount.toLocaleString()} EGP
+                  </span>
+                </div>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -2906,23 +2916,31 @@ function CheckoutContent() {
               {!promoDetails && discountAmount > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--coral-500)' }}>
                   <span>{translate('discount')}</span>
-                  <span style={{ fontWeight: 'bold', fontFamily: 'var(--font-en)' }}>-{currencyDetails?.symbol || 'EGP'} {convert(discountAmount).toLocaleString()}</span>
+                  <span style={{ fontWeight: 'bold', fontFamily: 'var(--font-en)' }}>-{currencyDetails?.symbol || '€'}{convert(discountAmount).toLocaleString()}</span>
+                </div>
+              )}
+              {isHotelBooking && hotelTaxAmount > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--gold-400)', background: 'rgba(201,162,39,0.08)', borderRadius: '8px', padding: '0.5rem 0.8rem', border: '1px solid rgba(201,162,39,0.25)' }}>
+                  <span style={{ fontSize: '0.88rem', fontWeight: '600' }}>🏨 Hotel VAT / Tax (14%)</span>
+                  <div style={{ textAlign: 'right' }}>
+                    <span style={{ fontWeight: 'bold', fontFamily: 'var(--font-en)', display: 'block' }}>+€{hotelTaxAmount.toFixed(2)}</span>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
+                      approx. {getEgpSettlement(hotelTaxAmount, 'EUR').egpAmount.toLocaleString()} EGP
+                    </span>
+                  </div>
                 </div>
               )}
             </div>
 
             <div style={{ borderTop: '2px solid var(--border-medium)', paddingTop: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontWeight: 'bold', fontSize: '1.1rem', color: 'var(--text-primary)' }}>{translate('totalDue')}</span>
-              <div style={{ textAlign: isAr ? 'left' : 'right' }}>
+              <div style={{ textAlign: 'right' }}>
                 <div style={{ fontFamily: 'var(--font-en)', fontWeight: '800', fontSize: '2rem', color: 'var(--gold-500)' }}>
-                  {currencyDetails?.symbol || '€'}{convertedTotal.toLocaleString()}
+                  {currency === 'EGP' ? `€${totalAmount.toFixed(2)}` : `${currencyDetails?.symbol || '€'}${convertedTotal.toLocaleString()}`}
                 </div>
-                {currency !== 'EGP' && (
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: '600' }}>
-                    {isAr ? 'المعادل بالجنيه المصري:' : 'Settlement equivalent:'}{' '}
-                    <span style={{ color: '#10b981', fontWeight: 'bold' }}>{finalEgpAmount.toLocaleString()} EGP</span>
-                  </div>
-                )}
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: '600' }}>
+                  approx. <span style={{ color: '#10b981', fontWeight: 'bold' }}>{finalEgpAmount.toLocaleString()} EGP</span>
+                </div>
               </div>
             </div>
 

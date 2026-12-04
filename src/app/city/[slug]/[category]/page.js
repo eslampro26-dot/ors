@@ -397,9 +397,14 @@ export default function CategoryPage({ params }) {
                           <TranslatedTextWithFallback trip={trip} locale={locale} />
                         </h3>
                       </div>
-                      <div style={{ textAlign: locale === 'ar' ? 'left' : 'right' }}>
+                      <div style={{ textAlign: 'right' }}>
+                        {trip.displayPrice && Number(trip.displayPrice) > 0 && (
+                          <span style={{ display: 'block', fontSize: '0.68rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '700' }}>
+                            From
+                          </span>
+                        )}
                         <DualPrice 
-                          amount={activeTier.price} 
+                          amount={(trip.displayPrice && Number(trip.displayPrice) > 0) ? Number(trip.displayPrice) : activeTier.price} 
                           baseCurrency={trip.currency || '€'} 
                           layout="stacked"
                           fontSize="1.35rem"

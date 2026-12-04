@@ -68,6 +68,7 @@ export default function AdminServices() {
     titleZh: '',
     titleJa: '',
     price: '',
+    displayPrice: '',
     economyPrice: '',
     businessPrice: '',
     vipPrice: '',
@@ -369,6 +370,7 @@ export default function AdminServices() {
       titleZh: trip.titleZh || '',
       titleJa: trip.titleJa || '',
       price: String(trip.price || ''),
+      displayPrice: String(trip.displayPrice || ''),
       economyPrice: String(trip.economyPrice || trip.price || ''),
       businessPrice: String(trip.businessPrice || ''),
       vipPrice: String(trip.vipPrice || ''),
@@ -547,6 +549,7 @@ export default function AdminServices() {
         titleZh: translatedTitles.titleZh,
         titleJa: translatedTitles.titleJa,
         price: basePrice,
+        displayPrice: formData.displayPrice ? (parseFloat(formData.displayPrice) || null) : null,
         enableTiers: useTierPrices,
         economyPrice: useTierPrices ? (parseFloat(economyPrice) || basePrice) : basePrice,
         businessPrice: useTierPrices ? (parseFloat(businessPrice) || null) : null,
@@ -1373,7 +1376,7 @@ export default function AdminServices() {
                 {/* Base Price */}
                 {(!useTierPrices || modalType === 'package') && (
                   <div className={styles.formGroup}>
-                    <label>Base price (€) * <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)', fontWeight: 'normal' }}>(Price from 1 person)</span></label>
+                    <label>Real Booking Base Price (€) * <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)', fontWeight: 'normal' }}>(Price from 1 person)</span></label>
                     <input 
                       type="number" 
                       name="price" 
@@ -1385,6 +1388,20 @@ export default function AdminServices() {
                     />
                   </div>
                 )}
+
+                {/* Display "Starting From" Price (Showcase Only) */}
+                <div className={styles.formGroup}>
+                  <label style={{ color: 'var(--gold-400)' }}>🏷️ Display &quot;Starting From&quot; Price (€) <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>(Showcase only — not used in checkout)</span></label>
+                  <input 
+                    type="number" 
+                    name="displayPrice" 
+                    value={formData.displayPrice || ''} 
+                    onChange={handleInputChange}
+                    placeholder="e.g. 29 (shows From €29 on card)"
+                    className={styles.input}
+                    min="0"
+                  />
+                </div>
               </div>
 
               {/* Child, 2nd+ Child, Infant, Additional Person Prices — always visible */}
@@ -1871,11 +1888,28 @@ export default function AdminServices() {
                         ></textarea>
                       </div>
 
-                      {/* 5 Room Categories */}
+                      {/* Editable Room Categories */}
                       <div style={{ borderTop: '1px solid rgba(201, 162, 39, 0.25)', paddingTop: '1rem' }}>
-                        <h5 style={{ color: 'var(--gold-400)', margin: '0 0 0.8rem 0', fontSize: '0.95rem', fontWeight: '800' }}>
-                          🛏️ تصنيفات الغرف المتاحة (5 تصنيفات مع سعر الفرد والفردين ووصف لكل غرفة):
-                        </h5>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.8rem', flexWrap: 'wrap', gap: '8px' }}>
+                          <h5 style={{ color: 'var(--gold-400)', margin: 0, fontSize: '0.95rem', fontWeight: '800' }}>
+                            🛏️ Room Categories (Custom Names, Single/Double Rates &amp; Descriptions)
+                          </h5>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormData(prev => ({
+                                ...prev,
+                                hotelRooms: [
+                                  ...(prev.hotelRooms || []),
+                                  { id: `room_${Date.now()}`, nameEn: 'New Room Category', nameAr: 'New Room Category', priceSingle: '', priceDouble: '', descriptionAr: '' }
+                                ]
+                              }));
+                            }}
+                            style={{ padding: '5px 12px', borderRadius: '6px', background: 'rgba(16,185,129,0.18)', border: '1px solid #10b981', color: '#10b981', fontSize: '0.8rem', fontWeight: '700', cursor: 'pointer' }}
+                          >
+                            ➕ Add Room Category
+                          </button>
+                        </div>
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                           {(formData.hotelRooms || []).map((room, rIdx) => (
@@ -1885,16 +1919,46 @@ export default function AdminServices() {
                               borderRadius: '8px',
                               padding: '0.85rem'
                             }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                                <span style={{ fontWeight: '700', color: 'var(--text-primary)', fontSize: '0.88rem' }}>
-                                  {rIdx + 1}. {room.nameAr}
-                                </span>
-                                <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>{room.nameEn}</span>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '0.6rem' }}>
+                                <div style={{ flex: 1 }}>
+                                  <label style={{ fontSize: '0.75rem', color: 'var(--gold-400)', display: 'block', marginBottom: '3px' }}>
+                                    #{rIdx + 1} Room Category Name (e.g. Standard Room, Superior Room, Deluxe Room)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={room.nameEn || room.nameAr || ''}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setFormData(prev => {
+                                        const newRooms = [...prev.hotelRooms];
+                                        newRooms[rIdx] = { ...newRooms[rIdx], nameEn: val, nameAr: val };
+                                        return { ...prev, hotelRooms: newRooms };
+                                      });
+                                    }}
+                                    placeholder="e.g. Superior Room"
+                                    className={styles.input}
+                                    style={{ padding: '0.45rem 0.65rem', fontSize: '0.88rem', fontWeight: '700' }}
+                                  />
+                                </div>
+                                {(formData.hotelRooms || []).length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setFormData(prev => ({
+                                        ...prev,
+                                        hotelRooms: prev.hotelRooms.filter((_, idx) => idx !== rIdx)
+                                      }));
+                                    }}
+                                    style={{ padding: '6px 10px', borderRadius: '6px', background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.4)', color: '#f87171', fontSize: '0.78rem', cursor: 'pointer', marginTop: '16px' }}
+                                  >
+                                    🗑️ Remove
+                                  </button>
+                                )}
                               </div>
 
                               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.6rem', marginBottom: '0.5rem' }}>
                                 <div>
-                                  <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>سعر الليلة للفرد (€ Single)</label>
+                                  <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Single Nightly Rate (€)</label>
                                   <input
                                     type="number"
                                     value={room.priceSingle}
@@ -1906,7 +1970,7 @@ export default function AdminServices() {
                                         return { ...prev, hotelRooms: newRooms };
                                       });
                                     }}
-                                    placeholder="مثال: 80"
+                                    placeholder="e.g. 80"
                                     className={styles.input}
                                     style={{ padding: '0.4rem 0.6rem', fontSize: '0.85rem' }}
                                     min="0"
@@ -1914,7 +1978,7 @@ export default function AdminServices() {
                                 </div>
 
                                 <div>
-                                  <label style={{ fontSize: '0.75rem', color: 'var(--gold-400)' }}>سعر الليلة للفردين (€ Double)</label>
+                                  <label style={{ fontSize: '0.75rem', color: 'var(--gold-400)' }}>Double Nightly Rate (€)</label>
                                   <input
                                     type="number"
                                     value={room.priceDouble}
@@ -1926,7 +1990,7 @@ export default function AdminServices() {
                                         return { ...prev, hotelRooms: newRooms };
                                       });
                                     }}
-                                    placeholder="مثال: 120"
+                                    placeholder="e.g. 120"
                                     className={styles.input}
                                     style={{ padding: '0.4rem 0.6rem', fontSize: '0.85rem' }}
                                     min="0"
@@ -1935,10 +1999,10 @@ export default function AdminServices() {
                               </div>
 
                               <div>
-                                <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>وصف خدمات الغرفة (وجبات، إطلالة، مميزات)</label>
+                                <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Room Services &amp; Description (Meals, View, Features)</label>
                                 <input
                                   type="text"
-                                  value={room.descriptionAr}
+                                  value={room.descriptionAr || ''}
                                   onChange={(e) => {
                                     const val = e.target.value;
                                     setFormData(prev => {
@@ -1947,7 +2011,7 @@ export default function AdminServices() {
                                       return { ...prev, hotelRooms: newRooms };
                                     });
                                   }}
-                                  placeholder="مثال: شامل الإفطار، إطلالة على الحديقة، سرير كينج، واي فاي فائق السرعة"
+                                  placeholder="e.g. Breakfast included, Sea View, King Bed, High-speed Wi-Fi"
                                   className={styles.input}
                                   style={{ padding: '0.4rem 0.6rem', fontSize: '0.82rem' }}
                                 />
