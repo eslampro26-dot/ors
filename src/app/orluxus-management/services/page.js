@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { cities, internalPackages, categoryTranslations } from '@/lib/data';
-import { getTrips, addTrip, updateTrip, deleteTrip, getPackages, addPackage, deletePackage } from '@/lib/db';
+import { getTrips, addTrip, updateTrip, deleteTrip, getPackages, addPackage, updatePackage, deletePackage } from '@/lib/db';
 import { useSettings } from '@/hooks/useSettings';
 import styles from './page.module.css';
 
@@ -53,6 +53,7 @@ export default function AdminServices() {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalType, setModalType] = useState('trip'); // 'trip' or 'package'
   const [editingTrip, setEditingTrip] = useState(null); // {cityId, catId, tripId}
+  const [editingPackage, setEditingPackage] = useState(null); // {pkgId, itemId}
 
   
   // Form State
@@ -354,8 +355,57 @@ export default function AdminServices() {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
+  // Handle Edit Package / Hotel Click
+  const handleEditPackageClick = (pkgId, item) => {
+    setEditingTrip(null);
+    setEditingPackage({ pkgId, itemId: item.id });
+    setModalType('package');
+    setUseTierPrices(false);
+    setFormData(prev => ({
+      ...prev,
+      category: pkgId,
+      city: item.hotelCity || item.city || 'hurghada',
+      titleAr: item.titleAr || '',
+      titleEn: item.titleEn || '',
+      titleDe: item.titleDe || '',
+      titleFr: item.titleFr || '',
+      titleEs: item.titleEs || '',
+      titleIt: item.titleIt || '',
+      titleRu: item.titleRu || '',
+      titleTr: item.titleTr || '',
+      titleZh: item.titleZh || '',
+      titleJa: item.titleJa || '',
+      price: String(item.price || ''),
+      displayPrice: String(item.displayPrice || ''),
+      duration: item.duration || '3 Nights / 4 Days',
+      description: item.description || '',
+      descriptionEn: item.descriptionEn || item.description || '',
+      tripDescription: item.tripDescription || item.description || '',
+      tripDescriptionEn: item.tripDescriptionEn || item.descriptionEn || item.description || '',
+      icon: item.icon || '✈️',
+      image: item.image || '',
+      images: item.images || [],
+      videos: item.videos || [],
+      locationUrl: item.locationUrl || '',
+      videoUrl: item.videoUrl || '',
+      commissionTier1: String(item.commissionTier1 ?? '10'),
+      commissionTier2: String(item.commissionTier2 ?? '15'),
+      commissionTier3: String(item.commissionTier3 ?? '20'),
+      commissionTier4: String(item.commissionTier4 ?? '25'),
+      hotelRating: String(item.hotelRating || '5'),
+      hotelCity: item.hotelCity || 'hurghada',
+      hotelAddress: item.hotelAddress || '',
+      hotelDiscount: String(item.hotelDiscount || ''),
+      hotelCancellationPolicy: item.hotelCancellationPolicy || item.customCancellationPolicy || '',
+      customCancellationPolicy: item.customCancellationPolicy || item.hotelCancellationPolicy || '',
+      hotelRooms: Array.isArray(item.hotelRooms) && item.hotelRooms.length > 0 ? item.hotelRooms : prev.hotelRooms
+    }));
+    setModalOpen(true);
+  };
+
   // Handle Edit Trip Click
   const handleEditTripClick = (cityId, catId, trip) => {
+    setEditingPackage(null);
     setEditingTrip({ cityId, catId, tripId: trip.id });
     setModalType('trip');
     const hasTiers = trip.enableTiers !== undefined ? trip.enableTiers === true : !!(trip.economyPrice && trip.businessPrice && trip.vipPrice && Number(trip.businessPrice) !== Number(trip.economyPrice));
@@ -853,11 +903,15 @@ export default function AdminServices() {
           }))
         };
 
-        const success = await addPackage(category, packagePayload);
+        const wasEditingPkg = !!editingPackage;
+        const success = wasEditingPkg
+          ? await updatePackage(editingPackage.pkgId || category, editingPackage.itemId, { ...packagePayload, id: editingPackage.itemId })
+          : await addPackage(category, packagePayload);
 
         if (success) {
-          alert('Package added successfully!');
+          alert(wasEditingPkg ? 'Package updated successfully!' : 'Package added successfully!');
           setModalOpen(false);
+          setEditingPackage(null);
           setFormData({ titleAr:'',titleEn:'',titleDe:'',titleFr:'',titleEs:'',titleIt:'',titleRu:'',titleTr:'',titleZh:'',titleJa:'',price:'',economyPrice:'',businessPrice:'',vipPrice:'',childPrice:'',economyChildPrice:'',businessChildPrice:'',vipChildPrice:'',infantPrice:'',economyInfantPrice:'',businessInfantPrice:'',vipInfantPrice:'',additionalPersonPrice:'',duration:'Full Day',category:'',city:'',description:'',descriptionEn:'',tripDescription:'',tripDescriptionEn:'',icon:'✈️',image:'',images:[],videos:[] });
           setUseTierPrices(false);
           await reloadCurrentPackage();
@@ -1198,15 +1252,24 @@ export default function AdminServices() {
                           <span>⭐ {item.rating}</span>
                         </div>
 
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '0.8rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '0.8rem', gap: '0.5rem', flexWrap: 'wrap' }}>
                           <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>Manually added</span>
-                          <button 
-                            className="btn btn-secondary btn-sm" 
-                            style={{ padding: '2px 8px', color: 'var(--coral-600)', borderColor: 'rgba(244, 63, 94, 0.2)' }}
-                            onClick={() => handleDeletePackage(pkg.id, item.id)}
-                          >
-                            🗑️ Delete Package
-                          </button>
+                          <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                            <button
+                              className="btn btn-secondary btn-sm"
+                              style={{ padding: '2px 8px', color: 'var(--gold-400)', borderColor: 'rgba(201, 162, 39, 0.35)' }}
+                              onClick={() => handleEditPackageClick(pkg.id, item)}
+                            >
+                              ✏️ Edit
+                            </button>
+                            <button 
+                              className="btn btn-secondary btn-sm" 
+                              style={{ padding: '2px 8px', color: 'var(--coral-600)', borderColor: 'rgba(244, 63, 94, 0.2)' }}
+                              onClick={() => handleDeletePackage(pkg.id, item.id)}
+                            >
+                              🗑️ Delete Package
+                            </button>
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -1244,9 +1307,9 @@ export default function AdminServices() {
               <h3>
                 {modalType === 'trip' 
                   ? (editingTrip ? '✏️ Edit trip data' : '➕ Add new tourist trip') 
-                  : '✈️ Add new tourism package'}
+                  : (editingPackage ? '✏️ Edit package / hotel data' : '✈️ Add new tourism package')}
               </h3>
-              <button className={styles.closeBtn} onClick={() => { setModalOpen(false); setEditingTrip(null); }}>×</button>
+              <button className={styles.closeBtn} onClick={() => { setModalOpen(false); setEditingTrip(null); setEditingPackage(null); }}>×</button>
             </div>
             
             <form onSubmit={handleFormSubmit} className={styles.modalForm}>
@@ -2466,9 +2529,9 @@ export default function AdminServices() {
               </div>
 
               <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem', justifyContent: 'flex-end', width: '100%' }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setModalOpen(false)} disabled={isTranslating}>Cancel</button>
+                <button type="button" className="btn btn-secondary" onClick={() => { setModalOpen(false); setEditingTrip(null); setEditingPackage(null); }} disabled={isTranslating}>Cancel</button>
                 <button type="submit" className="btn btn-primary" disabled={isTranslating}>
-                  {isTranslating ? '⏳ Saving & Translating...' : (editingTrip ? '💾 Save Changes' : '➕ Confirm Addition')}
+                  {isTranslating ? '⏳ Saving & Translating...' : ((editingTrip || editingPackage) ? '💾 Save Changes' : '➕ Confirm Addition')}
                 </button>
               </div>
             </form>

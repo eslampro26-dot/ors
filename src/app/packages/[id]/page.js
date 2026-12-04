@@ -282,13 +282,38 @@ export default function PackagePage({ params }) {
                 </span>
               </div>
 
+              {/* Search / Confirm Search Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById('available-hotels-section');
+                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className="btn btn-primary"
+                style={{
+                  width: '100%',
+                  padding: '12px 16px',
+                  borderRadius: '10px',
+                  fontSize: '0.95rem',
+                  fontWeight: '800',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  boxShadow: '0 6px 18px rgba(201, 162, 39, 0.35)',
+                  cursor: 'pointer'
+                }}
+              >
+                🔍 {isRtl ? 'تأكيد البحث' : 'Search Hotels'}
+              </button>
+
             </div>
           </div>
         </div>
       )}
 
       {/* Hotel Cards & Listings Grid */}
-      <div className="container" style={{ marginTop: isHotelMode ? '2.5rem' : '3rem' }}>
+      <div id="available-hotels-section" className="container" style={{ marginTop: isHotelMode ? '2.5rem' : '3rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', flexDirection: isRtl ? 'row' : 'row-reverse' }}>
           <span style={{ color: 'var(--text-tertiary)', fontSize: '0.9rem' }}>
             {filteredItems.length} {isHotelMode ? (isRtl ? 'فندق ومنتجع متاح' : 'Hotels & Resorts available') : t('common.availableOffers')}
