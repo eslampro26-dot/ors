@@ -719,10 +719,8 @@ export async function addAgent(agentData) {
         isActive: true,  // ✅ correct field name for validatePromoCode
         createdAt: new Date().toISOString(),
       };
-      // Save with code as doc ID (for direct lookup in validatePromoCode)
+      // Save once with code as doc ID (canonical key for direct lookup in validatePromoCode)
       await setDoc(doc(db, COL.PROMO_CODES, upperCode), promoData);
-      // Also save with legacy ID format for backwards compatibility
-      await setDoc(doc(db, COL.PROMO_CODES, `agent_${id}_${upperCode}`), promoData);
     }
 
     // If agent has parent, increment parent subAgents count
@@ -920,7 +918,21 @@ export async function deleteBooking(id) {
 export async function getPromoCodes() {
   try {
     const snapshot = await getDocs(collection(db, COL.PROMO_CODES));
-    return snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    const all = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    // Deduplicate legacy twin docs (e.g. `agent_<id>_<CODE>` alongside `<CODE>`)
+    const byCode = new Map();
+    for (const item of all) {
+      const key = String(item.code || item.id || '').trim().toUpperCase();
+      if (!key) continue;
+      const existing = byCode.get(key);
+      if (!existing) {
+        byCode.set(key, item);
+      } else if (String(item.id).trim().toUpperCase() === key && String(existing.id).trim().toUpperCase() !== key) {
+        // Prefer canonical doc whose Firestore ID matches the promo code
+        byCode.set(key, item);
+      }
+    }
+    return Array.from(byCode.values());
   } catch (e) {
     console.error('Error loading promo codes:', e);
     return DEFAULT_PROMO_CODES;
@@ -1026,23 +1038,26 @@ export async function deletePromoCode(code, docId = null) {
 
     await deleteDoc(targetRef);
 
-    // Remove from agent promoCodes array only if no other document with same code remains for this agent
+    // Also clean up any legacy twin documents with the same promo code (e.g. `agent_<id>_<CODE>`)
     const codeStr = String(deletedCode?.code || code || '').trim().toUpperCase();
-    if (deletedCode?.agentId && codeStr) {
-      const remainingSnap = await getDocs(collection(db, COL.PROMO_CODES));
-      const stillExistsForAgent = remainingSnap.docs.some(d =>
-        String(d.data()?.agentId || '') === String(deletedCode.agentId) &&
-        String(d.data()?.code || '').trim().toUpperCase() === codeStr
-      );
-      if (!stillExistsForAgent) {
-        const agentRef = doc(db, COL.AGENTS, String(deletedCode.agentId));
-        const agentSnap = await getDoc(agentRef);
-        if (agentSnap.exists()) {
-          const agentData = agentSnap.data();
-          await updateDoc(agentRef, {
-            promoCodes: (agentData.promoCodes || []).filter(c => String(c).trim().toUpperCase() !== codeStr)
-          });
+    if (codeStr) {
+      const allDocsSnap = await getDocs(collection(db, COL.PROMO_CODES));
+      for (const d of allDocsSnap.docs) {
+        if (String(d.data()?.code || '').trim().toUpperCase() === codeStr) {
+          await deleteDoc(d.ref);
         }
+      }
+    }
+
+    // Remove from agent promoCodes array
+    if (deletedCode?.agentId && codeStr) {
+      const agentRef = doc(db, COL.AGENTS, String(deletedCode.agentId));
+      const agentSnap = await getDoc(agentRef);
+      if (agentSnap.exists()) {
+        const agentData = agentSnap.data();
+        await updateDoc(agentRef, {
+          promoCodes: (agentData.promoCodes || []).filter(c => String(c).trim().toUpperCase() !== codeStr)
+        });
       }
     }
 
