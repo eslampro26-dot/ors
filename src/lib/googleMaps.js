@@ -14,18 +14,27 @@ export function getGoogleMapsApiKey() {
   }
 }
 
-export function buildGoogleMapsEmbedUrl(locationOrQuery) {
-  const key = getGoogleMapsApiKey();
-  if (!key || !locationOrQuery) return '';
-  let q = String(locationOrQuery).trim();
-  if (q.startsWith('http')) {
+export function buildGoogleMapsEmbedUrl(locationOrQuery, fallbackQuery = '') {
+  if (!locationOrQuery && !fallbackQuery) return '';
+  let q = String(locationOrQuery || '').trim();
+  if (!q || q.startsWith('http')) {
     const qMatch = q.match(/[?&](?:q|query)=([^&]+)/);
+    const dataCoordMatch = q.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
     const atMatch = q.match(/@(-?\d+\.\d+,-?\d+\.\d+)/);
-    const placeMatch = q.match(/\/place\/([^/@]+)/);
-    if (qMatch) q = decodeURIComponent(qMatch[1]);
-    else if (atMatch) q = atMatch[1];
-    else if (placeMatch) q = decodeURIComponent(placeMatch[1].replace(/\+/g, ' '));
-    else q = 'ORLUXUS Hurghada, Red Sea, Egypt';
+    const placeMatch = q.match(/\/place\/([^/@?]+)/);
+    if (qMatch) {
+      q = decodeURIComponent(qMatch[1].replace(/\+/g, ' '));
+    } else if (dataCoordMatch) {
+      q = `${dataCoordMatch[1]},${dataCoordMatch[2]}`;
+    } else if (atMatch) {
+      q = atMatch[1];
+    } else if (placeMatch) {
+      q = decodeURIComponent(placeMatch[1].replace(/\+/g, ' '));
+    } else if (fallbackQuery && String(fallbackQuery).trim()) {
+      q = String(fallbackQuery).trim();
+    } else {
+      q = 'Hurghada, Red Sea, Egypt';
+    }
   }
-  return `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}`;
+  return `https://maps.google.com/maps?q=${encodeURIComponent(q)}&t=&z=14&ie=UTF8&iwloc=&output=embed`;
 }

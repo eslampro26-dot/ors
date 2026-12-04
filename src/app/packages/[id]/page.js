@@ -262,6 +262,7 @@ export default function PackagePage({ params }) {
                 >
                   <option value="single" style={{ background: '#0a0e1a' }}>👤 {isRtl ? 'فرد واحد (Single)' : '1 Adult (Single)'}</option>
                   <option value="double" style={{ background: '#0a0e1a' }}>👥 {isRtl ? 'فردين (Double)' : '2 Adults (Double)'}</option>
+                  <option value="triple" style={{ background: '#0a0e1a' }}>👨‍👩‍👦 {isRtl ? 'ثلاثة أفراد (Triple)' : '3 Adults (Triple)'}</option>
                 </select>
               </div>
 
@@ -316,10 +317,12 @@ export default function PackagePage({ params }) {
               const selectedRoomId = selectedRoomPerHotel[item.id] || roomsList[0].id;
               const activeRoom = roomsList.find(r => r.id === selectedRoomId) || roomsList[0];
 
-              // Price per night based on single vs double occupancy
+              // Price per night based on single vs double vs triple occupancy
               const roomNightlyPrice = occupancy === 'single'
                 ? (parseFloat(activeRoom.priceSingle) || parseFloat(activeRoom.priceDouble) || parseFloat(activeTier.price) || 80)
-                : (parseFloat(activeRoom.priceDouble) || (parseFloat(activeRoom.priceSingle) * 1.35) || parseFloat(activeTier.price) || 120);
+                : occupancy === 'triple'
+                  ? (parseFloat(activeRoom.priceTriple) || (parseFloat(activeRoom.priceDouble) * 1.3) || (parseFloat(activeRoom.priceSingle) * 1.7) || parseFloat(activeTier.price) || 155)
+                  : (parseFloat(activeRoom.priceDouble) || (parseFloat(activeRoom.priceSingle) * 1.35) || parseFloat(activeTier.price) || 120);
 
               // Discount Calculation
               const discountPercent = parseFloat(item.hotelDiscount) || 0;
@@ -399,14 +402,14 @@ export default function PackagePage({ params }) {
                     )}
 
                     {/* Embedded Location Map (In-site only, no external links) */}
-                    {item.locationUrl && buildGoogleMapsEmbedUrl(item.locationUrl) && (
+                    {item.locationUrl && buildGoogleMapsEmbedUrl(item.locationUrl, item.hotelAddress || item.titleEn || item.titleAr) && (
                       <div style={{ marginTop: '4px' }}>
                         <div style={{ fontSize: '0.82rem', color: 'var(--gold-400)', fontWeight: '700', marginBottom: '6px' }}>
                           📍 {isRtl ? 'موقع الفندق على الخريطة' : 'Hotel Location Map'}
                         </div>
                         <div style={{ borderRadius: '10px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.14)', background: 'rgba(0,0,0,0.25)' }}>
                           <iframe
-                            src={buildGoogleMapsEmbedUrl(item.locationUrl)}
+                            src={buildGoogleMapsEmbedUrl(item.locationUrl, item.hotelAddress || item.titleEn || item.titleAr)}
                             title={item.titleEn || item.titleAr || 'Hotel Location'}
                             style={{ width: '100%', height: '160px', border: 0, display: 'block' }}
                             loading="lazy"
@@ -450,7 +453,9 @@ export default function PackagePage({ params }) {
                           const isRoomSelected = room.id === selectedRoomId;
                           const roomPrice = occupancy === 'single'
                             ? (parseFloat(room.priceSingle) || parseFloat(room.priceDouble) || 80)
-                            : (parseFloat(room.priceDouble) || (parseFloat(room.priceSingle) * 1.35) || 120);
+                            : occupancy === 'triple'
+                              ? (parseFloat(room.priceTriple) || (parseFloat(room.priceDouble) * 1.3) || (parseFloat(room.priceSingle) * 1.7) || 155)
+                              : (parseFloat(room.priceDouble) || (parseFloat(room.priceSingle) * 1.35) || 120);
                           const discountedRoomPrice = discountPercent > 0
                             ? Math.round(roomPrice * (1 - discountPercent / 100))
                             : roomPrice;
@@ -540,7 +545,7 @@ export default function PackagePage({ params }) {
                   }}>
                     <div>
                       <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)', display: 'block' }}>
-                        {isRtl ? 'الإجمالي لـ' : 'Total for'} {nightsCount} {isRtl ? (nightsCount === 1 ? 'ليلة' : 'ليالٍ') : (nightsCount === 1 ? 'night' : 'nights')} ({occupancy === 'single' ? (isRtl ? 'فرد' : '1 guest') : (isRtl ? 'فردين' : '2 guests')}):
+                        {isRtl ? 'الإجمالي لـ' : 'Total for'} {nightsCount} {isRtl ? (nightsCount === 1 ? 'ليلة' : 'ليالٍ') : (nightsCount === 1 ? 'night' : 'nights')} ({occupancy === 'single' ? (isRtl ? 'فرد' : '1 guest') : occupancy === 'triple' ? (isRtl ? '3 أفراد' : '3 guests') : (isRtl ? 'فردين' : '2 guests')}):
                       </span>
                       <div style={{ margin: '6px 0 10px 0' }}>
                         <DualPrice 

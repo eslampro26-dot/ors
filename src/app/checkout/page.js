@@ -287,10 +287,33 @@ function CheckoutContent() {
     }
   }
 
-  // Calculate total: first person pays basePrice, others pay additionalPersonPrice, children & infants extra
+  // Parse optional per-person tiers for 3rd, 4th, 5th... adult
+  let extraPersonTiers = [];
+  try {
+    const rawTiers = searchParams.get('extraPersonTiers');
+    if (rawTiers) {
+      const parsed = JSON.parse(rawTiers);
+      if (Array.isArray(parsed)) extraPersonTiers = parsed.map(Number).filter(n => !isNaN(n) && n >= 0);
+    }
+  } catch {}
+
+  let adultsExtraTotal = 0;
+  for (let p = 2; p <= travelers; p++) {
+    if (p === 2) {
+      adultsExtraTotal += additionalPersonPrice;
+    } else {
+      const tierIdx = p - 3;
+      const tierRate = extraPersonTiers[tierIdx] !== undefined
+        ? extraPersonTiers[tierIdx]
+        : (extraPersonTiers.length > 0 ? extraPersonTiers[extraPersonTiers.length - 1] : additionalPersonPrice);
+      adultsExtraTotal += tierRate;
+    }
+  }
+
+  // Calculate total: first person pays basePrice, 2nd+ pay tiered/additionalPersonPrice, children & infants extra
   const originalTotal = travelers <= 1
     ? basePrice + childrenTotal + (infantPrice * infants) + extrasTotal
-    : basePrice + (additionalPersonPrice * (travelers - 1)) + childrenTotal + (infantPrice * infants) + extrasTotal;
+    : basePrice + adultsExtraTotal + childrenTotal + (infantPrice * infants) + extrasTotal;
 
   let discountAmount = 0;
   if (promoDetails) {

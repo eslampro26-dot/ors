@@ -85,6 +85,7 @@ export default function AdminServices() {
     businessInfantPrice: '',
     vipInfantPrice: '',
     additionalPersonPrice: '',
+    extraPersonTiers: [],
     economyAdditionalPersonPrice: '',
     businessAdditionalPersonPrice: '',
     vipAdditionalPersonPrice: '',
@@ -118,11 +119,11 @@ export default function AdminServices() {
     hotelDiscount: '',
     hotelCancellationPolicy: '',
     hotelRooms: [
-      { id: 'standard', nameAr: 'غرفة قياسية (Standard Room)', nameEn: 'Standard Room', priceSingle: '', priceDouble: '', descriptionAr: 'شاملة الإفطار وواي فاي مجاني', descriptionEn: 'Breakfast included, Free Wi-Fi' },
-      { id: 'deluxe', nameAr: 'غرفة ديلوكس (Deluxe Room)', nameEn: 'Deluxe Room', priceSingle: '', priceDouble: '', descriptionAr: 'إطلالة جزئية على البحر أو المسبح، إفطار فاخر', descriptionEn: 'Partial sea/pool view, luxury breakfast' },
-      { id: 'sea_view', nameAr: 'غرفة إطلالة بانورامية على البحر (Sea View)', nameEn: 'Sea View Suite', priceSingle: '', priceDouble: '', descriptionAr: 'إطلالة أمامية مباشرة، شرفة خاصة، خدمة غرف VIP', descriptionEn: 'Direct sea view, private balcony, VIP service' },
-      { id: 'family_suite', nameAr: 'جناح عائلي (Family Suite)', nameEn: 'Family Suite', priceSingle: '', priceDouble: '', descriptionAr: 'غرفتان وصالة، شامل الإفطار والعشاء العائلي', descriptionEn: '2 bedrooms + lounge, half board' },
-      { id: 'royal_suite', nameAr: 'جناح ملكي (Royal Suite)', nameEn: 'Royal Suite', priceSingle: '', priceDouble: '', descriptionAr: 'فخامة ملكية، جاكوزي خاص، نقل مجاني من المطار', descriptionEn: 'Royal luxury, private jacuzzi, free airport transfer' }
+      { id: 'standard', nameAr: 'غرفة قياسية (Standard Room)', nameEn: 'Standard Room', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'شاملة الإفطار وواي فاي مجاني', descriptionEn: 'Breakfast included, Free Wi-Fi' },
+      { id: 'deluxe', nameAr: 'غرفة ديلوكس (Deluxe Room)', nameEn: 'Deluxe Room', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'إطلالة جزئية على البحر أو المسبح، إفطار فاخر', descriptionEn: 'Partial sea/pool view, luxury breakfast' },
+      { id: 'sea_view', nameAr: 'غرفة إطلالة بانورامية على البحر (Sea View)', nameEn: 'Sea View Suite', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'إطلالة أمامية مباشرة، شرفة خاصة، خدمة غرف VIP', descriptionEn: 'Direct sea view, private balcony, VIP service' },
+      { id: 'family_suite', nameAr: 'جناح عائلي (Family Suite)', nameEn: 'Family Suite', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'غرفتان وصالة، شامل الإفطار والعشاء العائلي', descriptionEn: '2 bedrooms + lounge, half board' },
+      { id: 'royal_suite', nameAr: 'جناح ملكي (Royal Suite)', nameEn: 'Royal Suite', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'فخامة ملكية، جاكوزي خاص، نقل مجاني من المطار', descriptionEn: 'Royal luxury, private jacuzzi, free airport transfer' }
     ]
   });
   const [useTierPrices, setUseTierPrices] = useState(false);
@@ -388,6 +389,7 @@ export default function AdminServices() {
       businessInfantPrice: String(trip.businessInfantPrice || ''),
       vipInfantPrice: String(trip.vipInfantPrice || ''),
       additionalPersonPrice: String(trip.additionalPersonPrice || ''),
+      extraPersonTiers: Array.isArray(trip.extraPersonTiers) ? trip.extraPersonTiers.map(String) : [],
       economyAdditionalPersonPrice: String(trip.economyAdditionalPersonPrice || trip.additionalPersonPrice || ''),
       businessAdditionalPersonPrice: String(trip.businessAdditionalPersonPrice || ''),
       vipAdditionalPersonPrice: String(trip.vipAdditionalPersonPrice || ''),
@@ -418,11 +420,11 @@ export default function AdminServices() {
       hotelDiscount: trip.hotelDiscount || '',
       hotelCancellationPolicy: trip.hotelCancellationPolicy || '',
       hotelRooms: trip.hotelRooms || [
-        { id: 'standard', nameAr: 'غرفة قياسية (Standard Room)', nameEn: 'Standard Room', priceSingle: '', priceDouble: '', descriptionAr: 'شاملة الإفطار وواي فاي مجاني', descriptionEn: 'Breakfast included, Free Wi-Fi' },
-        { id: 'deluxe', nameAr: 'غرفة ديلوكس (Deluxe Room)', nameEn: 'Deluxe Room', priceSingle: '', priceDouble: '', descriptionAr: 'إطلالة جزئية على البحر أو المسبح، إفطار فاخر', descriptionEn: 'Partial sea/pool view, luxury breakfast' },
-        { id: 'sea_view', nameAr: 'غرفة إطلالة بانورامية على البحر (Sea View)', nameEn: 'Sea View Suite', priceSingle: '', priceDouble: '', descriptionAr: 'إطلالة أمامية مباشرة، شرفة خاصة، خدمة غرف VIP', descriptionEn: 'Direct sea view, private balcony, VIP service' },
-        { id: 'family_suite', nameAr: 'جناح عائلي (Family Suite)', nameEn: 'Family Suite', priceSingle: '', priceDouble: '', descriptionAr: 'غرفتان وصالة، شامل الإفطار والعشاء العائلي', descriptionEn: '2 bedrooms + lounge, half board' },
-        { id: 'royal_suite', nameAr: 'جناح ملكي (Royal Suite)', nameEn: 'Royal Suite', priceSingle: '', priceDouble: '', descriptionAr: 'فخامة ملكية، جاكوزي خاص، نقل مجاني من المطار', descriptionEn: 'Royal luxury, private jacuzzi, free airport transfer' }
+        { id: 'standard', nameAr: 'غرفة قياسية (Standard Room)', nameEn: 'Standard Room', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'شاملة الإفطار وواي فاي مجاني', descriptionEn: 'Breakfast included, Free Wi-Fi' },
+        { id: 'deluxe', nameAr: 'غرفة ديلوكس (Deluxe Room)', nameEn: 'Deluxe Room', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'إطلالة جزئية على البحر أو المسبح، إفطار فاخر', descriptionEn: 'Partial sea/pool view, luxury breakfast' },
+        { id: 'sea_view', nameAr: 'غرفة إطلالة بانورامية على البحر (Sea View)', nameEn: 'Sea View Suite', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'إطلالة أمامية مباشرة، شرفة خاصة، خدمة غرف VIP', descriptionEn: 'Direct sea view, private balcony, VIP service' },
+        { id: 'family_suite', nameAr: 'جناح عائلي (Family Suite)', nameEn: 'Family Suite', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'غرفتان وصالة، شامل الإفطار والعشاء العائلي', descriptionEn: '2 bedrooms + lounge, half board' },
+        { id: 'royal_suite', nameAr: 'جناح ملكي (Royal Suite)', nameEn: 'Royal Suite', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'فخامة ملكية، جاكوزي خاص، نقل مجاني من المطار', descriptionEn: 'Royal luxury, private jacuzzi, free airport transfer' }
       ]
     });
     setModalOpen(true);
@@ -569,6 +571,7 @@ export default function AdminServices() {
         businessInfantPrice: useTierPrices ? (parseFloat(businessInfantPrice) || 0) : 0,
         vipInfantPrice: useTierPrices ? (parseFloat(vipInfantPrice) || 0) : 0,
         additionalPersonPrice: parseFloat(additionalPersonPrice) || 0,
+        extraPersonTiers: (formData.extraPersonTiers || []).map(v => parseFloat(v)).filter(v => !isNaN(v) && v >= 0),
         commissionTier1: parseFloat(formData.commissionTier1) || 0,
         commissionTier2: parseFloat(formData.commissionTier2) || 0,
         commissionTier3: parseFloat(formData.commissionTier3) || 0,
@@ -806,6 +809,7 @@ export default function AdminServices() {
           businessInfantPrice: useTierPrices ? (parseFloat(businessInfantPrice) || 0) : 0,
           vipInfantPrice: useTierPrices ? (parseFloat(vipInfantPrice) || 0) : 0,
           additionalPersonPrice: parseFloat(additionalPersonPrice) || 0,
+        extraPersonTiers: (formData.extraPersonTiers || []).map(v => parseFloat(v)).filter(v => !isNaN(v) && v >= 0),
         commissionTier1: parseFloat(formData.commissionTier1) || 0,
         commissionTier2: parseFloat(formData.commissionTier2) || 0,
         commissionTier3: parseFloat(formData.commissionTier3) || 0,
@@ -843,6 +847,7 @@ export default function AdminServices() {
             nameEn: r.nameEn,
             priceSingle: parseFloat(r.priceSingle) || 0,
             priceDouble: parseFloat(r.priceDouble) || 0,
+            priceTriple: parseFloat(r.priceTriple) || 0,
             descriptionAr: r.descriptionAr || '',
             descriptionEn: r.descriptionEn || ''
           }))
@@ -1447,7 +1452,28 @@ export default function AdminServices() {
                   />
                 </div>
                 <div className={styles.formGroup} style={{ margin: 0 }}>
-                  <label style={{ fontSize: '0.82rem', color: 'var(--gold-400)' }}>➕ Extra Person (€) <span style={{ color: 'var(--text-tertiary)', fontSize: '0.75rem' }}>2nd+ adult</span></label>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+                    <label style={{ fontSize: '0.82rem', color: 'var(--gold-400)', margin: 0 }}>
+                      Extra Person (€) <span style={{ color: 'var(--text-tertiary)', fontSize: '0.75rem' }}>2nd adult</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setFormData(prev => ({ ...prev, extraPersonTiers: [...(prev.extraPersonTiers || []), ''] }))}
+                      title="Add 3rd, 4th, 5th... adult price"
+                      style={{
+                        padding: '2px 8px',
+                        borderRadius: '6px',
+                        background: 'rgba(16, 185, 129, 0.18)',
+                        border: '1px solid #10b981',
+                        color: '#10b981',
+                        fontSize: '0.75rem',
+                        fontWeight: '800',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      ➕ {(formData.extraPersonTiers || []).length + 3}{((formData.extraPersonTiers || []).length + 3) === 3 ? 'rd' : 'th'}
+                    </button>
+                  </div>
                   <input
                     type="number"
                     name="additionalPersonPrice"
@@ -1457,6 +1483,55 @@ export default function AdminServices() {
                     className={styles.input}
                     min="0"
                   />
+                  {(formData.extraPersonTiers || []).length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
+                      {(formData.extraPersonTiers || []).map((tierVal, tIdx) => {
+                        const personNum = tIdx + 3;
+                        const suffix = personNum === 3 ? 'rd' : 'th';
+                        return (
+                          <div key={tIdx} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ fontSize: '0.74rem', color: 'var(--gold-400)', minWidth: '68px', fontWeight: '700' }}>
+                              {personNum}{suffix} Adult (€)
+                            </span>
+                            <input
+                              type="number"
+                              value={tierVal}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setFormData(prev => {
+                                  const next = [...(prev.extraPersonTiers || [])];
+                                  next[tIdx] = val;
+                                  return { ...prev, extraPersonTiers: next };
+                                });
+                              }}
+                              placeholder={`e.g. ${Math.max(10, 40 - (tIdx + 1) * 5)}`}
+                              className={styles.input}
+                              style={{ padding: '0.35rem 0.55rem', fontSize: '0.82rem' }}
+                              min="0"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setFormData(prev => ({
+                                ...prev,
+                                extraPersonTiers: (prev.extraPersonTiers || []).filter((_, i) => i !== tIdx)
+                              }))}
+                              style={{
+                                padding: '4px 8px',
+                                borderRadius: '6px',
+                                background: 'rgba(239, 68, 68, 0.15)',
+                                border: '1px solid rgba(239, 68, 68, 0.4)',
+                                color: '#f87171',
+                                fontSize: '0.74rem',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1915,7 +1990,7 @@ export default function AdminServices() {
                       <div style={{ borderTop: '1px solid rgba(201, 162, 39, 0.25)', paddingTop: '1rem' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.8rem', flexWrap: 'wrap', gap: '8px' }}>
                           <h5 style={{ color: 'var(--gold-400)', margin: 0, fontSize: '0.95rem', fontWeight: '800' }}>
-                            🛏️ Room Categories (Custom Names, Single/Double Rates &amp; Descriptions)
+                            🛏️ Room Categories (Custom Names, Single/Double/Triple Rates &amp; Descriptions)
                           </h5>
                           <button
                             type="button"
@@ -1924,7 +1999,7 @@ export default function AdminServices() {
                                 ...prev,
                                 hotelRooms: [
                                   ...(prev.hotelRooms || []),
-                                  { id: `room_${Date.now()}`, nameEn: 'New Room Category', nameAr: 'New Room Category', priceSingle: '', priceDouble: '', descriptionAr: '' }
+                                  { id: `room_${Date.now()}`, nameEn: 'New Room Category', nameAr: 'New Room Category', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: '', descriptionEn: '' }
                                 ]
                               }));
                             }}
@@ -2019,24 +2094,44 @@ export default function AdminServices() {
                                     min="0"
                                   />
                                 </div>
+
+                                <div>
+                                  <label style={{ fontSize: '0.75rem', color: 'var(--coral-400)' }}>Triple Nightly Rate (€)</label>
+                                  <input
+                                    type="number"
+                                    value={room.priceTriple || ''}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setFormData(prev => {
+                                        const newRooms = [...prev.hotelRooms];
+                                        newRooms[rIdx] = { ...newRooms[rIdx], priceTriple: val };
+                                        return { ...prev, hotelRooms: newRooms };
+                                      });
+                                    }}
+                                    placeholder="e.g. 155"
+                                    className={styles.input}
+                                    style={{ padding: '0.4rem 0.6rem', fontSize: '0.85rem' }}
+                                    min="0"
+                                  />
+                                </div>
                               </div>
 
                               <div>
-                                <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Room Services &amp; Description (Meals, View, Features)</label>
-                                <input
-                                  type="text"
-                                  value={room.descriptionAr || ''}
+                                <label style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '4px' }}>Room Services &amp; Description (Meals, View, Features)</label>
+                                <textarea
+                                  rows={3}
+                                  value={room.descriptionAr || room.descriptionEn || ''}
                                   onChange={(e) => {
                                     const val = e.target.value;
                                     setFormData(prev => {
                                       const newRooms = [...prev.hotelRooms];
-                                      newRooms[rIdx] = { ...newRooms[rIdx], descriptionAr: val };
+                                      newRooms[rIdx] = { ...newRooms[rIdx], descriptionAr: val, descriptionEn: val };
                                       return { ...prev, hotelRooms: newRooms };
                                     });
                                   }}
-                                  placeholder="e.g. Breakfast included, Sea View, King Bed, High-speed Wi-Fi"
+                                  placeholder="e.g. Breakfast included, Sea View, King Bed, High-speed Wi-Fi..."
                                   className={styles.input}
-                                  style={{ padding: '0.4rem 0.6rem', fontSize: '0.82rem' }}
+                                  style={{ width: '100%', minHeight: '82px', padding: '0.55rem 0.75rem', fontSize: '0.86rem', lineHeight: 1.5, resize: 'vertical' }}
                                 />
                               </div>
                             </div>
