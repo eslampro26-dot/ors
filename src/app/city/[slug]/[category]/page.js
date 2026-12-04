@@ -545,10 +545,9 @@ export default function CategoryPage({ params }) {
                     </div>
 
                     {trip.locationUrl && (
-                      <a 
-                        href={trip.locationUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => openTripDetailsModal(trip, activeTier)}
                         className="btn btn-secondary"
                         style={{ 
                           width: '100%', 
@@ -558,11 +557,12 @@ export default function CategoryPage({ params }) {
                           gap: '0.4rem', 
                           marginBottom: '0.6rem',
                           borderColor: 'var(--gold-500)',
-                          color: 'var(--gold-400)'
+                          color: 'var(--gold-400)',
+                          cursor: 'pointer'
                         }}
                       >
                         📍 {t('common.locationOnMap')}
-                      </a>
+                      </button>
                     )}
                     
                     <Link 
@@ -827,16 +827,6 @@ export default function CategoryPage({ params }) {
                                 <video src={url} controls style={{ width: '100%', height: '100%' }} />
                               )}
                             </div>
-                            {embedUrl && (
-                              <a
-                                href={rawVideoUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.3rem', alignSelf: 'flex-end' }}
-                              >
-                                ↗️ {lbl('watchYT')}
-                              </a>
-                            )}
                           </div>
                         );
                       })}
@@ -844,21 +834,21 @@ export default function CategoryPage({ params }) {
                   </div>
                 )}
 
-                {/* Location link & Embedded Google Map */}
+                {/* Embedded Google Map (In-Site Only — No External Link) */}
                 {mdTrip.locationUrl && (
                   <div style={{ marginBottom: '1rem' }}>
+                    <h4 style={{ color: 'var(--gold-400)', fontSize: '0.82rem', fontWeight: '800', marginBottom: '0.6rem', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
+                      📍 Location Map
+                    </h4>
                     <iframe
                       title="Location Map"
                       src={buildGoogleMapsEmbedUrl(mdTrip.locationUrl)}
                       width="100%"
-                      height="200"
-                      style={{ border: '1px solid rgba(255,255,255,0.12)', borderRadius: '10px', marginBottom: '0.6rem' }}
+                      height="220"
+                      style={{ border: '1px solid rgba(255,255,255,0.12)', borderRadius: '10px' }}
                       loading="lazy"
                       referrerPolicy="no-referrer-when-downgrade"
                     />
-                    <a href={mdTrip.locationUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary" style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem' }}>
-                      📍 {lbl('viewMap')}
-                    </a>
                   </div>
                 )}
 

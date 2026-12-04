@@ -10,6 +10,7 @@ import { useLanguage } from '@/context/LanguageContext';
 
 import TranslatedText from '@/components/TranslatedText';
 import DualPrice from '@/components/DualPrice';
+import { buildGoogleMapsEmbedUrl } from '@/lib/googleMaps';
 
 const packageBackgrounds = {
   'relaxation': 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=80',
@@ -397,23 +398,22 @@ export default function PackagePage({ params }) {
                       </div>
                     )}
 
-                    {/* Location Link */}
-                    {item.locationUrl && (
-                      <a
-                        href={item.locationUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{
-                          fontSize: '0.82rem',
-                          color: 'var(--gold-400)',
-                          textDecoration: 'underline',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px'
-                        }}
-                      >
-                        📍 {isRtl ? 'عرض موقع الفندق على خرائط Google' : 'View Hotel Location on Google Maps'}
-                      </a>
+                    {/* Embedded Location Map (In-site only, no external links) */}
+                    {item.locationUrl && buildGoogleMapsEmbedUrl(item.locationUrl) && (
+                      <div style={{ marginTop: '4px' }}>
+                        <div style={{ fontSize: '0.82rem', color: 'var(--gold-400)', fontWeight: '700', marginBottom: '6px' }}>
+                          📍 {isRtl ? 'موقع الفندق على الخريطة' : 'Hotel Location Map'}
+                        </div>
+                        <div style={{ borderRadius: '10px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.14)', background: 'rgba(0,0,0,0.25)' }}>
+                          <iframe
+                            src={buildGoogleMapsEmbedUrl(item.locationUrl)}
+                            title={item.titleEn || item.titleAr || 'Hotel Location'}
+                            style={{ width: '100%', height: '160px', border: 0, display: 'block' }}
+                            loading="lazy"
+                            referrerPolicy="no-referrer-when-downgrade"
+                          />
+                        </div>
+                      </div>
                     )}
                   </div>
 

@@ -290,8 +290,8 @@ export default function AgentDashboard() {
               <div style={{ fontSize:'1.1rem', fontWeight:'800', color:'var(--gold-400)', fontFamily:'var(--font-en)', marginTop:'4px' }}>{promoCode}</div>
             </div>
             <div style={{ flex:1, background:'var(--bg-glass)', borderRadius:'8px', padding:'0.8rem', textAlign:'center', border:'1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize:'11px', color:'var(--text-tertiary)' }}>نسبة العمولة</div>
-              <div style={{ fontSize:'1.1rem', fontWeight:'800', color:'var(--emerald-400)', fontFamily:'var(--font-en)', marginTop:'4px' }}>{commissionRate}%</div>
+              <div style={{ fontSize:'11px', color:'var(--text-tertiary)' }}>Commission Basis</div>
+              <div style={{ fontSize:'0.95rem', fontWeight:'800', color:'var(--emerald-400)', fontFamily:'var(--font-en)', marginTop:'4px' }}>Per-Service Tier</div>
             </div>
             <div style={{ flex:1, background:'var(--bg-glass)', borderRadius:'8px', padding:'0.8rem', textAlign:'center', border:'1px solid var(--gold-500)40' }}>
               <div style={{ fontSize:'11px', color:'var(--text-tertiary)' }}>الرصيد المتاح</div>
@@ -343,8 +343,8 @@ export default function AgentDashboard() {
                 {nextTierData.icon || '◈'}
               </span>
               <div>
-                <div className={styles.tierName}>هدف المستوى {nextTierData.nameAr} ({nextTierKey.toUpperCase()})</div>
-                <div className={styles.tierCommission}>عمولة مستهدفة: {nextTierCommission}% على المبيعات</div>
+                <div className={styles.tierName}>Next Tier: {nextTierData.nameEn || nextTierKey.toUpperCase()}</div>
+                <div className={styles.tierCommission}>Annual Year-End Tier (Settled by Company at Year-End — Per-Service Rates apply to bookings)</div>
               </div>
             </div>
 

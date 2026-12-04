@@ -65,10 +65,10 @@ export async function GET(request) {
       return byAgentId || byPromo;
     });
 
-    // Determine partner tier index: bronze -> 1, silver -> 2, gold/platinum -> 3
+    // Determine partner tier index: bronze -> 1, silver -> 2, gold -> 3, platinum -> 4
     const rawTier = String(agent.tier || 'bronze').trim().toLowerCase();
     const tierKey = ['bronze', 'silver', 'gold', 'platinum'].includes(rawTier) ? rawTier : 'bronze';
-    const tierNum = tierKey === 'bronze' ? 1 : tierKey === 'silver' ? 2 : 3;
+    const tierNum = tierKey === 'bronze' ? 1 : tierKey === 'silver' ? 2 : tierKey === 'gold' ? 3 : 4;
 
     const servicesList = [...(allTrips || []), ...(allPackages || [])];
     const findServiceForBooking = (b) => {
@@ -91,7 +91,8 @@ export async function GET(request) {
       if (svc) {
         if (tierNum === 1) rate = Number(svc.commissionTier1 ?? 10);
         else if (tierNum === 2) rate = Number(svc.commissionTier2 ?? 15);
-        else rate = Number(svc.commissionTier3 ?? 20);
+        else if (tierNum === 3) rate = Number(svc.commissionTier3 ?? 20);
+        else rate = Number(svc.commissionTier4 ?? svc.commissionTier3 ?? 25);
       } else {
         const fallbackMap = settings.tierCommissions || { bronze: 10, silver: 15, gold: 20, platinum: 25 };
         rate = Number(fallbackMap[tierKey] ?? 10);
