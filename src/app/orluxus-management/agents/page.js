@@ -248,10 +248,13 @@ export default function AdminAgents() {
 
   // Filter Agents
   const filteredAgents = agents.filter(agent => {
-    const matchesSearch = agent.name.includes(searchTerm) || 
-                          agent.email.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          agent.username.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          `AG-${agent.id}`.includes(searchTerm);
+    const q = searchTerm.trim().toLowerCase();
+    const matchesSearch = !q ||
+                          (agent.name || '').toLowerCase().includes(q) ||
+                          (agent.email || '').toLowerCase().includes(q) ||
+                          (agent.username || '').toLowerCase().includes(q) ||
+                          `ag-${agent.id}`.includes(q) ||
+                          (Array.isArray(agent.promoCodes) && agent.promoCodes.some(code => String(code || '').toLowerCase().includes(q)));
     
     const matchesTier = tierFilter === 'All Tiers' || 
                         (tierFilter === 'Bronze' && agent.tier === 'bronze') ||

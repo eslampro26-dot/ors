@@ -180,10 +180,16 @@ export default function AdminPromoCodes() {
     }
   };
 
-  const filteredCodes = promoCodes.filter(c => 
-    c.code.toUpperCase().includes(searchTerm.toUpperCase()) ||
-    (c.agentId && agents.find(a => a.id === c.agentId)?.name?.includes(searchTerm))
-  );
+  const q = searchTerm.trim().toLowerCase();
+  const filteredCodes = promoCodes.filter(c => {
+    if (!q) return true;
+    const owner = c.agentId ? agents.find(a => String(a.id) === String(c.agentId)) : null;
+    return (c.code || '').toLowerCase().includes(q) ||
+      (c.agentName || '').toLowerCase().includes(q) ||
+      (owner?.name || '').toLowerCase().includes(q) ||
+      (owner?.username || '').toLowerCase().includes(q) ||
+      (owner?.email || '').toLowerCase().includes(q);
+  });
 
   const inputStyle = {
     padding: '0.8rem 1rem',
