@@ -947,9 +947,13 @@ export async function addPromoCode(codeData) {
   try {
     const cleanCode = codeData.code.trim().toUpperCase();
 
-    // Check if code already exists
+    // Check if code already exists (by doc ID or case-insensitive code field)
     const existingSnap = await getDoc(doc(db, COL.PROMO_CODES, cleanCode));
     if (existingSnap.exists()) {
+      return { error: 'كود الخصم هذا موجود بالفعل!' };
+    }
+    const allExisting = await getDocs(collection(db, COL.PROMO_CODES));
+    if (allExisting.docs.some(d => String(d.data()?.code || '').trim().toUpperCase() === cleanCode)) {
       return { error: 'كود الخصم هذا موجود بالفعل!' };
     }
 
@@ -984,24 +988,61 @@ export async function addPromoCode(codeData) {
   }
 }
 
-export async function deletePromoCode(code) {
+export async function deletePromoCode(code, docId = null) {
   try {
-    const codeRef = doc(db, COL.PROMO_CODES, code);
-    const codeSnap = await getDoc(codeRef);
-    if (!codeSnap.exists()) return false;
+    let targetRef = null;
+    let deletedCode = null;
 
-    const deletedCode = codeSnap.data();
-    await deleteDoc(codeRef);
+    if (docId) {
+      const byIdRef = doc(db, COL.PROMO_CODES, String(docId));
+      const byIdSnap = await getDoc(byIdRef);
+      if (byIdSnap.exists()) {
+        targetRef = byIdRef;
+        deletedCode = byIdSnap.data();
+      }
+    }
 
-    // Remove from agent promoCodes array
-    if (deletedCode.agentId) {
-      const agentRef = doc(db, COL.AGENTS, String(deletedCode.agentId));
-      const agentSnap = await getDoc(agentRef);
-      if (agentSnap.exists()) {
-        const agentData = agentSnap.data();
-        await updateDoc(agentRef, {
-          promoCodes: (agentData.promoCodes || []).filter(c => c !== code)
-        });
+    if (!targetRef && code) {
+      const directRef = doc(db, COL.PROMO_CODES, String(code));
+      const directSnap = await getDoc(directRef);
+      if (directSnap.exists()) {
+        targetRef = directRef;
+        deletedCode = directSnap.data();
+      } else {
+        const allSnap = await getDocs(collection(db, COL.PROMO_CODES));
+        const normalized = String(code).trim().toUpperCase();
+        const match = allSnap.docs.find(d =>
+          String(d.id).trim().toUpperCase() === normalized ||
+          String(d.data()?.code || '').trim().toUpperCase() === normalized
+        );
+        if (match) {
+          targetRef = match.ref;
+          deletedCode = match.data();
+        }
+      }
+    }
+
+    if (!targetRef) return false;
+
+    await deleteDoc(targetRef);
+
+    // Remove from agent promoCodes array only if no other document with same code remains for this agent
+    const codeStr = String(deletedCode?.code || code || '').trim().toUpperCase();
+    if (deletedCode?.agentId && codeStr) {
+      const remainingSnap = await getDocs(collection(db, COL.PROMO_CODES));
+      const stillExistsForAgent = remainingSnap.docs.some(d =>
+        String(d.data()?.agentId || '') === String(deletedCode.agentId) &&
+        String(d.data()?.code || '').trim().toUpperCase() === codeStr
+      );
+      if (!stillExistsForAgent) {
+        const agentRef = doc(db, COL.AGENTS, String(deletedCode.agentId));
+        const agentSnap = await getDoc(agentRef);
+        if (agentSnap.exists()) {
+          const agentData = agentSnap.data();
+          await updateDoc(agentRef, {
+            promoCodes: (agentData.promoCodes || []).filter(c => String(c).trim().toUpperCase() !== codeStr)
+          });
+        }
       }
     }
 

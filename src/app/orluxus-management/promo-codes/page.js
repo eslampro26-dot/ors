@@ -148,10 +148,12 @@ export default function AdminPromoCodes() {
     }
   };
 
-  const handleToggleActive = async (code) => {
+  const handleToggleActive = async (promo) => {
     try {
       const codes = await getPromoCodes();
-      const idx = (codes || []).findIndex(c => c.code === code);
+      const idx = (codes || []).findIndex(c =>
+        (promo.id && c.id === promo.id) || (!promo.id && c.code === promo.code)
+      );
       if (idx !== -1) {
         codes[idx].isActive = !codes[idx].isActive;
         await savePromoCodes(codes);
@@ -163,10 +165,10 @@ export default function AdminPromoCodes() {
     }
   };
 
-  const handleDeletePromo = async (code) => {
-    if (confirm(`Are you sure you want to permanently delete promo code "${code}"?`)) {
+  const handleDeletePromo = async (promo) => {
+    if (confirm(`Are you sure you want to permanently delete promo code "${promo.code}"?`)) {
       try {
-        const success = await deletePromoCode(code);
+        const success = await deletePromoCode(promo.code, promo.id);
         if (success) {
           alert('Promo code deleted successfully!');
           await loadData();
@@ -231,57 +233,57 @@ export default function AdminPromoCodes() {
       </div>
 
       {/* Promo Codes Table */}
-      <div className="glass-card animate-fade-in-up" style={{ padding: '2rem 1.5rem' }}>
+      <div className="glass-card animate-fade-in-up" style={{ padding: '1.25rem 1rem' }}>
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
             <thead>
               <tr style={{ borderBottom: '2px solid var(--border-subtle)' }}>
-                <th style={{ padding: '1rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Code / Coupon</th>
-                <th style={{ padding: '1rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Owner (Agent)</th>
-                <th style={{ padding: '1rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Discount Type</th>
-                <th style={{ padding: '1rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Discount Value</th>
-                <th style={{ padding: '1rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Uses</th>
-                <th style={{ padding: '1rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Max Limit</th>
-                <th style={{ padding: '1rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Expiration Date</th>
-                <th style={{ padding: '1rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Status</th>
-                <th style={{ padding: '1rem', color: 'var(--text-secondary)', fontWeight: 'bold', textAlign: 'center' }}>Actions</th>
+                <th style={{ padding: '0.75rem 0.65rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Code / Coupon</th>
+                <th style={{ padding: '0.75rem 0.65rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Owner (Agent)</th>
+                <th style={{ padding: '0.75rem 0.65rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Discount Type</th>
+                <th style={{ padding: '0.75rem 0.65rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Discount Value</th>
+                <th style={{ padding: '0.75rem 0.65rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Uses</th>
+                <th style={{ padding: '0.75rem 0.65rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Max Limit</th>
+                <th style={{ padding: '0.75rem 0.65rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Expiration Date</th>
+                <th style={{ padding: '0.75rem 0.65rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Status</th>
+                <th style={{ padding: '0.75rem 0.65rem', color: 'var(--text-secondary)', fontWeight: 'bold', textAlign: 'center' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {filteredCodes.map((promo) => {
+              {filteredCodes.map((promo, idx) => {
                 const owner = agents.find(a => a.id === promo.agentId || a.id === parseInt(promo.agentId, 10));
                 return (
-                  <tr key={promo.code} style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', transition: 'background 0.15s' }}
+                  <tr key={promo.id || `${promo.code}_${idx}`} style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', transition: 'background 0.15s' }}
                     onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.02)'}
                     onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                   >
-                    <td style={{ padding: '1.2rem 1rem' }}>
-                      <span style={{ background: 'rgba(251,191,36,0.1)', border: '1px solid rgba(251,191,36,0.3)', padding: '4px 10px', borderRadius: '6px', fontSize: '13px', fontWeight: '800', color: 'var(--gold-400)', fontFamily: 'var(--font-en)' }}>
+                    <td style={{ padding: '0.8rem 0.65rem' }}>
+                      <span style={{ background: 'rgba(251,191,36,0.1)', border: '1px solid rgba(251,191,36,0.3)', padding: '4px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: '800', color: 'var(--gold-400)', fontFamily: 'var(--font-en)', whiteSpace: 'nowrap' }}>
                         {promo.code}
                       </span>
                     </td>
-                    <td style={{ padding: '1.2rem 1rem' }}>
+                    <td style={{ padding: '0.8rem 0.65rem' }}>
                       {owner ? (
                         <strong>{owner.name} <span style={{ color: 'var(--text-tertiary)', fontSize: '10px', fontFamily: 'var(--font-en)' }}>(AG-{owner.id})</span></strong>
                       ) : (
                         <span style={{ color: 'var(--text-tertiary)', fontStyle: 'italic', fontSize: '12px' }}>General (Direct Admin)</span>
                       )}
                     </td>
-                    <td style={{ padding: '1.2rem 1rem' }}>
+                    <td style={{ padding: '0.8rem 0.65rem' }}>
                       {promo.discountType === 'percentage' ? 'Percentage (%)' : 'Fixed Amount (EGP)'}
                     </td>
-                    <td style={{ padding: '1.2rem 1rem', fontFamily: 'var(--font-en)', fontWeight: 'bold', color: 'var(--gold-400)' }}>
+                    <td style={{ padding: '0.8rem 0.65rem', fontFamily: 'var(--font-en)', fontWeight: 'bold', color: 'var(--gold-400)' }}>
                       {promo.discountType === 'percentage' ? `${promo.discountValue}%` : `EGP ${promo.discountValue}`}
                     </td>
-                    <td style={{ padding: '1.2rem 1rem', fontFamily: 'var(--font-en)' }}>{promo.usedCount || 0}</td>
-                    <td style={{ padding: '1.2rem 1rem', fontFamily: 'var(--font-en)' }}>{promo.maxUses || 'Unlimited'}</td>
-                    <td style={{ padding: '1.2rem 1rem' }}>{promo.expiryDate || <span style={{ color: 'var(--text-tertiary)' }}>No Expiration</span>}</td>
-                    <td style={{ padding: '1.2rem 1rem' }}>
+                    <td style={{ padding: '0.8rem 0.65rem', fontFamily: 'var(--font-en)' }}>{promo.usedCount || 0}</td>
+                    <td style={{ padding: '0.8rem 0.65rem', fontFamily: 'var(--font-en)' }}>{promo.maxUses || 'Unlimited'}</td>
+                    <td style={{ padding: '0.8rem 0.65rem' }}>{promo.expiryDate || <span style={{ color: 'var(--text-tertiary)' }}>No Expiration</span>}</td>
+                    <td style={{ padding: '0.8rem 0.65rem' }}>
                       <span className={`badge badge-${promo.isActive ? 'emerald' : 'coral'}`}>
                         {promo.isActive ? 'Active' : 'Disabled'}
                       </span>
                     </td>
-                    <td style={{ padding: '1.2rem 1rem', textAlign: 'center' }}>
+                    <td style={{ padding: '0.8rem 0.65rem', textAlign: 'center' }}>
                       <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'center', flexWrap: 'nowrap' }}>
                         {/* EDIT BUTTON */}
                         <button
@@ -295,7 +297,7 @@ export default function AdminPromoCodes() {
                         </button>
                         {/* TOGGLE ACTIVE */}
                         <button
-                          onClick={() => handleToggleActive(promo.code)}
+                          onClick={() => handleToggleActive(promo)}
                           title={promo.isActive ? 'Disable Code' : 'Activate Code'}
                           style={{ background: 'var(--bg-tertiary)', color: 'var(--text-primary)', border: '1px solid var(--border-medium)', borderRadius: '6px', padding: '5px 10px', cursor: 'pointer', transition: 'all 0.15s' }}
                           onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'}
@@ -305,7 +307,7 @@ export default function AdminPromoCodes() {
                         </button>
                         {/* DELETE */}
                         <button
-                          onClick={() => handleDeletePromo(promo.code)}
+                          onClick={() => handleDeletePromo(promo)}
                           title="Delete Code Permanently"
                           style={{ background: 'rgba(239,68,68,0.08)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '6px', padding: '5px 10px', cursor: 'pointer', transition: 'all 0.15s' }}
                           onMouseEnter={e => e.currentTarget.style.background = 'rgba(239,68,68,0.18)'}

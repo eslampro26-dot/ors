@@ -118,21 +118,24 @@ export async function DELETE(request) {
   }
 
   try {
-    const { code } = await request.json();
-    if (!code) {
+    const { code, id } = await request.json();
+    if (!code && !id) {
       return NextResponse.json({ error: 'Missing code' }, { status: 400 });
     }
 
     if (!admin && agentSession) {
       // Agent can only delete their own promo code
       const codes = await getPromoCodes();
-      const promo = codes.find(c => c.code.toUpperCase() === code.trim().toUpperCase());
+      const promo = codes.find(c =>
+        (id && String(c.id) === String(id)) ||
+        (code && String(c.code || '').toUpperCase() === String(code).trim().toUpperCase())
+      );
       if (!promo || String(promo.agentId) !== String(agentSession.id)) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
       }
     }
 
-    const result = await deletePromoCode(code);
+    const result = await deletePromoCode(code, id);
     return NextResponse.json({ success: result });
   } catch (e) {
     console.error('API Error deleting promo code:', e);

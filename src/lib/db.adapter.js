@@ -185,9 +185,17 @@ const ls = {
     }
     return newCode;
   },
-  deletePromoCode: (code) => {
+  deletePromoCode: (code, id) => {
     const codes = lsGet('promo_codes', DEFAULT_PROMO_CODES);
-    lsSet('promo_codes', codes.filter(c => c.code !== code));
+    let removed = false;
+    const next = codes.filter(c => {
+      if (!removed && ((id && c.id === id) || (!id && c.code === code))) {
+        removed = true;
+        return false;
+      }
+      return true;
+    });
+    lsSet('promo_codes', next);
     return true;
   },
   validatePromoCode: (codeStr) => {
@@ -460,9 +468,9 @@ export async function addPromoCode(codeData) {
   return await apiCall('/api/promo-codes', 'POST', codeData);
 }
 
-export async function deletePromoCode(code) {
-  if (!isClient) return fbDeletePromoCode(code);
-  const res = await apiCall('/api/promo-codes', 'DELETE', { code });
+export async function deletePromoCode(code, id) {
+  if (!isClient) return fbDeletePromoCode(code, id);
+  const res = await apiCall('/api/promo-codes', 'DELETE', { code, id });
   return res ? res.success : false;
 }
 
