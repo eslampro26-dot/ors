@@ -35,6 +35,7 @@ export default function PackagePage({ params }) {
   const isRtl = locale === 'ar';
 
   const [items, setItems] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   
   // Track selected tier per package item
   const [selectedTiers, setSelectedTiers] = useState({});
@@ -55,10 +56,33 @@ export default function PackagePage({ params }) {
   const [selectedRoomPerHotel, setSelectedRoomPerHotel] = useState({});
 
   useEffect(() => {
+    const cacheKey = `orluxus_pkg_${id}`;
+    try {
+      const cached = sessionStorage.getItem(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setItems(parsed);
+          const cachedTiers = {};
+          const cachedRooms = {};
+          parsed.forEach(item => {
+            cachedTiers[item.id] = 'economy';
+            if (item.hotelRooms && item.hotelRooms.length > 0) {
+              cachedRooms[item.id] = item.hotelRooms[0].id || 'standard';
+            }
+          });
+          setSelectedTiers(cachedTiers);
+          setSelectedRoomPerHotel(cachedRooms);
+          setIsLoading(false);
+        }
+      }
+    } catch {}
+
     const loadPackages = async () => {
       try {
         const data = await getPackages(id);
         setItems(data || []);
+        try { sessionStorage.setItem(cacheKey, JSON.stringify(data || [])); } catch {}
         
         const initialTiers = {};
         const initialRooms = {};
@@ -72,6 +96,8 @@ export default function PackagePage({ params }) {
         setSelectedRoomPerHotel(initialRooms);
       } catch (err) {
         console.error('Error loading package items:', err);
+      } finally {
+        setIsLoading(false);
       }
     };
     loadPackages();
@@ -323,7 +349,20 @@ export default function PackagePage({ params }) {
           </h2>
         </div>
 
-        {filteredItems.length > 0 ? (
+        {isLoading && filteredItems.length === 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+            {[1, 2].map(n => (
+              <div key={n} className="glass-card" style={{ padding: '1.5rem', borderRadius: '16px', minHeight: '260px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1.5rem' }}>
+                <div style={{ height: '220px', borderRadius: '12px', background: 'rgba(15,41,66,0.08)' }} />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+                  <div style={{ height: '24px', width: '60%', borderRadius: '6px', background: 'rgba(15,41,66,0.08)' }} />
+                  <div style={{ height: '16px', width: '85%', borderRadius: '6px', background: 'rgba(15,41,66,0.06)' }} />
+                  <div style={{ height: '64px', width: '100%', borderRadius: '10px', background: 'rgba(201,162,39,0.12)' }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filteredItems.length > 0 ? (
           <div style={{
             display: 'flex',
             flexDirection: 'column',

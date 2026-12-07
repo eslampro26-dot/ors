@@ -27,6 +27,7 @@ export default function CategoryPage({ params }) {
   if (!catInfo) notFound();
 
   const [trips, setTrips] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [modalConfig, setModalConfig] = useState({ isOpen: false, trip: null, tier: null, images: [], videos: [] });
   const [activeVideoUrl, setActiveVideoUrl] = useState(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
@@ -37,10 +38,26 @@ export default function CategoryPage({ params }) {
   const [modalTitle, setModalTitle] = useState('');
   
   useEffect(() => {
+    const cacheKey = `orluxus_trips_${slug}_${category}`;
+    try {
+      const cached = sessionStorage.getItem(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setTrips(parsed);
+          const cachedTiers = {};
+          parsed.forEach(trip => { cachedTiers[trip.id] = 'economy'; });
+          setSelectedTiers(cachedTiers);
+          setIsLoading(false);
+        }
+      }
+    } catch {}
+
     const loadTrips = async () => {
       try {
         const data = await getTrips(slug, category);
         setTrips(data || []);
+        try { sessionStorage.setItem(cacheKey, JSON.stringify(data || [])); } catch {}
         
         // Initialize all trips to economy tier
         const initialTiers = {};
@@ -50,6 +67,8 @@ export default function CategoryPage({ params }) {
         setSelectedTiers(initialTiers);
       } catch (err) {
         console.error('Error loading category trips:', err);
+      } finally {
+        setIsLoading(false);
       }
     };
     loadTrips();
@@ -265,7 +284,24 @@ export default function CategoryPage({ params }) {
           <h2 style={{ fontSize: 'var(--font-size-xl)', fontWeight: '800' }}>{t('common.availableOffers')}</h2>
         </div>
 
-        {trips.length > 0 ? (
+        {isLoading && trips.length === 0 ? (
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+            gap: 'var(--space-xl)'
+          }}>
+            {[1, 2, 3].map(n => (
+              <div key={n} className="glass-card" style={{ padding: 0, overflow: 'hidden', minHeight: '420px', display: 'flex', flexDirection: 'column' }}>
+                <div style={{ height: '240px', background: 'linear-gradient(90deg, rgba(15,41,66,0.06) 25%, rgba(212,175,55,0.12) 50%, rgba(15,41,66,0.06) 75%)', backgroundSize: '200% 100%' }} />
+                <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                  <div style={{ height: '22px', width: '70%', borderRadius: '6px', background: 'rgba(15,41,66,0.08)' }} />
+                  <div style={{ height: '14px', width: '90%', borderRadius: '6px', background: 'rgba(15,41,66,0.06)' }} />
+                  <div style={{ height: '42px', width: '100%', borderRadius: '10px', background: 'rgba(201,162,39,0.18)', marginTop: 'auto' }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : trips.length > 0 ? (
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',

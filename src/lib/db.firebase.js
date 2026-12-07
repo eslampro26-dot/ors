@@ -260,8 +260,43 @@ export async function initializeDB() {
 
 // ==========================================
 // ==========================================
-// TRIPS CRUD
+// TRIPS CRUD (with 30s server in-memory cache)
 // ==========================================
+const CACHE_TTL_MS = 30 * 1000;
+
+function invalidateTripsCache() {
+  globalThis.__orluxusTripsCache = null;
+}
+
+function invalidatePackagesCache() {
+  globalThis.__orluxusPackagesCache = null;
+}
+
+async function getCachedTripsSnapshot() {
+  const now = Date.now();
+  const cached = globalThis.__orluxusTripsCache;
+  if (cached && (now - cached.ts) < CACHE_TTL_MS && cached.docs) {
+    return cached;
+  }
+  const snapshot = await safeGetDocs(collection(db, COL.TRIPS));
+  if (!snapshot) return null;
+  const docs = snapshot.docs.map(d => ({ id: d.id, data: d.data() }));
+  globalThis.__orluxusTripsCache = { ts: now, docs, empty: snapshot.empty };
+  return globalThis.__orluxusTripsCache;
+}
+
+async function getCachedPackagesSnapshot() {
+  const now = Date.now();
+  const cached = globalThis.__orluxusPackagesCache;
+  if (cached && (now - cached.ts) < CACHE_TTL_MS && cached.docs) {
+    return cached;
+  }
+  const snapshot = await safeGetDocs(collection(db, COL.PACKAGES));
+  if (!snapshot) return null;
+  const docs = snapshot.docs.map(d => ({ id: d.id, data: d.data() }));
+  globalThis.__orluxusPackagesCache = { ts: now, docs, empty: snapshot.empty };
+  return globalThis.__orluxusPackagesCache;
+}
 
 export async function getTrips(slug, category) {
   const cleanSlug = String(slug || '').toLowerCase();
@@ -269,14 +304,14 @@ export async function getTrips(slug, category) {
   const staticTrips = (sampleTrips[cleanSlug] && sampleTrips[cleanSlug][cleanCat]) || [];
 
   try {
-    const snapshot = await safeGetDocs(collection(db, COL.TRIPS));
+    const snapshot = await getCachedTripsSnapshot();
 
     // Even if snapshot is empty, we cannot skip – there may be tombstones stored
     // However if snapshot is truly null (Firebase unreachable) return static trips as-is
     if (!snapshot) return staticTrips;
 
     const allCustomDocs = snapshot.docs.map(d => {
-      const data = d.data();
+      const data = d.data;
       return {
         id: data.id || d.id,
         firestoreDocId: d.id,
@@ -373,6 +408,7 @@ export async function getAllTrips() {
 }
 
 export async function addTrip(slug, category, tripData) {
+  invalidateTripsCache();
   try {
     const cleanSlug = String(slug || tripData.slug || tripData.city || '').toLowerCase().trim();
     const cleanCat = String(category || tripData.category || '').toLowerCase().trim();
@@ -422,6 +458,7 @@ export async function getAgentById(id) {
 }
 
 export async function updateTrip(tripId, tripData) {
+  invalidateTripsCache();
   try {
     const tripIdStr = String(tripId);
     let slug = String(tripData.slug || tripData.city || '').toLowerCase().trim();
@@ -467,6 +504,7 @@ export async function updateTrip(tripId, tripData) {
 
 
 export async function deleteTrip(slug, category, tripId) {
+  invalidateTripsCache();
   try {
     const tripIdStr = String(tripId);
     const cleanSlug = String(slug).toLowerCase();
@@ -499,13 +537,13 @@ export async function deleteTrip(slug, category, tripId) {
 
 export async function getPackages(pkgId) {
   try {
-    const snapshot = await safeGetDocs(collection(db, COL.PACKAGES));
+    const snapshot = await getCachedPackagesSnapshot();
     if (!snapshot || snapshot.empty) return [];
 
     const allDocs = snapshot.docs.map(d => ({
-      id: d.data().id || d.id,
+      id: d.data.id || d.id,
       firestoreDocId: d.id,
-      ...d.data()
+      ...d.data
     }));
 
     const deletedIds = new Set(
@@ -524,6 +562,7 @@ export async function getPackages(pkgId) {
 }
 
 export async function addPackage(pkgId, packageData) {
+  invalidatePackagesCache();
   try {
     const newId = packageData.id || `pkg_custom_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     const newPackage = {
@@ -546,6 +585,7 @@ export async function addPackage(pkgId, packageData) {
 }
 
 export async function updatePackage(pkgId, packageId, packageData) {
+  invalidatePackagesCache();
   try {
     const pkgIdStr = String(packageId);
     const pkgRef = doc(db, COL.PACKAGES, pkgIdStr);
@@ -577,6 +617,7 @@ export async function updatePackage(pkgId, packageId, packageData) {
 }
 
 export async function deletePackage(pkgId, id) {
+  invalidatePackagesCache();
   try {
     const cleanPkgId = String(pkgId).toLowerCase();
     const idStr = String(id);

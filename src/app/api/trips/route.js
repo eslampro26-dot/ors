@@ -23,7 +23,7 @@ export async function GET(request) {
       const trips = await getTrips(slug, category);
       return NextResponse.json(trips || [], {
         headers: {
-          'Cache-Control': 'no-store, no-cache, must-revalidate',
+          'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120',
         }
       });
     }
