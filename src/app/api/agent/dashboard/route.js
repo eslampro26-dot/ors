@@ -90,16 +90,22 @@ export async function GET(request) {
       }) || null;
     };
 
+    const parseRate = (val, fallback) => {
+      if (val === undefined || val === null || val === '') return fallback;
+      const n = Number(val);
+      return Number.isFinite(n) ? n : fallback;
+    };
+
     const myBookings = myBookingsRaw.map(b => {
       const svc = findServiceForBooking(b);
       let rate = 0;
       if (svc) {
-        if (tierNum === 1) rate = Number(svc.commissionTier1 ?? 10);
-        else if (tierNum === 2) rate = Number(svc.commissionTier2 ?? 15);
-        else if (tierNum === 3) rate = Number(svc.commissionTier3 ?? 20);
-        else rate = Number(svc.commissionTier4 ?? svc.commissionTier3 ?? 25);
-      } else if (b.serviceCommissionRate !== undefined && b.serviceCommissionRate !== null) {
-        rate = Number(b.serviceCommissionRate);
+        if (tierNum === 1) rate = parseRate(svc.commissionTier1, 10);
+        else if (tierNum === 2) rate = parseRate(svc.commissionTier2, 15);
+        else if (tierNum === 3) rate = parseRate(svc.commissionTier3, 20);
+        else rate = parseRate(svc.commissionTier4, parseRate(svc.commissionTier3, 25));
+      } else if (b.serviceCommissionRate !== undefined && b.serviceCommissionRate !== null && b.serviceCommissionRate !== '') {
+        rate = Number(b.serviceCommissionRate) || 0;
       }
       const amt = Number(b.finalAmount) || Number(b.amount) || Number(b.originalAmount) || 0;
       const calcCommission = svc

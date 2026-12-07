@@ -299,6 +299,9 @@
 /* ======================== CONTENT AREA ======================== */
 .content {
   flex: 1;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: var(--space-xl);
   animation: fadeIn 0.4s ease-out;
 }
@@ -333,6 +336,8 @@
 
   .mainArea {
     margin-right: 0;
+    width: 100%;
+    max-width: 100%;
   }
 
   .menuToggle {
