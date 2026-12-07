@@ -74,9 +74,23 @@ export default function AgentDashboard() {
       const processingCommission = Math.max(0, totalCommission - transferredCommission);
       setAvailableBalance(processingCommission);
 
-      // Target sales progress dynamic by tier / custom annual target
-      const targetSales = Number(agent?.annualTarget) || (agentTierKey === 'bronze' ? 48000 : (agentTierKey === 'silver' ? 96000 : 150000));
-      const targetTrx = agentTierKey === 'bronze' ? 960 : (agentTierKey === 'silver' ? 1920 : 3000);
+      const nextTierMap = { bronze: 'silver', silver: 'gold', gold: 'platinum', platinum: 'platinum' };
+      const nextTierKeyForTargets = nextTierMap[agentTierKey] || 'silver';
+      const nextCritArr = (data.tierCriteria && Array.isArray(data.tierCriteria[nextTierKeyForTargets])) ? data.tierCriteria[nextTierKeyForTargets] : [];
+      const parseTargetNum = (lines, keywords, fallback) => {
+        for (const line of lines) {
+          const lower = String(line || '').toLowerCase();
+          if (keywords.some(k => lower.includes(k))) {
+            const m = String(line).replace(/,/g, '').match(/(\d+(?:\.\d+)?)/);
+            if (m && Number(m[1]) > 0) return Number(m[1]);
+          }
+        }
+        return fallback;
+      };
+      const defaultSalesByNextTier = { silver: 24000, gold: 48000, platinum: 96000 };
+      const defaultTrxByNextTier = { silver: 300, gold: 960, platinum: 1920 };
+      const targetSales = parseTargetNum(nextCritArr, ['€', 'sales', 'مبيعات'], Number(agent?.annualTarget) || defaultSalesByNextTier[nextTierKeyForTargets] || 48000);
+      const targetTrx = parseTargetNum(nextCritArr, ['booking', 'حجز'], defaultTrxByNextTier[nextTierKeyForTargets] || 960);
       setSalesProgress(Math.min(100, Math.round((totalSales / targetSales) * 100)));
       setTrxProgress(Math.min(100, Math.round((transactionCount / targetTrx) * 100)));
 
@@ -194,13 +208,34 @@ export default function AgentDashboard() {
   const nextTierCommission = (customCommissions && customCommissions[nextTierKey]) ? Number(customCommissions[nextTierKey]) : nextTierData.commission;
 
   const defaultCriteria = {
-    silver: ['مبيعات سنوية بقيمة €96,000 / سنة', 'أو 1,920 حجز مؤكد', 'أو 5-10 شركاء فضيين نشطين'],
-    gold: ['مبيعات سنوية بقيمة €250,000 / سنة', 'أو 5,000 حجز مؤكد'],
-    platinum: ['مبيعات سنوية بقيمة €500,000 / سنة'],
+    silver: ['Sales of €24,000 / year', 'Or 300 bookings', 'Or 3 Bronze sub-agents'],
+    gold: ['Sales of €48,000 / year', 'Or 3 Silver partner', 'Or 960 Booking'],
+    platinum: ['Sales of €96,000 / year', 'Or Booking 1,920', 'Or 5-10 Silver Partner'],
   };
   const activeCriteriaList = (customCriteria && customCriteria[nextTierKey] && customCriteria[nextTierKey].length > 0)
     ? customCriteria[nextTierKey]
     : (defaultCriteria[nextTierKey] || defaultCriteria.silver);
+
+  const extractTierTarget = (lines, keywords, fallback) => {
+    for (const line of lines) {
+      const lower = String(line || '').toLowerCase();
+      if (keywords.some(k => lower.includes(k))) {
+        const m = String(line).replace(/,/g, '').match(/(\d+(?:\.\d+)?)/);
+        if (m && Number(m[1]) > 0) return Number(m[1]);
+      }
+    }
+    return fallback;
+  };
+  const nextTierSalesTarget = extractTierTarget(
+    activeCriteriaList,
+    ['€', 'sales', 'مبيعات'],
+    { silver: 24000, gold: 48000, platinum: 96000 }[nextTierKey] || 48000
+  );
+  const nextTierBookingsTarget = extractTierTarget(
+    activeCriteriaList,
+    ['booking', 'حجز'],
+    { silver: 300, gold: 960, platinum: 1920 }[nextTierKey] || 960
+  );
 
   return (
     <div className={styles.dashboard}>
@@ -362,8 +397,8 @@ export default function AgentDashboard() {
 
             <div className={styles.progressItem}>
               <div className={styles.progressLabel}>
-                <span className={styles.progressText}>Annual Sales Target</span>
-                <span className={styles.progressNumbers}>€{(currentAgent?.sales || 0).toLocaleString()} / €{(currentAgent?.annualTarget || 96000).toLocaleString()}</span>
+                <span className={styles.progressText}>Annual Sales Target ({nextTierData.nameEn || nextTierKey})</span>
+                <span className={styles.progressNumbers}>€{(currentAgent?.sales || 0).toLocaleString()} / €{nextTierSalesTarget.toLocaleString()}</span>
               </div>
               <div className={styles.progressTrack}>
                 <div className={styles.progressFill} style={{ width:`${salesProgress}%` }}></div>
@@ -380,8 +415,8 @@ export default function AgentDashboard() {
             </div>
             <div className={styles.progressItem}>
               <div className={styles.progressLabel}>
-                <span className={styles.progressText}>عدد الحجوزات</span>
-                <span className={styles.progressNumbers}>{bookingStats.confirmed} / 1,920</span>
+                <span className={styles.progressText}>عدد الحجوزات ({nextTierData.nameEn || nextTierKey})</span>
+                <span className={styles.progressNumbers}>{bookingStats.confirmed} / {nextTierBookingsTarget.toLocaleString()}</span>
               </div>
               <div className={styles.progressTrack}>
                 <div className={styles.progressFill} style={{ width:`${trxProgress}%` }}></div>
