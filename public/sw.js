@@ -1,12 +1,13 @@
 // Service Worker for ORLUXUS PWA
-const CACHE_NAME = 'orluxus-v2';
+const CACHE_NAME = 'orluxus-v3';
 
+// Only precache static icons/manifest; never precache HTML '/' to avoid stale chunk references after deploys
 const PRECACHE_URLS = [
-  '/',
   '/manifest.json',
+  '/favicon-48x48.png',
   '/favicon-32x32.png',
   '/favicon-16x16.png',
-  '/logo_gold_full.png'
+  '/logo_gold_icon.png'
 ];
 
 // Install event - precache static branding assets

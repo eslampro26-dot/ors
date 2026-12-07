@@ -1,28 +1,28 @@
 /* ======================== DESIGN SYSTEM ======================== */
 :root {
-  /* Primary Colors - Luxury Gold */
-  --gold-50: #faf8f0;
-  --gold-100: #f4efd7;
-  --gold-200: #e8deaa;
-  --gold-300: #dbca7e;
-  --gold-400: #d2b654;
-  --gold-500: #C9A227;
-  --gold-600: #aa841a;
-  --gold-700: #8c6a12;
-  --gold-800: #6e510b;
-  --gold-900: #553e05;
+  /* Primary Colors - Champagne Luxury Gold */
+  --gold-50: #fcfaf2;
+  --gold-100: #f6eed4;
+  --gold-200: #ecdaa4;
+  --gold-300: #dfc26e;
+  --gold-400: #D4AF37;
+  --gold-500: #C59B27;
+  --gold-600: #9E7B14;
+  --gold-700: #80610B;
+  --gold-800: #634906;
+  --gold-900: #4A3504;
 
-  /* Accent - Ocean Blue */
-  --ocean-50: #eff6ff;
-  --ocean-100: #dbeafe;
-  --ocean-200: #bfdbfe;
-  --ocean-300: #93c5fd;
-  --ocean-400: #60a5fa;
-  --ocean-500: #3b82f6;
-  --ocean-600: #2563eb;
-  --ocean-700: #1d4ed8;
-  --ocean-800: #1e40af;
-  --ocean-900: #1e3a5f;
+  /* Accent - Red Sea Deep Navy & Teal */
+  --ocean-50: #f0f7ff;
+  --ocean-100: #e0effe;
+  --ocean-200: #bae0fd;
+  --ocean-300: #7cc4fa;
+  --ocean-400: #38a3f1;
+  --ocean-500: #0E7490;
+  --ocean-600: #0c5e75;
+  --ocean-700: #164e63;
+  --ocean-800: #163A5F;
+  --ocean-900: #0F2942;
 
   /* Accent - Desert Sand */
   --sand-50: #fdf8f0;
@@ -42,27 +42,27 @@
   --emerald-500: #10b981;
   --emerald-600: #059669;
 
-  /* Premium Light Luxury Theme Backgrounds */
-  --bg-primary: #F5F5F5;
+  /* Premium Warm Ivory Resort Theme Backgrounds */
+  --bg-primary: #FAF8F3;
   --bg-secondary: #FFFFFF;
-  --bg-tertiary: #EAEAEA;
-  --bg-card: rgba(255, 255, 255, 0.9);
-  --bg-card-hover: rgba(255, 255, 255, 0.98);
-  --bg-glass: rgba(255, 255, 255, 0.7);
-  --bg-glass-hover: rgba(255, 255, 255, 0.9);
-  --bg-glass-strong: rgba(255, 255, 255, 0.96);
+  --bg-tertiary: #F1EDE4;
+  --bg-card: rgba(255, 255, 255, 0.94);
+  --bg-card-hover: #FFFFFF;
+  --bg-glass: rgba(255, 255, 255, 0.78);
+  --bg-glass-hover: rgba(255, 255, 255, 0.94);
+  --bg-glass-strong: rgba(255, 255, 255, 0.98);
 
-  /* Text Colors */
-  --text-primary: #0B0B0B;
-  --text-secondary: #4A4A4A;
-  --text-tertiary: #7F7F7F;
+  /* Text Colors (WCAG AA Contrast) */
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-tertiary: #64748B;
   --text-accent: var(--gold-500);
   --text-on-accent: #FFFFFF;
 
   /* Borders */
-  --border-subtle: rgba(11, 11, 11, 0.06);
-  --border-medium: rgba(11, 11, 11, 0.12);
-  --border-accent: rgba(201, 162, 39, 0.35);
+  --border-subtle: rgba(15, 41, 66, 0.07);
+  --border-medium: rgba(15, 41, 66, 0.14);
+  --border-accent: rgba(197, 155, 39, 0.42);
 
   /* Shadows */
   --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.03);
@@ -1404,6 +1404,73 @@ html[dir="rtl"] .luxury-experience-card:hover .explore-label-cta {
 
 [class*="orluxus-management"] tr:hover {
   background-color: #f1f5f9 !important;
+}
+
+/* =========================================================
+   GLOBAL LUXURY TABS & PILLS UX SYSTEM (COMFORTABLE & EYE-CATCHING)
+   ========================================================= */
+.lux-tabs,
+[class*="cityTabs"],
+[class*="mainTabs"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+@media (max-width: 768px) {
+  .lux-tabs,
+  [class*="cityTabs"],
+  [class*="mainTabs"] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 6px;
+    scrollbar-width: none;
+  }
+  .lux-tabs::-webkit-scrollbar,
+  [class*="cityTabs"]::-webkit-scrollbar,
+  [class*="mainTabs"]::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.lux-tab,
+[class*="cityTab"],
+[class*="mainTab"] {
+  background: #FFFFFF;
+  color: #334155;
+  border: 1px solid rgba(15, 41, 66, 0.12);
+  border-radius: 999px;
+  padding: 0.55rem 1.15rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  white-space: nowrap;
+  scroll-snap-align: start;
+  box-shadow: 0 2px 6px rgba(15, 41, 66, 0.04);
+  transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lux-tab:hover,
+[class*="cityTab"]:hover,
+[class*="mainTab"]:hover {
+  background: #FCF9F0;
+  color: #0F2942;
+  border-color: rgba(212, 175, 55, 0.55);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(197, 155, 39, 0.14);
+}
+
+.lux-tab-active,
+[class*="activeTab"],
+[class*="activeMainTab"] {
+  background: linear-gradient(135deg, #0F2942 0%, #163A5F 100%) !important;
+  color: #FDF3D0 !important;
+  border: 1px solid #D4AF37 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 8px 20px rgba(15, 41, 66, 0.22), 0 0 0 2px rgba(212, 175, 55, 0.18) !important;
 }
 
 

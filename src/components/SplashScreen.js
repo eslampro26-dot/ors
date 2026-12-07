@@ -29,29 +29,35 @@ export default function SplashScreen() {
   const [fadeOut, setFadeOut] = useState(false);
 
   useEffect(() => {
-    const searchParams = new URLSearchParams(window.location.search);
-    const forceSplash = searchParams.get('splash') === 'true';
-    const hasViewed = sessionStorage.getItem('orluxus_splash_viewed');
+    let forceSplash = false;
+    let hasViewed = false;
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      forceSplash = searchParams.get('splash') === 'true';
+      hasViewed = Boolean(sessionStorage.getItem('orluxus_splash_viewed'));
+    } catch {
+      hasViewed = true;
+    }
 
     if (!hasViewed || forceSplash) {
       setVisible(true);
 
       // Slide Transitions
-      const slide1 = setTimeout(() => setActiveIndex(1), 1300);
-      const slide2 = setTimeout(() => setActiveIndex(2), 2600);
+      const slide1 = setTimeout(() => setActiveIndex(1), 1100);
+      const slide2 = setTimeout(() => setActiveIndex(2), 2200);
 
       // Fade out splash screen
       const fadeTimer = setTimeout(() => {
         setFadeOut(true);
-      }, 3900);
+      }, 3200);
 
       // Fully remove splash screen from DOM
       const removeTimer = setTimeout(() => {
         setVisible(false);
         if (!forceSplash) {
-          sessionStorage.setItem('orluxus_splash_viewed', 'true');
+          try { sessionStorage.setItem('orluxus_splash_viewed', 'true'); } catch {}
         }
-      }, 4500);
+      }, 3700);
 
       return () => {
         clearTimeout(slide1);

@@ -142,6 +142,9 @@ const CSP_CONFIG = {
     "https://player.vimeo.com",
     "https://*.vimeo.com",
     "https://accounts.google.com",
+    "https://maps.google.com",
+    "https://www.google.com",
+    "https://*.google.com",
   ],
   formAction: [
     "'self'",
@@ -151,10 +154,10 @@ const CSP_CONFIG = {
   ],
 };
 
-function generateCsp(nonce) {
+function generateCsp(_nonce) {
+  // Use explicit 'self' + 'unsafe-inline' + allowlisted trusted domains so CDN/edge-cached
+  // pages for international visitors never suffer nonce-mismatch hydration blocks.
   const scriptSources = [
-    `'nonce-${nonce}'`,
-    "'strict-dynamic'",
     "'unsafe-inline'",
     ...CSP_CONFIG.scriptSrc,
   ].join(' ');
