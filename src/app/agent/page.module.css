@@ -544,6 +544,12 @@
     gap: var(--space-sm);
   }
 
+  @media (max-width: 420px) {
+    .kpiGrid {
+      grid-template-columns: 1fr;
+    }
+  }
+
   .kpiCard {
     padding: var(--space-md);
   }

@@ -183,17 +183,28 @@
 
 .actionsCell {
   display: flex;
-  gap: var(--space-sm);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 260px;
 }
 
 .actionBtn {
-  width: 32px;
-  height: 32px;
+  width: auto;
+  min-width: 34px;
+  height: auto;
+  min-height: 32px;
+  padding: 5px 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.05);
-  display: flex;
+  background: rgba(15, 23, 42, 0.04);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 4px;
+  cursor: pointer;
   transition: all var(--transition-fast);
 }
 
@@ -269,8 +280,10 @@
   }
 
   .actionsCell {
-    flex-direction: column;
-    gap: 4px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 220px;
   }
 }
 

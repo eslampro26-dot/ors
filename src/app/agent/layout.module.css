@@ -171,10 +171,14 @@
 /* ======================== MAIN CONTENT ======================== */
 .mainArea {
   flex: 1;
+  min-width: 0;
+  width: calc(100% - 280px);
+  max-width: calc(100vw - 280px);
   margin-right: 280px;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
 }
 
 /* ======================== TOP BAR ======================== */
