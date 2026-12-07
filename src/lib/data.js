@@ -842,6 +842,18 @@ export const tierConfig = {
       activeSilverPartners: { min: 5, max: 10 },
     },
   },
-  gold: { nameAr: "ذهبي", nameEn: "Gold", color: "#f39c12", icon: "🥇", commission: 20 },
-  platinum: { nameAr: "بلاتيني", nameEn: "Platinum", color: "#3498db", icon: "💎", commission: 25 },
+  gold: {
+    nameAr: "ذهبي", nameEn: "Gold", color: "#f39c12", icon: "🥇", commission: 20,
+    criteria: {
+      annualSalesEur: 250000,
+      annualTransactions: 5000,
+    },
+  },
+  platinum: {
+    nameAr: "بلاتيني", nameEn: "Platinum", color: "#3498db", icon: "💎", commission: 25,
+    criteria: {
+      annualSalesEur: 500000,
+      annualTransactions: 10000,
+    },
+  },
 };

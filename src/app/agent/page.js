@@ -87,10 +87,10 @@ export default function AgentDashboard() {
         }
         return fallback;
       };
-      const defaultSalesByNextTier = { silver: 24000, gold: 48000, platinum: 96000 };
-      const defaultTrxByNextTier = { silver: 300, gold: 960, platinum: 1920 };
-      const targetSales = parseTargetNum(nextCritArr, ['€', 'sales', 'مبيعات'], Number(agent?.annualTarget) || defaultSalesByNextTier[nextTierKeyForTargets] || 48000);
-      const targetTrx = parseTargetNum(nextCritArr, ['booking', 'حجز'], defaultTrxByNextTier[nextTierKeyForTargets] || 960);
+      const defaultSalesByNextTier = { silver: 96000, gold: 250000, platinum: 500000 };
+      const defaultTrxByNextTier = { silver: 1920, gold: 5000, platinum: 10000 };
+      const targetSales = parseTargetNum(nextCritArr, ['€', 'sales', 'مبيعات'], Number(agent?.annualTarget) || defaultSalesByNextTier[nextTierKeyForTargets] || 250000);
+      const targetTrx = parseTargetNum(nextCritArr, ['booking', 'حجز'], defaultTrxByNextTier[nextTierKeyForTargets] || 5000);
       setSalesProgress(Math.min(100, Math.round((totalSales / targetSales) * 100)));
       setTrxProgress(Math.min(100, Math.round((transactionCount / targetTrx) * 100)));
 
