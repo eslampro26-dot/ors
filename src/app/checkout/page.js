@@ -114,15 +114,25 @@ function CheckoutContent() {
   const tierDesc = searchParams.get('tierDesc') || searchParams.get('desc') || '';
   const itemCustomPolicy = searchParams.get('policy') || searchParams.get('cancellationPolicy') || '';
 
+  // Hotel-specific parameters (separated from regular trip per-person pricing)
+  const isHotelBooking = category === 'hotels' || type === 'hotel';
+  const hotelOccupancy = (searchParams.get('occupancy') || 'double').toLowerCase();
+  const hotelNights = Math.max(1, parseInt(searchParams.get('nights') || '1', 10) || 1);
+  const hotelCheckIn = searchParams.get('checkIn') || '';
+  const hotelCheckOut = searchParams.get('checkOut') || '';
+  const initialTravelers = isHotelBooking
+    ? (hotelOccupancy === 'single' ? 1 : hotelOccupancy === 'triple' ? 3 : 2)
+    : 1;
+
   // Customer State
-  const [travelers, setTravelers] = useState(1);
+  const [travelers, setTravelers] = useState(initialTravelers);
   const [children, setChildren] = useState(0);
   const [infants, setInfants] = useState(0);
   const [customerName, setCustomerName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
-  const [bookingDate, setBookingDate] = useState('');
+  const [bookingDate, setBookingDate] = useState(isHotelBooking && hotelCheckIn ? hotelCheckIn : '');
   const [pickupLocation, setPickupLocation] = useState('');
   const [selectedExtras, setSelectedExtras] = useState({});
   const [specialRequests, setSpecialRequests] = useState('');
@@ -310,23 +320,26 @@ function CheckoutContent() {
     }
   }
 
-  // Calculate total: first person pays basePrice, 2nd+ pay tiered/additionalPersonPrice, children & infants extra
-  const originalTotal = travelers <= 1
+  // Calculate total:
+  // - For Hotels: basePrice already covers the selected room, occupancy (Single/Double/Triple), and nightsCount (never multiply by travelers).
+  // - For Trips: first person pays basePrice, 2nd+ pay tiered/additionalPersonPrice, children & infants extra.
+  const originalTotal = isHotelBooking
     ? basePrice + childrenTotal + (infantPrice * infants) + extrasTotal
-    : basePrice + adultsExtraTotal + childrenTotal + (infantPrice * infants) + extrasTotal;
+    : (travelers <= 1
+        ? basePrice + childrenTotal + (infantPrice * infants) + extrasTotal
+        : basePrice + adultsExtraTotal + childrenTotal + (infantPrice * infants) + extrasTotal);
 
   let discountAmount = 0;
   if (promoDetails) {
     if (promoDetails.discountType === 'percentage') {
       discountAmount = originalTotal * (promoDetails.discountValue / 100);
     } else {
-      discountAmount = promoDetails.discountValue * travelers; // fixed per traveler
+      discountAmount = isHotelBooking ? promoDetails.discountValue : (promoDetails.discountValue * travelers); // fixed per room or per traveler
     }
   }
   // Clamp discount
   discountAmount = Math.min(originalTotal, discountAmount);
   const subtotalAfterDiscount = Math.max(0, originalTotal - discountAmount);
-  const isHotelBooking = category === 'hotels' || type === 'hotel';
   const hotelTaxAmount = isHotelBooking ? Number((subtotalAfterDiscount * 0.14).toFixed(2)) : 0;
   const totalAmount = Number((subtotalAfterDiscount + hotelTaxAmount).toFixed(2));
 
@@ -2875,7 +2888,11 @@ function CheckoutContent() {
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: '1rem' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>{translate('basePrice')}</span>
+                <span style={{ color: 'var(--text-secondary)' }}>
+                  {isHotelBooking
+                    ? (isAr ? `إقامة فندقية (${hotelNights} ${hotelNights === 1 ? 'ليلة' : 'ليالٍ'})` : `Room Stay (${hotelNights} ${hotelNights === 1 ? 'Night' : 'Nights'})`)
+                    : translate('basePrice')}
+                </span>
                 <div style={{ textAlign: 'right' }}>
                   <span style={{ fontWeight: 'bold', color: 'var(--text-primary)', fontFamily: 'var(--font-en)', display: 'block' }}>
                     {currency === 'EGP' ? `€${basePrice.toFixed(2)}` : `${currencyDetails?.symbol || '€'}${convert(basePrice).toLocaleString()}`}
@@ -2886,10 +2903,22 @@ function CheckoutContent() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>{translate('travelers')}</span>
-                <span style={{ fontWeight: 'bold', color: 'var(--text-primary)', fontFamily: 'var(--font-en)' }}>{travelers}</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>
+                  {isHotelBooking ? (isAr ? 'عدد الأفراد (إشغال الغرفة)' : 'Room Guests (Occupancy)') : translate('travelers')}
+                </span>
+                <span style={{ fontWeight: 'bold', color: 'var(--text-primary)', fontFamily: 'var(--font-en)' }}>
+                  {isHotelBooking
+                    ? `${travelers} (${hotelOccupancy === 'single' ? 'Single' : hotelOccupancy === 'triple' ? 'Triple' : 'Double'})`
+                    : travelers}
+                </span>
               </div>
+              {isHotelBooking && hotelCheckIn && hotelCheckOut && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', color: 'var(--text-tertiary)' }}>
+                  <span>{isAr ? 'تاريخ الدخول / الخروج' : 'Check-in / Check-out'}</span>
+                  <span style={{ fontFamily: 'var(--font-en)', color: 'var(--text-secondary)' }}>{hotelCheckIn} → {hotelCheckOut}</span>
+                </div>
+              )}
 
               {/* Children row */}
               {children > 0 && (
@@ -3137,47 +3166,80 @@ function CheckoutContent() {
                 </p>
               </div>
 
-              {/* Travelers count */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <label style={{ fontWeight: '600', color: 'var(--text-primary)', fontSize: '0.9rem' }}>{translate('travelersLabel')}</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', justifyContent: 'flex-start', flexDirection: isAr ? 'row-reverse' : 'row' }}>
-                  <button 
-                    type="button" 
-                    onClick={() => setTravelers(prev => Math.max(1, prev - 1))}
-                    style={{
-                      width: '40px', height: '40px',
-                      borderRadius: '50%',
-                      background: 'var(--bg-tertiary)',
-                      border: '1px solid var(--border-medium)',
-                      fontSize: '1.2rem',
-                      fontWeight: 'bold',
-                      color: 'var(--text-primary)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    -
-                  </button>
-                  <span style={{ fontSize: '1.2rem', fontWeight: 'bold', width: '30px', textAlign: 'center', fontFamily: 'var(--font-en)' }}>{travelers}</span>
-                  <button 
-                    type="button" 
-                    onClick={() => setTravelers(prev => prev + 1)}
-                    style={{
-                      width: '40px', height: '40px',
-                      borderRadius: '50%',
-                      background: 'var(--bg-tertiary)',
-                      border: '1px solid var(--border-medium)',
-                      fontSize: '1.2rem',
-                      fontWeight: 'bold',
-                      color: 'var(--text-primary)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    +
-                  </button>
+              {/* Travelers count (synced & locked to Hotel Occupancy for Hotels; adjustable for Trips) */}
+              {isHotelBooking ? (
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.45rem',
+                  padding: '0.9rem 1rem',
+                  borderRadius: '10px',
+                  background: 'rgba(201, 162, 39, 0.08)',
+                  border: '1px solid rgba(201, 162, 39, 0.3)'
+                }}>
+                  <label style={{ fontWeight: '700', color: 'var(--gold-400)', fontSize: '0.9rem' }}>
+                    🏨 {isAr ? 'إشغال الغرفة المختار (متزامن مع السعر)' : 'Selected Room Occupancy (Synced with Room Rate)'}
+                  </label>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '0.95rem', color: 'var(--text-primary)', fontWeight: '700' }}>
+                    <span>
+                      {hotelOccupancy === 'single'
+                        ? (isAr ? '👤 فرد واحد (Single)' : '👤 1 Adult (Single Room)')
+                        : hotelOccupancy === 'triple'
+                          ? (isAr ? '👨‍👩‍👦 3 أفراد (Triple)' : '👨‍👩‍👦 3 Adults (Triple Room)')
+                          : (isAr ? '👥 فردين (Double)' : '👥 2 Adults (Double Room)')}
+                    </span>
+                    <span style={{ color: 'var(--gold-400)', fontFamily: 'var(--font-en)' }}>
+                      🌙 {hotelNights} {isAr ? (hotelNights === 1 ? 'ليلة' : 'ليالٍ') : (hotelNights === 1 ? 'Night' : 'Nights')}
+                    </span>
+                  </div>
+                  {hotelCheckIn && hotelCheckOut && (
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-en)' }}>
+                      📅 {hotelCheckIn} → {hotelCheckOut}
+                    </div>
+                  )}
                 </div>
-              </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <label style={{ fontWeight: '600', color: 'var(--text-primary)', fontSize: '0.9rem' }}>{translate('travelersLabel')}</label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', justifyContent: 'flex-start', flexDirection: isAr ? 'row-reverse' : 'row' }}>
+                    <button 
+                      type="button" 
+                      onClick={() => setTravelers(prev => Math.max(1, prev - 1))}
+                      style={{
+                        width: '40px', height: '40px',
+                        borderRadius: '50%',
+                        background: 'var(--bg-tertiary)',
+                        border: '1px solid var(--border-medium)',
+                        fontSize: '1.2rem',
+                        fontWeight: 'bold',
+                        color: 'var(--text-primary)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      -
+                    </button>
+                    <span style={{ fontSize: '1.2rem', fontWeight: 'bold', width: '30px', textAlign: 'center', fontFamily: 'var(--font-en)' }}>{travelers}</span>
+                    <button 
+                      type="button" 
+                      onClick={() => setTravelers(prev => prev + 1)}
+                      style={{
+                        width: '40px', height: '40px',
+                        borderRadius: '50%',
+                        background: 'var(--bg-tertiary)',
+                        border: '1px solid var(--border-medium)',
+                        fontSize: '1.2rem',
+                        fontWeight: 'bold',
+                        color: 'var(--text-primary)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Children count */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
