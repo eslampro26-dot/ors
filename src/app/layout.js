@@ -62,7 +62,10 @@ export default async function RootLayout({ children, params }) {
         <link rel="alternate" type="application/rss+xml" href="https://www.orluxus.com/rss.xml" title="ORLUXUS RSS Feed" />
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#d97706" />
-        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+        <link rel="shortcut icon" href="/favicon.ico?v=3" />
+        <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png?v=3" />
+        <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png?v=3" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=3" />
         <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -84,8 +87,8 @@ export default async function RootLayout({ children, params }) {
               "@type": "TravelAgency",
               "name": "ORLUXUS",
               "url": "https://www.orluxus.com",
-              "logo": "https://www.orluxus.com/logo_gold_full.png",
-              "image": "https://www.orluxus.com/logo_gold_full.png",
+              "logo": "https://www.orluxus.com/logo_gold_icon.png",
+              "image": "https://www.orluxus.com/logo_gold_icon.png",
               "description": locale === 'ar' 
                 ? "أورلوكسوس - اكتشف الرحلات البحرية الفاخرة والسفاري الصحراوية وجولات مصر الاستثنائية بروح عائلية."
                 : "ORLUXUS - Discover premium marine trips, desert safaris, and unforgettable Egypt tours with a family-first experience.",
