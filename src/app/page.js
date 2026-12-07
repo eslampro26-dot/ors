@@ -5,8 +5,9 @@ import Link from 'next/link';
 import Navbar from '@/components/navigation/Navbar';
 import OptimizedImage from '@/components/OptimizedImage';
 import LazySection, { SectionSkeleton } from '@/components/LazySection';
-import { cities, getLocalizedCity } from '@/lib/data';
-import { getReviews, addReview, getSocialMedia } from '@/lib/db';
+import { cities, internalPackages, getLocalizedCity, getLocalizedPackage, getCategoryName } from '@/lib/data';
+import DiscoveryStrip from '@/components/DiscoveryStrip';
+import { getReviews, addReview, getSocialMedia, getPackages } from '@/lib/db';
 import { useLanguage } from '@/context/LanguageContext';
 import { getMessages, messages } from '@/lib/messages';
 import { useSettings, getPolicyText } from '@/hooks/useSettings';
@@ -101,6 +102,7 @@ export default function Home() {
   // Live Global Search State
   const [searchQuery, setSearchQuery] = useState('');
   const [allTripsList, setAllTripsList] = useState([]);
+  const [packageItemsMap, setPackageItemsMap] = useState({});
 
   useEffect(() => {
     import('@/lib/db').then(db => {
@@ -112,6 +114,25 @@ export default function Home() {
         }).catch(() => {});
       }
     }).catch(() => {});
+  }, []);
+
+  // Load real items for every internal package (hotels, cruises, diving...)
+  useEffect(() => {
+    const mountedRef = { isMounted: true };
+    if (typeof window === 'undefined') return;
+    Promise.all(
+      (internalPackages || []).map(pkg =>
+        getPackages(pkg.id).then(items => ({ pkgId: pkg.id, items })).catch(() => ({ pkgId: pkg.id, items: [] }))
+      )
+    ).then(results => {
+      if (!mountedRef.isMounted) return;
+      const map = {};
+      results.forEach(({ pkgId, items }) => {
+        map[pkgId] = Array.isArray(items) ? items : [];
+      });
+      setPackageItemsMap(map);
+    }).catch(() => {});
+    return () => { mountedRef.isMounted = false; };
   }, []);
 
   const searchResults = useMemo(() => {
@@ -188,11 +209,12 @@ export default function Home() {
       return valuesToSearch.some(val => val.toLowerCase().includes(q));
     }).map(t => {
       const tripTitle = t[`title${capLocale}`] || t.titles?.[locale] || (locale === 'ar' ? (t.titleAr || t.titleEn) : (t.titleEn || t.titleAr)) || t.title;
+      // Open checkout directly with tripId for instant access
       return {
         id: t.id,
         title: tripTitle,
         type: locale === 'ar' ? '✈️ رحلة سياحية' : locale === 'de' ? '✈️ Ausflug' : locale === 'ru' ? '✈️ Экскурсия' : '✈️ Excursion',
-        url: (t.slug && t.category) ? `/city/${t.slug}/${t.category}` : `/checkout?tripId=${t.id}&price=${t.price || 50}&titleAr=${encodeURIComponent(t.titleAr || '')}&titleEn=${encodeURIComponent(t.titleEn || '')}`,
+        url: `/checkout?tripId=${t.id}&price=${t.price || 50}&titleAr=${encodeURIComponent(t.titleAr || '')}&titleEn=${encodeURIComponent(t.titleEn || '')}`,
         image: t.image || (Array.isArray(t.images) && t.images[0]) || 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=400&q=80',
         price: t.price
       };
@@ -200,6 +222,160 @@ export default function Home() {
 
     return [...cityMatches, ...packageMatches, ...tripMatches].slice(0, 8);
   }, [searchQuery, allTripsList, locale]);
+
+  // Discovery strip groups: one marquee row per package / trip category / destinations
+  const discoveryGroups = useMemo(() => {
+    const isAr = locale === 'ar';
+    const stripType = {
+      package: isAr ? 'باقة' : 'Package',
+      trip: isAr ? 'رحلة' : 'Trip',
+      destination: isAr ? 'وجهة' : 'Destination',
+    };
+
+    const PACKAGE_IMAGES = {
+      relaxation: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=640&q=80',
+      cultural: 'https://images.unsplash.com/photo-1568322445389-f64ac2515020?auto=format&fit=crop&w=640&q=80',
+      'relaxation-cultural': 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=640&q=80',
+      'nile-cruise': 'https://images.unsplash.com/photo-1539650116574-8efeb43e2750?auto=format&fit=crop&w=640&q=80',
+      beach: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=640&q=80',
+      'entertainment-pkg': 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=640&q=80',
+    };
+    const FALLBACK_IMG = 'https://images.unsplash.com/photo-1539650116574-8efeb43e2750?auto=format&fit=crop&w=640&q=80';
+
+    // --- Row per internal package (real DB items) ---
+    const packageGroups = (internalPackages || []).map((pkg) => {
+      const locPkg = getLocalizedPackage(pkg, locale);
+      const overviewCard = {
+        id: `pkg-${pkg.id}`,
+        title: locPkg.name || pkg.id,
+        type: stripType.package,
+        url: `/packages/${pkg.id}`,
+        image: PACKAGE_IMAGES[pkg.id] || FALLBACK_IMG,
+        price: null,
+        meta: locPkg.icon || '',
+      };
+      const itemCards = (packageItemsMap[pkg.id] || [])
+        .filter(it => {
+          if (!it || it.deleted) return false;
+          // Must have real image (not placeholder)
+          const hasRealImage = it.image && !it.image.includes('glass-boat') && !it.image.includes('/images/trips/glass-boat');
+          const hasImagesArray = Array.isArray(it.images) && it.images.length > 0 && it.images[0] && !it.images[0].includes('glass-boat');
+          if (!hasRealImage && !hasImagesArray) return false;
+          // Must have real title (not test names)
+          const title = locale === 'ar' ? (it.titleAr || it.titleEn) : (it.titleEn || it.titleAr);
+          if (!title || title.length < 3 || title.toUpperCase().includes('TEST')) return false;
+          return true;
+        })
+        .slice(0, 14)
+        .map(it => ({
+          id: `pkgitem-${pkg.id}-${it.id}`,
+          title: (locale === 'ar' ? (it.titleAr || it.titleEn) : (it.titleEn || it.titleAr)) || '',
+          type: stripType.package,
+          url: `/checkout?pkgId=${pkg.id}&itemId=${it.id}&price=${it.price || 199}&titleAr=${encodeURIComponent(it.titleAr || '')}&titleEn=${encodeURIComponent(it.titleEn || '')}`,
+          image: it.image || (Array.isArray(it.images) && it.images[0]) || PACKAGE_IMAGES[pkg.id] || FALLBACK_IMG,
+          price: it.price || null,
+          meta: it.hotelRating ? `★ ${it.hotelRating}` : (it.hotelCity || ''),
+        }));
+      return {
+        id: `row-${pkg.id}`,
+        title: locPkg.name || pkg.id,
+        icon: locPkg.icon || '',
+        items: [overviewCard, ...itemCards].slice(0, 15),
+      };
+    }).filter(g => g.items.length > 1); // Only show if has real items (not just overview)
+
+    // --- Destinations row ---
+    const cityItems = (cities || []).map(c => {
+      const locCity = getLocalizedCity(c, locale);
+      return {
+        id: `city-${c.slug}`,
+        title: locCity.name || c.slug,
+        type: stripType.destination,
+        url: `/city/${c.slug}`,
+        image: c.heroImage || c.image || FALLBACK_IMG,
+        price: null,
+        meta: '',
+      };
+    });
+    const destinationGroup = cityItems.length > 0
+      ? [{ id: 'row-destinations', title: isAr ? 'وجهاتنا' : 'Our Destinations', icon: '📍', items: cityItems }]
+      : [];
+
+    // --- Trip rows grouped by category ---
+    const capLocale = locale ? locale.charAt(0).toUpperCase() + locale.slice(1) : 'En';
+    const validTrips = (allTripsList || []).filter(t => {
+      if (!t || t.deleted || (typeof t.id === 'string' && t.id.startsWith('del_'))) return false;
+      // Must have a real image (not placeholder)
+      const hasRealImage = t.image && !t.image.includes('glass-boat') && !t.image.includes('/images/trips/glass-boat');
+      const hasImagesArray = Array.isArray(t.images) && t.images.length > 0 && t.images[0] && !t.images[0].includes('glass-boat');
+      if (!hasRealImage && !hasImagesArray) return false;
+      // Must have real data
+      const capLocale = locale ? locale.charAt(0).toUpperCase() + locale.slice(1) : 'En';
+      const title = t[`title${capLocale}`] || t.titles?.[locale] || (locale === 'ar' ? (t.titleAr || t.titleEn) : (t.titleEn || t.titleAr)) || t.title;
+      if (!title || title.length < 3) return false;
+      if (!t.city || !t.category) return false;
+      return true;
+    });
+    const tripCard = (t) => {
+      const tripTitle = t[`title${capLocale}`] || t.titles?.[locale] || (locale === 'ar' ? (t.titleAr || t.titleEn) : (t.titleEn || t.titleAr)) || t.title;
+      // Open checkout directly with tripId for instant access
+      return {
+        id: `trip-${t.id}`,
+        title: tripTitle || '',
+        type: stripType.trip,
+        url: `/checkout?tripId=${t.id}&price=${t.price || 50}&titleAr=${encodeURIComponent(t.titleAr || '')}&titleEn=${encodeURIComponent(t.titleEn || '')}`,
+        image: t.image || (Array.isArray(t.images) && t.images[0]) || FALLBACK_IMG,
+        price: t.price || null,
+        meta: t.city || '',
+      };
+    };
+
+    const CATEGORY_ORDER = ['sea-trips', 'desert-trips', 'city-tours', 'internal-packages', 'entertainment', 'packages'];
+    const tripsByCat = {};
+    validTrips.forEach(t => {
+      const cat = t.category || 'other';
+      if (!tripsByCat[cat]) tripsByCat[cat] = [];
+      tripsByCat[cat].push(t);
+    });
+
+    const catEntries = Object.entries(tripsByCat);
+    const mainCats = catEntries.filter(([, list]) => list.length >= 2);
+    const minorCats = catEntries.filter(([, list]) => list.length < 2);
+
+    // Sort by category priority, then by trip count (largest first)
+    mainCats.sort(([a, listA], [b, listB]) => {
+      const ia = CATEGORY_ORDER.indexOf(a);
+      const ib = CATEGORY_ORDER.indexOf(b);
+      const pa = ia === -1 ? 99 : ia;
+      const pb = ib === -1 ? 99 : ib;
+      if (pa !== pb) return pa - pb;
+      return listB.length - listA.length;
+    });
+
+    // Keep at most 3 trip rows: top categories + one merged "More Trips" row
+    const MAX_TRIP_ROWS = 3;
+    const namedCats = mainCats.slice(0, MAX_TRIP_ROWS - 1);
+    const overflowCats = mainCats.slice(MAX_TRIP_ROWS - 1);
+    const overflowTrips = [...overflowCats.flatMap(([, list]) => list), ...minorCats.flatMap(([, list]) => list)];
+
+    const tripGroups = namedCats.map(([cat, list]) => ({
+      id: `row-cat-${cat}`,
+      title: getCategoryName(cat, locale) || cat,
+      icon: '',
+      items: list.slice(0, 14).map(tripCard),
+    }));
+
+    if (overflowTrips.length > 0) {
+      tripGroups.push({
+        id: 'row-cat-more',
+        title: isAr ? 'المزيد من الرحلات' : 'More Trips',
+        icon: '',
+        items: overflowTrips.slice(0, 14).map(tripCard),
+      });
+    }
+
+    return [...packageGroups, ...destinationGroup, ...tripGroups];
+  }, [allTripsList, cities, internalPackages, packageItemsMap, locale]);
 
   const handleReviewImageUpload = (e) => {
     const file = e.target.files?.[0];
@@ -337,10 +513,11 @@ export default function Home() {
   return (
     <main id="main-content" style={{ minHeight: '100vh', background: 'transparent', display: 'flex', flexDirection: 'column' }} className="water-bg-pattern">
       <Navbar />
-      
+
       {/* 1. HERO SECTION */}
       <section style={{
-        height: '100vh',
+        height: 'clamp(500px, 80svh, 750px)',
+        minHeight: '500px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -387,40 +564,17 @@ export default function Home() {
             </p>
             
             <div style={{ marginTop: '2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.5rem', width: '100%', maxWidth: '600px' }}>
-              <a href="#destinations" className="btn" style={{ 
-                padding: '16px 40px', 
-                fontSize: '16px', 
-                borderRadius: '999px',
-                fontWeight: '700',
-                background: 'var(--gold-500)',
-                color: '#FFFFFF',
-                boxShadow: '0 8px 30px rgba(201, 162, 39, 0.4)', 
-                transition: 'all 0.3s ease',
-                textTransform: 'uppercase',
-                letterSpacing: '1px'
-              }}
-              onMouseEnter={(e) => {
-                e.target.style.transform = 'scale(1.05)';
-                e.target.style.boxShadow = '0 12px 35px rgba(201, 162, 39, 0.6)';
-                e.target.style.background = 'var(--gold-600)';
-              }}
-              onMouseLeave={(e) => {
-                e.target.style.transform = 'scale(1)';
-                e.target.style.boxShadow = '0 8px 30px rgba(201, 162, 39, 0.4)';
-                e.target.style.background = 'var(--gold-500)';
-              }}
-              >
+              <a href="#destinations" className="lux-btn lux-btn-gold" style={{ marginTop: '0.5rem' }}>
                 <TranslatedText text="DISCOVER YOUR JOURNEY" />
               </a>
 
               {/* 🔍 LUXURY LIVE SEARCH BAR */}
               <div style={{ position: 'relative', width: '100%', zIndex: 100 }}>
-                <div style={{
+                <div className="lux-search-shell" style={{
                   display: 'flex',
                   alignItems: 'center',
                   background: 'rgba(15, 15, 15, 0.85)',
                   backdropFilter: 'blur(16px)',
-                  border: '1px solid var(--gold-500)',
                   borderRadius: '999px',
                   padding: '6px 12px 6px 20px',
                   boxShadow: '0 8px 32px rgba(0, 0, 0, 0.6)',
@@ -534,7 +688,7 @@ export default function Home() {
         </svg>
       </div>
 
-      {/* 2. SELECT DESTINATION SECTION */}
+      {/* 3. SELECT DESTINATION SECTION */}
       <section id="destinations" style={{ padding: 'var(--space-4xl) 0', background: 'transparent', position: 'relative', overflow: 'hidden' }}>
         {/* Soft water bubbles decoration */}
         <div className="water-bubble" style={{ position: 'absolute', top: '10%', left: '5%', width: '60px', height: '60px', borderRadius: '50%', background: 'radial-gradient(circle at 30% 30%, rgba(255,255,255,0.7), rgba(59,130,246,0.1))', opacity: 0.2, filter: 'blur(2px)', animation: 'float 6s ease-in-out infinite' }}></div>
@@ -542,7 +696,7 @@ export default function Home() {
         
         <div className="container">
           <div style={{ textAlign: 'center', marginBottom: '3.5rem' }} className="animate-fade-in-up">
-            <span style={{ color: 'var(--gold-500)', fontWeight: '700', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'block', fontSize: 'var(--font-size-xs)' }}>
+            <span className="lux-eyebrow">
               {t('destinations.title')}
             </span>
             <h2 className="section-title" style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(2rem, 4vw, 2.5rem)', color: 'var(--text-primary)', marginBottom: '1rem' }}>
@@ -703,7 +857,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 2.5 YOUR PERSONAL CONCIERGE SERVICE SECTION */}
+      {/* 3.5 YOUR PERSONAL CONCIERGE SERVICE SECTION */}
       <section style={{
         padding: 'var(--space-4xl) 0',
         background: 'var(--bg-secondary)',
@@ -713,7 +867,7 @@ export default function Home() {
       }}>
         <div className="container" style={{ maxWidth: '1100px' }}>
           <div style={{ textAlign: 'center', marginBottom: '4rem' }}>
-            <span style={{ color: 'var(--gold-500)', fontWeight: '700', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'block', fontSize: 'var(--font-size-xs)' }}>
+            <span className="lux-eyebrow">
               {t('concierge.badge')}
             </span>
             <h2 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(2rem, 4vw, 2.5rem)', color: 'var(--text-primary)', marginBottom: '1rem' }}>
@@ -861,6 +1015,9 @@ export default function Home() {
         </div>
       </section>
 
+      {/* DISCOVERY STRIP — Luxury marquee of packages, trips & destinations */}
+      <DiscoveryStrip groups={discoveryGroups} />
+
       {/* SVG Wave Divider before Why Choose Us */}
       <div style={{ position: 'relative', width: '100%', overflow: 'hidden', height: '40px', background: 'var(--bg-tertiary)', pointerEvents: 'none' }}>
         <svg viewBox="0 0 1440 40" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ width: '100%', height: '100%', display: 'block', transform: 'rotate(180deg)' }}>
@@ -872,7 +1029,7 @@ export default function Home() {
       <LazySection fallback={<SectionSkeleton height="150px" />}>
       <section style={{ padding: 'var(--space-2xl) 0', background: 'transparent', borderTop: '1px solid var(--border-subtle)', position: 'relative' }}>
         <div className="container" style={{ maxWidth: '600px', textAlign: 'center' }}>
-          <span style={{ color: 'var(--gold-600)', fontWeight: '700', letterSpacing: '3px', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'block', fontSize: 'var(--font-size-sm)' }}>
+          <span className="lux-eyebrow" style={{ letterSpacing: '3px' }}>
             {storyTitle}
           </span>
           <h2 style={{ fontSize: 'var(--font-size-2xl)', fontWeight: '800', color: 'var(--text-primary)', marginBottom: '1.5rem' }}>
@@ -892,7 +1049,7 @@ export default function Home() {
       <LazySection fallback={<SectionSkeleton height="280px" />}>
       <section style={{ padding: 'var(--space-3xl) 0', background: 'transparent', borderTop: '1px solid var(--border-subtle)', position: 'relative' }}>
         <div className="container" style={{ textAlign: 'center', maxWidth: '750px', margin: '0 auto' }}>
-          <span style={{ color: 'var(--gold-500)', fontWeight: '700', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'block', fontSize: 'var(--font-size-xs)' }}>
+          <span className="lux-eyebrow">
             ⭐ {locale === 'ar' ? 'آراء عملائنا' : 'Client Testimonials'}
           </span>
           <h2 style={{ fontSize: 'clamp(1.5rem, 3vw, 2rem)', fontWeight: '800', color: 'var(--text-primary)', marginBottom: '0.8rem' }}>

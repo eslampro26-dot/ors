@@ -63,17 +63,27 @@
   right: 0;
   min-width: 240px;
   background: var(--bg-glass-strong);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--border-medium);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid var(--border-gold-subtle);
   border-radius: var(--radius-lg);
   overflow: hidden;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: var(--shadow-lg);
+  transition: all 0.3s var(--ease-luxury);
+  box-shadow: var(--shadow-xl), 0 0 30px rgba(212, 175, 55, 0.07);
   z-index: 100;
+}
+
+.dropdown::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  height: 3px;
+  background: var(--gradient-gold-line);
+  z-index: 2;
 }
 
 .dropdownOpen {
@@ -114,8 +124,8 @@
   border: 1px solid transparent;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: all 0.2s ease;
-  text-align: left;
+  transition: all 0.2s var(--ease-luxury);
+  text-align: start;
 }
 
 .currencyOption:hover {
@@ -124,9 +134,10 @@
 }
 
 .currencyOptionActive {
-  background: rgba(201, 162, 39, 0.12);
-  border-color: rgba(201, 162, 39, 0.3);
-  color: var(--gold-400);
+  background: var(--gradient-gold-soft);
+  border-color: var(--border-gold-subtle);
+  color: var(--gold-600);
+  box-shadow: 0 2px 10px rgba(201, 162, 39, 0.10);
 }
 
 .optionLeft {
@@ -148,7 +159,7 @@
 .optionName {
   font-size: 0.75rem;
   color: var(--text-tertiary);
-  margin-left: 4px;
+  margin-inline-start: 4px;
 }
 
 .optionSymbol {

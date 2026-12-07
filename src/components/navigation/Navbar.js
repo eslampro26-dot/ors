@@ -168,20 +168,7 @@ export default function Navbar() {
                 window.dispatchEvent(new Event('open-pwa-install'));
               }
             }}
-            className={styles.navLink}
-            style={{
-              background: 'linear-gradient(135deg, rgba(201, 162, 39, 0.15) 0%, rgba(245, 158, 11, 0.1) 100%)',
-              border: '1px solid rgba(201, 162, 39, 0.4)',
-              borderRadius: '8px',
-              color: '#d4aa30',
-              fontWeight: '700',
-              padding: '6px 12px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              cursor: 'pointer',
-              fontSize: '0.85rem',
-            }}
+            className={`${styles.navLink} ${styles.installBtn}`}
           >
             <span>📲</span>
             <span>{locale === 'ar' ? 'تثبيت التطبيق' : 'Install App'}</span>

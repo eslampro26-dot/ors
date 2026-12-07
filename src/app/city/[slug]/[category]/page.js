@@ -313,7 +313,18 @@ export default function CategoryPage({ params }) {
               const activeTier = tiers.find(t => t.id === currentTierId) || tiers[0];
               
               return (
-                <div key={trip.id} className="glass-card stagger-children" style={{ padding: 0, overflow: 'hidden', animationDelay: `${idx * 0.1}s`, display: 'flex', flexDirection: 'column' }}>
+                <Link
+                  key={trip.id}
+                  href={`/checkout?tripId=${trip.id}&price=${activeTier.price}&titleAr=${encodeURIComponent(tiers.length > 1 ? (trip.titleAr + ' - ' + activeTier.names.ar) : trip.titleAr)}&titleEn=${encodeURIComponent(tiers.length > 1 ? ((trip.titleEn || trip.titleAr) + ' - ' + activeTier.names.en) : (trip.titleEn || trip.titleAr))}&type=trip&city=${encodeURIComponent(city.nameAr)}&category=${category}&tier=${activeTier.id}&tierDesc=${encodeURIComponent(activeTier.descriptions[locale] || activeTier.descriptions.en || activeTier.descriptions.ar || '')}&childPrice=${activeTier.childPrice ?? trip.childPrice ?? 0}&childPrice2=${activeTier.childPrice2 ?? trip.childPrice2 ?? ''}&infantPrice=${activeTier.infantPrice ?? trip.infantPrice ?? 0}&additionalPersonPrice=${activeTier.additionalPersonPrice ?? trip.additionalPersonPrice ?? 0}&extraPersonTiers=${encodeURIComponent(JSON.stringify(trip.extraPersonTiers || []))}&allowedRequests=${encodeURIComponent(JSON.stringify(trip.specialRequests || []))}&policy=${encodeURIComponent(trip.customCancellationPolicy || '')}`}
+                  className="glass-card stagger-children"
+                  style={{ padding: 0, overflow: 'hidden', animationDelay: `${idx * 0.1}s`, display: 'flex', flexDirection: 'column', textDecoration: 'none', color: 'inherit' }}
+                  onClick={(e) => {
+                    // Prevent navigation if clicking on interactive elements
+                    if (e.target.closest('button') || e.target.closest('[data-prevent-nav]')) {
+                      e.preventDefault();
+                    }
+                  }}
+                >
                   {/* Full-width Trip Card Banner Image */}
                   <div style={{
                     position: 'relative',
@@ -327,7 +338,7 @@ export default function CategoryPage({ params }) {
                     <div style={{
                       position: 'absolute',
                       inset: 0,
-                      backgroundImage: `url(${trip.image || '/images/trips/glass-boat.jpg'})`,
+                      backgroundImage: `url(${trip.image || 'https://images.unsplash.com/photo-1539650116574-8efeb43e2750?auto=format&fit=crop&w=800&q=80'})`,
                       backgroundSize: 'cover',
                       backgroundPosition: 'center center',
                       backgroundRepeat: 'no-repeat',
@@ -338,7 +349,7 @@ export default function CategoryPage({ params }) {
                     <div style={{
                       position: 'absolute',
                       inset: 0,
-                      backgroundImage: `url(${trip.image || '/images/trips/glass-boat.jpg'})`,
+                      backgroundImage: `url(${trip.image || 'https://images.unsplash.com/photo-1539650116574-8efeb43e2750?auto=format&fit=crop&w=800&q=80'})`,
                       backgroundSize: 'contain',
                       backgroundPosition: 'center center',
                       backgroundRepeat: 'no-repeat',
@@ -350,6 +361,7 @@ export default function CategoryPage({ params }) {
                     {/* Video play button overlay */}
                     {trip.videoUrl && (
                       <div
+                        data-prevent-nav="true"
                         onClick={() => setActiveVideoUrl(trip.videoUrl)}
                         style={{
                           position: 'absolute',
@@ -375,7 +387,8 @@ export default function CategoryPage({ params }) {
                       if (!cardImages || cardImages.length <= 1) return null;
 
                       return (
-                        <div 
+                        <div
+                          data-prevent-nav="true"
                           onTouchStart={(e) => {
                             e.currentTarget.dataset.touchX = e.changedTouches[0].clientX;
                           }}
@@ -411,10 +424,11 @@ export default function CategoryPage({ params }) {
                           {/* Dots */}
                           <div style={{ position: 'absolute', bottom: '10px', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: '5px', zIndex: 5 }}>
                             {cardImages.map((_, i) => (
-                              <span 
-                                key={i} 
-                                onClick={(e) => { e.stopPropagation(); e.preventDefault(); setCardImageIndexes(prev => ({ ...prev, [trip.id]: i })); }} 
-                                style={{ width: '8px', height: '8px', borderRadius: '50%', background: i === cardIdx ? 'var(--gold-400)' : 'rgba(255,255,255,0.6)', transition: 'all 0.2s ease', cursor: 'pointer', display: 'block', boxShadow: '0 1px 3px rgba(0,0,0,0.4)' }} 
+                              <span
+                                key={i}
+                                data-prevent-nav="true"
+                                onClick={(e) => { e.stopPropagation(); e.preventDefault(); setCardImageIndexes(prev => ({ ...prev, [trip.id]: i })); }}
+                                style={{ width: '8px', height: '8px', borderRadius: '50%', background: i === cardIdx ? 'var(--gold-400)' : 'rgba(255,255,255,0.6)', transition: 'all 0.2s ease', cursor: 'pointer', display: 'block', boxShadow: '0 1px 3px rgba(0,0,0,0.4)' }}
                               />
                             ))}
                           </div>
@@ -476,6 +490,7 @@ export default function CategoryPage({ params }) {
                           return (
                             <button
                               key={tier.id}
+                              data-prevent-nav="true"
                               type="button"
                               onClick={() => handleTierSelect(trip.id, tier.id)}
                               style={{
@@ -543,14 +558,15 @@ export default function CategoryPage({ params }) {
 
                     {/* View Full Details button */}
                     <div style={{ marginBottom: '1rem' }}>
-                      <button 
+                      <button
+                        data-prevent-nav="true"
                         onClick={() => {
                           setCurrentImageIndex(0);
                           setModalConfig({
                             isOpen: true,
                             trip,
                             tier: activeTier,
-                            images: trip.images && trip.images.length > 0 ? trip.images : (trip.image ? [trip.image] : ['/images/trips/glass-boat.jpg']),
+                            images: trip.images && trip.images.length > 0 ? trip.images : (trip.image ? [trip.image] : ['https://images.unsplash.com/photo-1539650116574-8efeb43e2750?auto=format&fit=crop&w=800&q=80']),
                             videos: trip.videos && trip.videos.length > 0 ? trip.videos : (trip.videoUrl ? [trip.videoUrl] : [])
                           });
                         }}
@@ -582,15 +598,16 @@ export default function CategoryPage({ params }) {
 
                     {trip.locationUrl && (
                       <button
+                        data-prevent-nav="true"
                         type="button"
                         onClick={() => openTripDetailsModal(trip, activeTier)}
                         className="btn btn-secondary"
-                        style={{ 
-                          width: '100%', 
-                          display: 'inline-flex', 
-                          justifyContent: 'center', 
-                          alignItems: 'center', 
-                          gap: '0.4rem', 
+                        style={{
+                          width: '100%',
+                          display: 'inline-flex',
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          gap: '0.4rem',
                           marginBottom: '0.6rem',
                           borderColor: 'var(--gold-500)',
                           color: 'var(--gold-400)',
@@ -600,16 +617,15 @@ export default function CategoryPage({ params }) {
                         📍 {t('common.locationOnMap')}
                       </button>
                     )}
-                    
-                    <Link 
-                      href={`/checkout?tripId=${trip.id}&price=${activeTier.price}&titleAr=${encodeURIComponent(tiers.length > 1 ? (trip.titleAr + ' - ' + activeTier.names.ar) : trip.titleAr)}&titleEn=${encodeURIComponent(tiers.length > 1 ? ((trip.titleEn || trip.titleAr) + ' - ' + activeTier.names.en) : (trip.titleEn || trip.titleAr))}&type=trip&city=${encodeURIComponent(city.nameAr)}&category=${category}&tier=${activeTier.id}&tierDesc=${encodeURIComponent(activeTier.descriptions[locale] || activeTier.descriptions.en || activeTier.descriptions.ar || '')}&childPrice=${activeTier.childPrice ?? trip.childPrice ?? 0}&childPrice2=${activeTier.childPrice2 ?? trip.childPrice2 ?? ''}&infantPrice=${activeTier.infantPrice ?? trip.infantPrice ?? 0}&additionalPersonPrice=${activeTier.additionalPersonPrice ?? trip.additionalPersonPrice ?? 0}&extraPersonTiers=${encodeURIComponent(JSON.stringify(trip.extraPersonTiers || []))}&allowedRequests=${encodeURIComponent(JSON.stringify(trip.specialRequests || []))}&policy=${encodeURIComponent(trip.customCancellationPolicy || '')}`} 
-                      className="btn btn-primary" 
-                      style={{ width: '100%', display: 'inline-flex', justifyContent: 'center' }}
+
+                    <button
+                      className="btn btn-primary"
+                      style={{ width: '100%', display: 'inline-flex', justifyContent: 'center', pointerEvents: 'none' }}
                     >
                       {t('common.bookNow')}
-                    </Link>
+                    </button>
                   </div>
-                </div>
+                </Link>
               );
             })}
           </div>

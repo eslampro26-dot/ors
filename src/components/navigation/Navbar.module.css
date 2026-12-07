@@ -21,8 +21,8 @@
   background: var(--bg-glass-strong);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border-bottom: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-md);
+  border-bottom: 1px solid var(--border-gold-subtle);
+  box-shadow: var(--shadow-md), inset 0 -1px 0 rgba(212, 175, 55, 0.12);
 }
 
 .navContainer {
@@ -110,11 +110,17 @@
 .transparent .navLink:hover,
 .transparent .navLink.active {
   color: var(--gold-500) !important;
+  background: rgba(212, 175, 55, 0.12);
 }
 
 .scrolled .navLink:hover,
 .scrolled .navLink.active {
-  color: var(--gold-500);
+  color: var(--gold-600);
+  background: var(--gradient-gold-soft);
+}
+
+.navLink:focus-visible {
+  box-shadow: var(--focus-ring);
 }
 
 /* Book Now CTA */
@@ -176,18 +182,28 @@
   transform: translateX(-50%) translateY(-15px) scale(0.98);
   min-width: 520px;
   background: var(--bg-glass-strong);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--border-medium);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid var(--border-gold-subtle);
   border-radius: var(--radius-lg);
   padding: 0;
   opacity: 0;
   visibility: hidden;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: var(--shadow-lg);
+  transition: all 0.3s var(--ease-luxury);
+  box-shadow: var(--shadow-xl), 0 0 40px rgba(212, 175, 55, 0.08);
   overflow: hidden;
   pointer-events: none;
   transform-origin: top center;
+}
+
+.megaDropdown::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  height: 3px;
+  background: var(--gradient-gold-line);
+  z-index: 2;
 }
 
 
@@ -235,16 +251,17 @@
   align-items: center;
   padding: 14px var(--space-lg);
   border-radius: var(--radius-md);
-  background: rgba(15, 23, 42, 0.02);
+  background: rgba(15, 23, 42, 0.025);
   border: 1px solid rgba(15, 23, 42, 0.04);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.2s var(--ease-luxury);
   text-decoration: none;
 }
 
 .megaItem:hover {
-  background: rgba(217, 119, 6, 0.08);
-  border-color: rgba(217, 119, 6, 0.25);
-  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.04);
+  background: var(--gradient-gold-soft);
+  border-color: var(--border-gold-subtle);
+  box-shadow: 0 6px 16px rgba(201, 162, 39, 0.10);
+  transform: translateY(-1px);
 }
 
 .megaItemName {
@@ -271,6 +288,29 @@
 
 .megaItem:hover .megaItemName {
   color: var(--gold-600);
+}
+
+/* Install App CTA */
+.installBtn {
+  background: var(--gradient-gold-soft) !important;
+  border: 1px solid var(--border-gold-subtle) !important;
+  border-radius: var(--radius-full) !important;
+  color: var(--gold-600) !important;
+  font-weight: 700;
+  padding: 7px 16px !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 0.82rem;
+  transition: all 0.25s var(--ease-luxury);
+}
+
+.installBtn:hover {
+  background: var(--gradient-gold) !important;
+  color: #FFFFFF !important;
+  box-shadow: var(--shadow-gold-premium);
+  transform: translateY(-1px);
 }
 
 /* Mobile Toggle */
