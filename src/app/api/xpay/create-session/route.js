@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createXPayCheckoutSession } from '@/lib/xpay';
-import { getSettings, getBookings } from '@/lib/db';
+import { getSettings, getBookings } from '@/lib/db.admin';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;

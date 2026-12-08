@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getXPaySession } from '@/lib/xpay';
-import { updateBookingStatus, getBookings } from '@/lib/db';
+import { updateBookingStatus, getBookings } from '@/lib/db.admin';
 import { sendBookingEmailServer } from '@/lib/serverEmail';
 
 export const dynamic = 'force-dynamic';

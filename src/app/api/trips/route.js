@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getTrips, getAllTrips, addTrip, updateTrip, deleteTrip } from '@/lib/db';
+import { getTrips, getAllTrips, addTrip, updateTrip, deleteTrip } from '@/lib/db.admin';
 import { isAdminRequest } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';

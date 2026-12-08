@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { confirmBankPayment, rejectBankPayment, getBookings } from '@/lib/db';
+import { confirmBankPayment, rejectBankPayment, getBookings } from '@/lib/db.admin';
 import { getCookieFromRequest, verifyAdminToken } from '@/lib/auth';
 import { sendBookingEmailServer } from '@/lib/serverEmail';
 

@@ -1,7 +1,7 @@
 // Paytabs Payment Integration
-// This module handles Paytabs payment gateway integration
-
-import { getSettings } from './db';
+// This module handles Paytabs payment gateway integration.
+// NOTE: keep this file client-safe — server-only verification accepts
+// credentials via the `creds` parameter (see /api/paytabs/callback).
 
 /**
  * Create a Paytabs payment page
@@ -46,15 +46,15 @@ export async function createPaytabsPayment(paymentData) {
  * @param {Object} callbackData - Callback data from Paytabs
  * @returns {Promise<Object>} Verification result
  */
-export async function verifyPaytabsPayment(callbackData) {
+export async function verifyPaytabsPayment(callbackData, creds = {}) {
   try {
-    const settings = await getSettings();
-    // Secrets come from server-only env vars first; the settings document
-    // is only a transition fallback until secrets are migrated to env.
-    const serverKey = process.env.PAYTABS_SERVER_KEY || settings?.paytabsServerKey || '';
-    const paytabsApiUrl = process.env.PAYTABS_API_URL || settings?.paytabsApiUrl || 'https://secure.paytabs.com/payment/request';
+    // Secrets come from env vars first; the caller (server route) may pass
+    // settings-derived credentials via `creds` during the transition period.
+    const serverKey = creds.serverKey || process.env.PAYTABS_SERVER_KEY || '';
+    const profileId = creds.profileId || process.env.PAYTABS_PROFILE_ID || '';
+    const paytabsApiUrl = creds.apiUrl || process.env.PAYTABS_API_URL || 'https://secure.paytabs.com/payment/request';
     const verifyUrl = paytabsApiUrl.replace('/payment/request', '/payment/query');
-    
+
     if (!serverKey) {
       throw new Error('Paytabs server key not configured');
     }
@@ -66,7 +66,7 @@ export async function verifyPaytabsPayment(callbackData) {
         'Authorization': serverKey
       },
       body: JSON.stringify({
-        profile_id: process.env.PAYTABS_PROFILE_ID || settings?.paytabsProfileId,
+        profile_id: profileId,
         tran_ref: callbackData.tran_ref
       })
     });

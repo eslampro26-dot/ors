@@ -1,4 +1,4 @@
-import { getSettings } from './db';
+import { getSettings } from './db.admin';
 import { calculateEgpSettlement } from './currency';
 
 const XPAY_API_BASE = 'https://api.xpay.app';

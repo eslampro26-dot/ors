@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAgentByUsername } from '@/lib/db';
+import { getAgentByUsername } from '@/lib/db.admin';
 import { generateAgentToken, buildAgentCookieHeader } from '@/lib/auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 

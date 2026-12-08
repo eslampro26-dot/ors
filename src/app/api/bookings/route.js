@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getBookings, addBooking, updateBookingStatus, deleteBooking, validatePromoCode } from '@/lib/db';
-import { updateBookingCommissionPayout } from '@/lib/db.firebase';
+import { getBookings, addBooking, updateBookingStatus, deleteBooking, validatePromoCode } from '@/lib/db.admin';
+import { updateBookingCommissionPayout } from '@/lib/db.admin';
 import { getCookieFromRequest, verifyAgentToken, isAdminRequest } from '@/lib/auth';
 import { sendBookingEmailServer } from '@/lib/serverEmail';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';

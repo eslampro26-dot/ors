@@ -1,7 +1,13 @@
 import os from 'os';
 import path from 'path';
 import fs from 'fs';
-import { db } from './firebase';
+import { getAdminDb } from './firebaseAdmin';
+
+function adb() {
+  const d = getAdminDb();
+  if (!d) throw new Error('Firebase Admin SDK is not configured');
+  return d;
+}
 import {
   collection,
   doc,
@@ -13,7 +19,7 @@ import {
   where,
   orderBy,
   limit
-} from 'firebase/firestore';
+} from 'firebase-admin/firestore';
 import {
   getBookings,
   getAllTrips,
@@ -30,7 +36,7 @@ import {
   saveSettings,
   saveSocialMedia,
   updateTrip
-} from './db.js';
+} from './db.admin';
 
 // Use os.tmpdir() to guarantee writability on serverless (Vercel, AWS) and local dev
 // NEVER use process.cwd() as /var/task is read-only on serverless!
@@ -148,9 +154,9 @@ export async function createBackupSnapshot(triggerType = 'manual', note = '') {
   };
 
   // 2. Primary: Save document directly to Firebase Firestore
-  if (db) {
+  if (getAdminDb()) {
     try {
-      await setDoc(doc(db, FIRESTORE_COL, id), {
+      await setDoc(doc(adb(), FIRESTORE_COL, id), {
         ...payload,
         sizeBytes,
         sizeFormatted
@@ -159,7 +165,7 @@ export async function createBackupSnapshot(triggerType = 'manual', note = '') {
 
       // Prune backups beyond MAX_BACKUPS_RETENTION (oldest first)
       try {
-        const q = query(collection(db, FIRESTORE_COL), orderBy('timestamp', 'desc'));
+        const q = query(collection(adb(), FIRESTORE_COL), orderBy('timestamp', 'desc'));
         const snap = await getDocs(q);
         if (snap.docs.length > MAX_BACKUPS_RETENTION) {
           const oldDocs = snap.docs.slice(MAX_BACKUPS_RETENTION);
@@ -200,10 +206,10 @@ export async function createBackupSnapshot(triggerType = 'manual', note = '') {
  */
 export async function listBackups() {
   // 1. Primary: Load from Firestore
-  if (db) {
+  if (getAdminDb()) {
     try {
       const q = query(
-        collection(db, FIRESTORE_COL),
+        collection(adb(), FIRESTORE_COL),
         orderBy('timestamp', 'desc'),
         limit(MAX_BACKUPS_RETENTION)
       );
@@ -242,9 +248,9 @@ export async function getBackupSnapshot(backupId) {
   if (!cleanId) throw new Error('Missing backup ID');
 
   // 1. Primary: Load from Firestore
-  if (db) {
+  if (getAdminDb()) {
     try {
-      const snap = await getDoc(doc(db, FIRESTORE_COL, cleanId));
+      const snap = await getDoc(doc(adb(), FIRESTORE_COL, cleanId));
       if (snap.exists()) {
         return snap.data();
       }
@@ -274,9 +280,9 @@ export async function deleteBackupSnapshot(backupId) {
   if (!cleanId) return false;
 
   // 1. Delete from Firestore
-  if (db) {
+  if (getAdminDb()) {
     try {
-      await deleteDoc(doc(db, FIRESTORE_COL, cleanId));
+      await deleteDoc(doc(adb(), FIRESTORE_COL, cleanId));
     } catch (err) {
       console.warn('[backupService] Firestore deleteDoc notice:', err?.message);
     }
@@ -374,10 +380,10 @@ export async function checkAndRunDailyAutoBackup() {
     const today = new Date().toISOString().split('T')[0];
 
     // 1. Check Firestore for today's auto backup
-    if (db) {
+    if (getAdminDb()) {
       try {
         const q = query(
-          collection(db, FIRESTORE_COL),
+          collection(adb(), FIRESTORE_COL),
           where('date', '==', today),
           where('triggerType', '==', 'auto'),
           limit(1)

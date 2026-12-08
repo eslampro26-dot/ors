@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import styles from './page.module.css';
-import { getPromoCodes, addPromoCode, deletePromoCode, savePromoCodes, getAgents } from '@/lib/db.firebase';
+import { getPromoCodes, addPromoCode, deletePromoCode, savePromoCodes, getAgents } from '@/lib/db';
 
 export default function AdminPromoCodes() {
   const [searchTerm, setSearchTerm] = useState('');

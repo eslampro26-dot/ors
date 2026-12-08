@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import { getSettings } from '@/lib/db';
+import { getSettings } from '@/lib/db.admin';
 import { generateContract } from '@/lib/contractGenerator';
 
 // Default SMTP fallbacks

@@ -1,6 +1,6 @@
 
 import { NextResponse } from 'next/server';
-import { getSettings, saveSettings, getSocialMedia, saveSocialMedia } from '@/lib/db';
+import { getSettings, saveSettings, getSocialMedia, saveSocialMedia, clearAllData } from '@/lib/db.admin';
 import { getCookieFromRequest, verifyAdminToken } from '@/lib/auth';
 import { toPublicSettings, stripSecretSettings } from '@/lib/settingsProjection';
 
@@ -46,6 +46,11 @@ export async function POST(request) {
     if (body.type === 'social') {
       const result = await saveSocialMedia(body.data);
       return NextResponse.json({ success: result });
+    }
+
+    if (body.action === 'clearAllData') {
+      const result = await clearAllData();
+      return NextResponse.json(result || { success: false });
     }
 
     // Secrets are stripped here so they can never be written back into

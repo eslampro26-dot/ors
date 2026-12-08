@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getServiceReviews, addServiceReview } from '@/lib/db';
+import { getServiceReviews, addServiceReview } from '@/lib/db.admin';
 
 export const dynamic = 'force-dynamic';
 

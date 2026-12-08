@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCookieFromRequest, verifyAgentToken } from '@/lib/auth';
-import { getAgents, addAgent, addPromoCode } from '@/lib/db';
+import { getAgents, addAgent, addPromoCode } from '@/lib/db.admin';
 
 export const dynamic = 'force-dynamic';
 

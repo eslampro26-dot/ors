@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAgents, addAgent, updateAgent, deleteAgent, saveAgents, getPromoCodes } from '@/lib/db';
+import { getAgents, addAgent, updateAgent, deleteAgent, saveAgents, getPromoCodes } from '@/lib/db.admin';
 import { isAdminRequest } from '@/lib/auth';
 
 /**

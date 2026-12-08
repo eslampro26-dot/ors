@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getPromoCodes, addPromoCode, deletePromoCode, validatePromoCode, consumePromoCode, savePromoCodes } from '@/lib/db.firebase';
+import { getPromoCodes, addPromoCode, deletePromoCode, validatePromoCode, consumePromoCode, savePromoCodes } from '@/lib/db.admin';
 import { getCookieFromRequest, verifyAgentToken, verifyAdminToken } from '@/lib/auth'
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 

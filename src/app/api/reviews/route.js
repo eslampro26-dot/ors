@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getReviews, addReview, updateReview, deleteReview } from '@/lib/db';
+import { getReviews, addReview, updateReview, deleteReview } from '@/lib/db.admin';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 import { verifyAdminToken, getCookieFromRequest } from '@/lib/auth';
 

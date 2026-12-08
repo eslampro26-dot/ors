@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSettings } from '@/lib/db';
+import { getSettings } from '@/lib/db.admin';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;

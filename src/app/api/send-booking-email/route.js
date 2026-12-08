@@ -1,7 +1,7 @@
 import { sendBookingEmailServer } from '@/lib/serverEmail';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 import { isAdminRequest } from '@/lib/auth';
-import { getBookings } from '@/lib/db';
+import { getBookings } from '@/lib/db.admin';
 
 export const dynamic = 'force-dynamic';
 

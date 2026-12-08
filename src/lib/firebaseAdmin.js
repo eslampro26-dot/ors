@@ -48,7 +48,9 @@ export function getAdminDb() {
       if (!sa) return null;
       initializeApp({ credential: cert(sa) });
     }
-    _adminDb = getFirestore();
+    // Honor the same named-database setting as the client SDK
+    const dbId = process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID || '(default)';
+    _adminDb = getFirestore(getApps()[0], dbId === '9Evrgg7IPODZgBc21XKQ' ? '(default)' : dbId);
     return _adminDb;
   } catch (e) {
     _initError = e;

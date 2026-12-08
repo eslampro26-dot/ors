@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getBookings } from '@/lib/db';
+import { getBookings } from '@/lib/db.admin';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 
 export const dynamic = 'force-dynamic';

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSettings, getBookings } from '@/lib/db';
+import { getSettings, getBookings } from '@/lib/db.admin';
 import { calculateEgpSettlement } from '@/lib/currency';
 
 export const dynamic = 'force-dynamic';

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getPartners, addPartner, updatePartner, deletePartner } from '@/lib/db';
+import { getPartners, addPartner, updatePartner, deletePartner } from '@/lib/db.admin';
 import { isAdminRequest } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';

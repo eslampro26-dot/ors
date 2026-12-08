@@ -1,6 +1,6 @@
 
 import { NextResponse } from 'next/server';
-import { initializeDB } from '@/lib/db';
+import { initializeDB } from '@/lib/db.admin';
 import { isAdminRequest } from '@/lib/auth';
 
 /**

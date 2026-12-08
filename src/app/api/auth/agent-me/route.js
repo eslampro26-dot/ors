@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCookieFromRequest, verifyAgentToken } from '@/lib/auth';
-import { getAgentById, getAgentByUsername } from '@/lib/db';
+import { getAgentById, getAgentByUsername } from '@/lib/db.admin';
 
 /**
  * GET /api/auth/agent-me

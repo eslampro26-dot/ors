@@ -3,7 +3,7 @@
 // Replicates the checkout pricing formula against canonical catalog data
 // (trip/package documents + settings), so client-supplied amounts are never trusted.
 
-import { getAllTrips, getAllPackages, getSettings } from '@/lib/db.firebase';
+import { getAllTrips, getAllPackages, getSettings } from '@/lib/db.admin';
 import { getTripTiers } from '@/lib/data';
 import { calculateEgpSettlement } from '@/lib/currency';
 

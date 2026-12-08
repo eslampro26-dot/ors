@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAllTrips, updateTrip } from '@/lib/db';
+import { getAllTrips, updateTrip } from '@/lib/db.admin';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;

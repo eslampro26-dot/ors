@@ -381,14 +381,12 @@ export async function deletePackage(pkgId, id) {
 // -- AGENTS --
 export async function getAgents() {
   if (!isClient) return fbGetAgents();
-  if (isFirebaseConfigured()) return fbGetAgents();
+  // Agents contain credentials — always go through the admin-only API route
   return await apiCall('/api/agents') || DEFAULT_AGENTS;
 }
 
 export async function saveAgents(agents) {
   if (!isClient) return fbSaveAgents(agents);
-  if (isFirebaseConfigured()) return fbSaveAgents(agents);
-  // We will call the PUT api/agents for updating statuses, but we also support bulk save
   const res = await apiCall('/api/agents', 'PUT', { bulk: true, agents });
   return res ? res.success : false;
 }
@@ -425,7 +423,7 @@ export async function deleteAgent(id) {
 // -- BOOKINGS --
 export async function getBookings() {
   if (!isClient) return fbGetBookings();
-  if (isFirebaseConfigured()) return fbGetBookings();
+  // Bookings contain customer PII — always go through the admin-only API route
   return await apiCall('/api/bookings') || DEFAULT_BOOKINGS;
 }
 
