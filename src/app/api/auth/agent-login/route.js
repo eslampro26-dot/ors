@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAgentByUsername } from '@/lib/db.admin';
+import { getAgentByUsername, updateAgent } from '@/lib/db.admin';
 import { generateAgentToken, buildAgentCookieHeader } from '@/lib/auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 
@@ -54,7 +54,6 @@ export async function POST(request) {
       // Auto-upgrade to bcrypt hash for next login
       if (passwordMatch) {
         try {
-          const { updateAgent } = await import('@/lib/db.firebase');
           const salt = await bcrypt.genSalt(10);
           const hashed = await bcrypt.hash(password, salt);
           await updateAgent(agent.id, { password: hashed });

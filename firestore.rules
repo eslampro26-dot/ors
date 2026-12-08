@@ -1,47 +1,26 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // 1. Trips & Packages: Publicly readable from browser, writes via server API
+
+    // Public catalog reads only — the browser reads trips/packages directly
+    // for city/package pages, RSS and sitemap. ALL writes go through the
+    // server-side API routes using the Firebase Admin SDK, which bypasses
+    // these rules entirely.
     match /trips/{document=**} {
       allow read: if true;
-      allow write: if true;
+      allow write: if false;
     }
     match /packages/{document=**} {
       allow read: if true;
-      allow write: if true;
+      allow write: if false;
     }
-    
-    // 2. Reviews: Publicly readable, writes allowed (rate-limited via server)
-    match /reviews/{document=**} {
-      allow read: if true;
-      allow write: if true;
-    }
-    
-    // 3. Settings & Social Media: Publicly readable, writes allowed via API
-    match /settings/{document=**} {
-      allow read: if true;
-      allow write: if true;
-    }
-    match /social_media/{document=**} {
-      allow read: if true;
-      allow write: if true;
-    }
-    
-    // 4. Agents, Bookings, Promo Codes: server-side API endpoints only
-    match /bookings/{document=**} {
-      allow read, write: if true;
-    }
-    match /agents/{document=**} {
-      allow read, write: if true;
-    }
-    match /promo_codes/{document=**} {
-      allow read, write: if true;
-    }
-    
-    // 5. Meta initialization document
-    match /_meta/{document=**} {
-      allow read, write: if true;
+
+    // Everything else is server-only: bookings, agents, promo_codes,
+    // reviews, serviceReviews, settings, social_media, bank_accounts,
+    // partners, system_backups, rate_limits, _meta.
+    // The Admin SDK ignores these rules; no client may read or write them.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
