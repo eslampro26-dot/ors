@@ -1,13 +1,18 @@
 import { NextResponse } from 'next/server';
-import { getBookings, addBooking, updateBookingStatus, deleteBooking } from '@/lib/db';
+import { getBookings, addBooking, updateBookingStatus, deleteBooking, validatePromoCode } from '@/lib/db';
 import { updateBookingCommissionPayout } from '@/lib/db.firebase';
-import { getCookieFromRequest, verifyAgentToken } from '@/lib/auth';
+import { getCookieFromRequest, verifyAgentToken, isAdminRequest } from '@/lib/auth';
 import { sendBookingEmailServer } from '@/lib/serverEmail';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
+import { computeBookingQuote, computeEgpSettlement } from '@/lib/serverPricing';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
   try {
+    if (!isAdminRequest(request)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const bookings = await getBookings();
     return NextResponse.json(bookings);
   } catch (e) {
@@ -15,31 +20,184 @@ export async function GET(request) {
   }
 }
 
+const round2 = (n) => Math.round(n * 100) / 100;
+const toNonNeg = (v, fallback = 0) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+};
+const toCount = (v, fallback = 0, max = 50) => {
+  const n = Math.floor(toNonNeg(v, fallback));
+  return Math.min(n, max);
+};
+
+// Fields a public caller must never control — recomputed or stripped server-side
+const STRIP_FIELDS = [
+  'commissionAmount', 'serviceCommissionAmount', 'commissionPayoutStatus',
+  'agentId', 'agentName', 'discountAmount', 'finalAmount', 'originalAmount',
+  'totalPrice', 'amount', 'status', 'paymentStatus', 'approved', 'role', 'isAdmin',
+  // client-computed settlement/currency fields — recomputed below
+  'original_amount', 'final_egp_amount', 'applied_exchange_rate',
+  'original_currency', 'settlement_currency', 'convertedTotal', 'egpAmount',
+];
+
 export async function POST(request) {
   try {
-    const body = await request.json();
+    // Rate limit: booking creation is the money path — 10/hour per IP
+    const ip = getClientIp(request);
+    const rateCheck = await checkRateLimit(ip, 'create_booking', 10, 60 * 60 * 1000);
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { error: 'Too many booking attempts. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(rateCheck.retryAfter) } }
+      );
+    }
 
-    // If an agent session cookie is present, attribute booking to that agent
-    const token = getCookieFromRequest(request, 'agent_session');
-    if (token) {
-      const agentPayload = verifyAgentToken(token);
-      if (agentPayload && !body.agentId) {
-        body.agentId = agentPayload.id;
-        body.agentName = agentPayload.name || body.agentName;
-      }
+    const body = await request.json();
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid booking data.' }, { status: 400 });
     }
 
     if (!body.customer || !body.service) {
       return NextResponse.json({ error: 'بيانات الحجز ناقصة.' }, { status: 400 });
     }
 
-    const finalAmount = Number(body.finalAmount);
-    if (isNaN(finalAmount) || finalAmount < 0) {
-      return NextResponse.json({ error: 'قيمة الحجز غير صحيحة.' }, { status: 400 });
+    // Require a reachable contact
+    const email = String(body.email || body.customerEmail || '').trim();
+    const phone = String(body.phone || '').trim();
+    if (!email && !phone) {
+      return NextResponse.json({ error: 'يرجى إدخال البريد الإلكتروني أو رقم الهاتف.' }, { status: 400 });
     }
-    body.finalAmount = finalAmount;
 
-    const result = await addBooking(body);
+    // --- Server-side catalog price recomputation (client amounts ignored) ---
+    const travelers = Math.max(1, toCount(body.travelers ?? body.adults, 1));
+    const children = toCount(body.children, 0);
+    const infants = toCount(body.infants, 0);
+
+    const quote = await computeBookingQuote({
+      itemId: body.itemId || body.tripId,
+      itemType: body.itemType || body.type,
+      tier: body.tier,
+      itemTier: body.itemTier,
+      category: body.category,
+      occupancy: body.occupancy,
+      nights: body.nights,
+      travelers,
+      children,
+      infants,
+      extrasDetails: body.extrasDetails,
+    });
+
+    if (!quote.ok) {
+      return NextResponse.json({ error: quote.error || 'Unable to verify booking price.' }, { status: 400 });
+    }
+
+    // Canonical pre-discount amount in EUR — never the client-supplied value
+    const originalAmount = quote.originalAmount;
+    const isHotel = quote.isHotel;
+
+    // Promo code: re-validate server-side and recompute the discount
+    let discountAmount = 0;
+    let promoAgentId = null;
+    let promoAgentName = null;
+    const promoCode = String(body.promoCode || '').trim().toUpperCase();
+    if (promoCode) {
+      const val = await validatePromoCode(promoCode);
+      if (!val || !val.isValid) {
+        return NextResponse.json({ error: val?.reason || 'كود الخصم غير صحيح!' }, { status: 400 });
+      }
+      const v = toNonNeg(val.discountValue, 0);
+      discountAmount = val.discountType === 'percentage'
+        ? originalAmount * (v / 100)
+        : v * (isHotel ? 1 : travelers);
+      discountAmount = round2(Math.min(originalAmount, Math.max(0, discountAmount)));
+      promoAgentId = val.agentId || null;
+      promoAgentName = val.agentName || null;
+    }
+
+    const afterDiscount = round2(originalAmount - discountAmount);
+    const hotelVariant = round2(afterDiscount * 1.14);
+
+    // finalAmount is always computed here in EUR. The 14% hotel-tax variant is
+    // applied for verified hotel bookings; the client figure is never trusted.
+    const finalAmount = isHotel ? hotelVariant : afterDiscount;
+
+    // Never silently charge more than the customer saw: if the server-recomputed
+    // total exceeds the client-displayed EUR total, reject and show the new price.
+    const clientTotalEur = toNonNeg(body.clientTotalEur);
+    if (clientTotalEur > 0 && finalAmount > clientTotalEur + 0.02) {
+      return NextResponse.json({
+        error: `The price has changed to €${finalAmount.toFixed(2)}. Please review the new total and try again.`,
+        code: 'PRICE_CHANGED',
+        newTotal: finalAmount,
+        currency: 'EUR',
+      }, { status: 409 });
+    }
+
+    // --- Agent attribution: session cookie or resolved promo only, never client-supplied ---
+    let agentId = null;
+    let agentName = null;
+    const token = getCookieFromRequest(request, 'agent_session');
+    if (token) {
+      const agentPayload = verifyAgentToken(token);
+      if (agentPayload) {
+        agentId = agentPayload.id;
+        agentName = agentPayload.name || agentPayload.username || null;
+      }
+    }
+    if (!agentId && promoAgentId) {
+      agentId = promoAgentId;
+      agentName = promoAgentName;
+    }
+
+    // --- Rebuild a clean booking object ---
+    const clean = {};
+    for (const [k, v] of Object.entries(body)) {
+      if (!STRIP_FIELDS.includes(k)) clean[k] = v;
+    }
+    clean.customer = String(body.customer).slice(0, 200);
+    clean.email = email.slice(0, 200);
+    clean.phone = phone.slice(0, 50);
+    clean.service = String(body.service).slice(0, 300);
+    clean.travelers = travelers;
+    clean.children = children;
+    clean.infants = infants;
+    clean.originalAmount = originalAmount;
+    clean.discountAmount = discountAmount;
+    clean.finalAmount = finalAmount;
+    clean.promoCode = promoCode || '';
+    clean.agentId = agentId;
+    clean.agentName = agentName || '';
+    clean.status = typeof body.status === 'string' && body.status.length <= 60
+      ? body.status
+      : 'pending';
+
+    // Canonical currency fields — EUR base, EGP settlement computed server-side
+    const settlement = computeEgpSettlement(finalAmount);
+    clean.originalAmount = originalAmount;
+    clean.discountAmount = discountAmount;
+    clean.finalAmount = finalAmount;
+    clean.currency = 'EUR';
+    clean.priceCurrency = 'EUR';
+    clean.original_currency = 'EUR';
+    clean.original_amount = originalAmount;
+    clean.settlement_currency = 'EGP';
+    clean.final_egp_amount = settlement.egpAmount;
+    clean.applied_exchange_rate = settlement.appliedRate;
+    clean.itemId = String(body.itemId || body.tripId || '');
+    clean.itemType = quote.isHotel ? 'hotel' : (body.itemType || 'trip');
+    clean.tier = body.tier ? String(body.tier) : '';
+    clean.category = body.category ? String(body.category) : '';
+    clean.priceBreakdown = quote.breakdown || null;
+
+    // Reject client-chosen IDs that would overwrite an existing booking
+    if (clean.id) {
+      const existing = await getBookings().catch(() => []);
+      if ((existing || []).some(b => String(b.id) === String(clean.id))) {
+        return NextResponse.json({ error: 'Booking reference already exists.' }, { status: 409 });
+      }
+    }
+
+    const result = await addBooking(clean);
     if (!result) {
       return NextResponse.json({ error: 'Failed to add booking' }, { status: 500 });
     }
@@ -52,6 +210,9 @@ export async function POST(request) {
 
 export async function PUT(request) {
   try {
+    if (!isAdminRequest(request)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const { id, status, sendEmail, commissionPayoutStatus } = await request.json();
     if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
 
@@ -94,6 +255,9 @@ export async function PUT(request) {
 
 export async function DELETE(request) {
   try {
+    if (!isAdminRequest(request)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const { id } = await request.json();
     if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
     const result = await deleteBooking(id);

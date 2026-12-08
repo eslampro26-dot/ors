@@ -40,7 +40,7 @@ export async function POST(request) {
             txId: tranRef || matchedBooking.txId,
             serviceName: matchedBooking.service || matchedBooking.serviceName,
             customerName: matchedBooking.customer || matchedBooking.customerName,
-            finalAmount: verification.amount || matchedBooking.finalAmount
+            finalAmount: matchedBooking.finalAmount
           });
         }
       } catch (emailErr) {

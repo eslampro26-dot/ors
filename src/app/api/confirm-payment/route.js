@@ -7,11 +7,9 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request) {
   try {
-    // Verify admin authorization
+    // Admin-only, fail closed: a missing or invalid admin_session cookie is always rejected
     const adminToken = getCookieFromRequest(request, 'admin_session');
-    const isDev = process.env.NODE_ENV === 'development';
-    
-    if (!isDev && adminToken && !verifyAdminToken(adminToken)) {
+    if (!verifyAdminToken(adminToken)) {
       return NextResponse.json({ error: 'Unauthorized. Admin access required.' }, { status: 401 });
     }
 

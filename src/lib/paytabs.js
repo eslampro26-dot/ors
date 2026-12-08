@@ -49,8 +49,10 @@ export async function createPaytabsPayment(paymentData) {
 export async function verifyPaytabsPayment(callbackData) {
   try {
     const settings = await getSettings();
-    const serverKey = settings?.paytabsServerKey || '';
-    const paytabsApiUrl = settings?.paytabsApiUrl || 'https://secure.paytabs.com/payment/request';
+    // Secrets come from server-only env vars first; the settings document
+    // is only a transition fallback until secrets are migrated to env.
+    const serverKey = process.env.PAYTABS_SERVER_KEY || settings?.paytabsServerKey || '';
+    const paytabsApiUrl = process.env.PAYTABS_API_URL || settings?.paytabsApiUrl || 'https://secure.paytabs.com/payment/request';
     const verifyUrl = paytabsApiUrl.replace('/payment/request', '/payment/query');
     
     if (!serverKey) {
@@ -64,7 +66,7 @@ export async function verifyPaytabsPayment(callbackData) {
         'Authorization': serverKey
       },
       body: JSON.stringify({
-        profile_id: settings?.paytabsProfileId,
+        profile_id: process.env.PAYTABS_PROFILE_ID || settings?.paytabsProfileId,
         tran_ref: callbackData.tran_ref
       })
     });

@@ -9,9 +9,9 @@ export async function POST(request) {
     // Read from Firebase directly — never trust what comes from the browser
     const settings = await getSettings();
 
-    const profileId = settings?.paytabsProfileId || '';
-    const serverKey = settings?.paytabsServerKey || '';
-    const savedApiUrl = settings?.paytabsApiUrl || '';
+    const profileId = process.env.PAYTABS_PROFILE_ID || settings?.paytabsProfileId || '';
+    const serverKey = process.env.PAYTABS_SERVER_KEY || settings?.paytabsServerKey || '';
+    const savedApiUrl = process.env.PAYTABS_API_URL || settings?.paytabsApiUrl || '';
 
     if (!profileId || !serverKey) {
       return NextResponse.json({

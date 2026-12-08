@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 
 export const dynamic = 'force-dynamic';
+
+const MAX_TEXT_LENGTH = 5000;
 
 const LANG_MAP = {
   en: 'en',
@@ -73,11 +76,25 @@ async function translateChunk(text, targetCode) {
 export async function POST(request) {
   let originalText = '';
   try {
+    // Rate limit: this proxies a free translation endpoint — cap abuse
+    const ip = getClientIp(request);
+    const rateCheck = await checkRateLimit(ip, 'translate', 60, 60 * 60 * 1000);
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { error: 'Too many translation requests. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(rateCheck.retryAfter) } }
+      );
+    }
+
     const { text, to } = await request.json();
     originalText = text || '';
-    
+
     if (!text || typeof text !== 'string' || !text.trim()) {
       return NextResponse.json({ translatedText: '' });
+    }
+
+    if (text.length > MAX_TEXT_LENGTH) {
+      return NextResponse.json({ error: 'Text too long' }, { status: 400 });
     }
     
     const target = (to && to !== 'ar') ? to : 'en';

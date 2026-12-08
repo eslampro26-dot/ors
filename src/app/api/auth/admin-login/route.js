@@ -47,6 +47,14 @@ export async function POST(request) {
       );
     }
 
+    // Fail closed with a clean 401 if session signing is not configured
+    if (!process.env.API_SECRET_TOKEN) {
+      return NextResponse.json(
+        { error: 'Authentication is not configured.' },
+        { status: 401 }
+      );
+    }
+
     // Generate a signed session token
     const token = generateAdminToken();
 

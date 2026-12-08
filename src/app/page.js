@@ -271,7 +271,7 @@ export default function Home() {
           id: `pkgitem-${pkg.id}-${it.id}`,
           title: (locale === 'ar' ? (it.titleAr || it.titleEn) : (it.titleEn || it.titleAr)) || '',
           type: stripType.package,
-          url: `/checkout?pkgId=${pkg.id}&itemId=${it.id}&price=${it.price || 199}&titleAr=${encodeURIComponent(it.titleAr || '')}&titleEn=${encodeURIComponent(it.titleEn || '')}`,
+          url: `/checkout?pkgId=${pkg.id}&itemId=${it.id}&price=${it.price || 199}&type=${pkg.id === 'relaxation' ? 'hotel' : 'trip'}&category=${pkg.id === 'relaxation' ? 'hotels' : ''}&titleAr=${encodeURIComponent(it.titleAr || '')}&titleEn=${encodeURIComponent(it.titleEn || '')}`,
           image: it.image || (Array.isArray(it.images) && it.images[0]) || PACKAGE_IMAGES[pkg.id] || FALLBACK_IMG,
           price: it.price || null,
           meta: it.hotelRating ? `★ ${it.hotelRating}` : (it.hotelCity || ''),
@@ -436,9 +436,9 @@ export default function Home() {
         if (savedPhone) setWhatsapp(savedPhone);
 
         try {
-          // Load settings for emergency phone and destinations
-          const { getSettings } = require('@/lib/db');
-          const settings = await getSettings();
+          // Load public settings projection for emergency phone and destinations
+          const settingsRes = await fetch('/api/settings', { cache: 'no-store' });
+          const settings = settingsRes.ok ? await settingsRes.json() : {};
           if (settings?.emergencyPhone) {
             setEmergencyPhone(settings.emergencyPhone);
           }

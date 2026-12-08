@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSettings } from '@/lib/db';
+import { getSettings, getBookings } from '@/lib/db';
 import { calculateEgpSettlement } from '@/lib/currency';
 
 export const dynamic = 'force-dynamic';
@@ -10,9 +10,9 @@ export async function POST(request) {
     const paymentData = await request.json();
     const settings = await getSettings();
 
-    const profileId = settings?.paytabsProfileId || '';
-    const serverKey = settings?.paytabsServerKey || '';
-    const paytabsApiUrl = settings?.paytabsApiUrl || 'https://secure-egypt.paytabs.com/payment/request';
+    const profileId = process.env.PAYTABS_PROFILE_ID || settings?.paytabsProfileId || '';
+    const serverKey = process.env.PAYTABS_SERVER_KEY || settings?.paytabsServerKey || '';
+    const paytabsApiUrl = process.env.PAYTABS_API_URL || settings?.paytabsApiUrl || 'https://secure-egypt.paytabs.com/payment/request';
     const paytabsEnabled = settings?.paytabsEnabled === true || settings?.paytabsEnabled === 'true';
 
     if (!paytabsEnabled) {
@@ -33,27 +33,44 @@ export async function POST(request) {
     const cleanServerKey = String(serverKey).trim();
     const primaryUrl = paytabsApiUrl || 'https://secure-egypt.paytabs.com/payment/request';
 
-    // 1. Currency Conversion & Strict EGP Settlement Enforcement
-    // Egyptian banking regulations strictly require EGP settlement for PayTabs Egypt
-    const incomingCurrency = (paymentData.originalCurrency || paymentData.currency || 'EGP').toUpperCase();
-    const incomingAmount = parseFloat(paymentData.originalAmount || paymentData.amount) || 0;
+    // --- Bind the charge to a server-created booking; client amounts are never trusted ---
+    const orderId = String(paymentData.orderId || paymentData.cart_id || '').trim();
+    if (!orderId) {
+      return NextResponse.json({ success: false, error: 'Missing order reference.' }, { status: 400 });
+    }
+    const bookings = await getBookings().catch(() => []);
+    const booking = (bookings || []).find(b => String(b.id) === orderId || String(b.txId) === orderId);
+    if (!booking) {
+      return NextResponse.json({ success: false, error: 'Booking not found for this order.' }, { status: 400 });
+    }
 
+    // 1. Currency Conversion & Strict EGP Settlement Enforcement
+    // The charged amount ALWAYS comes from the booking record (server-recomputed).
     let finalEgpAmount = 0;
     let appliedRate = 1.0;
+    let incomingAmount = 0;
+    let incomingCurrency = 'EUR';
 
-    if (paymentData.finalEgpAmount && Number(paymentData.finalEgpAmount) > 0) {
-      // Amount already pre-converted by frontend exchange rate engine
-      finalEgpAmount = Math.round(Number(paymentData.finalEgpAmount));
-      appliedRate = Number(paymentData.appliedExchangeRate) || 1.0;
-    } else if (incomingCurrency === 'EGP') {
-      finalEgpAmount = Math.round(incomingAmount);
-      appliedRate = 1.0;
-    } else {
-      // Convert foreign currency to EGP using central bank rates
-      const settlement = calculateEgpSettlement(incomingAmount, incomingCurrency);
+    const serverEgp = Number(booking.final_egp_amount);
+    const serverFinalEur = Number(booking.finalAmount);
+    if (Number.isFinite(serverEgp) && serverEgp > 0) {
+      finalEgpAmount = Math.round(serverEgp);
+      appliedRate = Number(booking.applied_exchange_rate) || 1.0;
+      incomingAmount = Number(booking.original_amount ?? booking.originalAmount) || 0;
+      incomingCurrency = String(booking.original_currency || booking.currency || 'EUR').toUpperCase();
+    } else if (Number.isFinite(serverFinalEur) && serverFinalEur > 0) {
+      const settlement = calculateEgpSettlement(serverFinalEur, 'EUR');
       finalEgpAmount = settlement.egpAmount;
       appliedRate = settlement.appliedRate;
+      incomingAmount = Number(booking.originalAmount) || serverFinalEur;
+      incomingCurrency = 'EUR';
+    } else {
+      return NextResponse.json({ success: false, error: 'Booking has no payable amount.' }, { status: 400 });
     }
+
+    // Constrain redirect targets to this origin (no open redirects)
+    const origin = request.nextUrl.origin;
+    const safeUrl = (u, fallback) => (typeof u === 'string' && u.startsWith(origin)) ? u : fallback;
 
     // 2. Audit Trail Description
     const baseDesc = paymentData.productName || 'ORLUXUS Travel Excursion';
@@ -72,13 +89,13 @@ export async function POST(request) {
       cart_amount: finalEgpAmount,
       tran_currency: 'EGP',
       tran_total: finalEgpAmount,
-      callback: paymentData.callbackUrl || `${request.nextUrl.origin}/api/paytabs/callback`,
-      return: paymentData.successUrl || `${request.nextUrl.origin}/booking-confirmation`,
+      callback: safeUrl(paymentData.callbackUrl, `${origin}/api/paytabs/callback`),
+      return: safeUrl(paymentData.successUrl, `${origin}/booking-confirmation`),
       return_auth: 'signed',
       customer_details: {
-        name: paymentData.customerName || 'Valued Guest',
-        email: paymentData.customerEmail || 'guest@orluxus.com',
-        phone: paymentData.customerPhone || '+20100000000',
+        name: booking.customer || paymentData.customerName || 'Valued Guest',
+        email: booking.email || paymentData.customerEmail || 'guest@orluxus.com',
+        phone: booking.phone || paymentData.customerPhone || '+20100000000',
         street1: 'Touristic Area',
         city: paymentData.city || 'Cairo',
         state: 'Cairo',
@@ -86,9 +103,9 @@ export async function POST(request) {
         zip: '11511'
       },
       shipping_details: {
-        name: paymentData.customerName || 'Valued Guest',
-        email: paymentData.customerEmail || 'guest@orluxus.com',
-        phone: paymentData.customerPhone || '+20100000000',
+        name: booking.customer || paymentData.customerName || 'Valued Guest',
+        email: booking.email || paymentData.customerEmail || 'guest@orluxus.com',
+        phone: booking.phone || paymentData.customerPhone || '+20100000000',
         street1: 'Touristic Area',
         city: paymentData.city || 'Cairo',
         state: 'Cairo',

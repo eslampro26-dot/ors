@@ -63,6 +63,16 @@ async function fetchTranslation(text, fromCode, toCode, timeoutMs = 8000) {
 
 export async function POST(request) {
   try {
+    const { checkRateLimit, getClientIp } = await import('@/lib/rate-limiter');
+    const ip = getClientIp(request);
+    const rateCheck = await checkRateLimit(ip, 'auto_translate', 30, 60 * 60 * 1000);
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { error: 'Too many translation requests. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(rateCheck.retryAfter) } }
+      );
+    }
+
     const body = await request.json();
     const { text, sourceLang, targetLangs } = body;
 

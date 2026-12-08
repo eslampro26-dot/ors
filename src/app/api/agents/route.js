@@ -1,15 +1,21 @@
 import { NextResponse } from 'next/server';
 import { getAgents, addAgent, updateAgent, deleteAgent, saveAgents, getPromoCodes } from '@/lib/db';
+import { isAdminRequest } from '@/lib/auth';
 
 /**
- * Agents API
+ * Agents API — admin-only on every method.
  * Enforces strict uniqueness on username, password, and promoCodes.
  */
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+function unauthorized() {
+  return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+}
+
+export async function GET(request) {
   try {
+    if (!isAdminRequest(request)) return unauthorized();
     const agents = await getAgents();
     const safe = agents.map(({ password, ...rest }) => rest);
     return NextResponse.json(safe);
@@ -62,6 +68,7 @@ async function checkAgentDuplicates(body, excludeId = null) {
 
 export async function POST(request) {
   try {
+    if (!isAdminRequest(request)) return unauthorized();
     const body = await request.json();
     if (!body.name || !body.username || !body.email) {
       return NextResponse.json({ error: 'Missing required fields (name, username, email).' }, { status: 400 });
@@ -85,6 +92,7 @@ export async function POST(request) {
 
 export async function PUT(request) {
   try {
+    if (!isAdminRequest(request)) return unauthorized();
     const body = await request.json();
     if (body.bulk && Array.isArray(body.agents)) {
       const result = await saveAgents(body.agents);
@@ -107,6 +115,7 @@ export async function PUT(request) {
 
 export async function DELETE(request) {
   try {
+    if (!isAdminRequest(request)) return unauthorized();
     const { id } = await request.json();
     if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
     const result = await deleteAgent(id);

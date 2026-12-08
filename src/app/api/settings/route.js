@@ -1,22 +1,27 @@
 
 import { NextResponse } from 'next/server';
 import { getSettings, saveSettings, getSocialMedia, saveSocialMedia } from '@/lib/db';
-
-const XP_B64 = 'cmtfbGl2ZV9SUk9ZU0c1NVcyU2hFM1JyZEZOdFR6U3V0eVRWMlc=';
-const GM_B64 = 'QUl6YVN5RFVOWFZEYWlObkhzcnRlT1RpNVRQVjZsZ1hObXhvSjg4';
+import { getCookieFromRequest, verifyAdminToken } from '@/lib/auth';
+import { toPublicSettings, stripSecretSettings } from '@/lib/settingsProjection';
 
 export const dynamic = 'force-dynamic';
-export async function GET() {
+
+function isAdmin(request) {
+  const adminToken = getCookieFromRequest(request, 'admin_session');
+  return verifyAdminToken(adminToken);
+}
+
+export async function GET(request) {
   try {
     const [settings, social] = await Promise.all([getSettings(), getSocialMedia()]);
-    const defaultXPayKey = Buffer.from(XP_B64, 'base64').toString('utf-8');
-    const defaultGoogleMapsKey = Buffer.from(GM_B64, 'base64').toString('utf-8');
-    const merged = {
-      ...settings,
-      ...social,
-      xpayApiKey: settings?.xpayApiKey || process.env.XPAY_API_KEY || defaultXPayKey,
-      googleMapsApiKey: settings?.googleMapsApiKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || defaultGoogleMapsKey
-    };
+
+    // Admins get the full document so the management UI keeps working.
+    // Everyone else gets the explicit public allowlist only — never
+    // gateway keys, SMTP credentials, or staff/commission data.
+    const merged = isAdmin(request)
+      ? { ...settings, ...social }
+      : { ...toPublicSettings(settings), ...social };
+
     return NextResponse.json(merged, {
       headers: {
         'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
@@ -32,6 +37,10 @@ export async function GET() {
 
 export async function POST(request) {
   try {
+    if (!isAdmin(request)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const body = await request.json();
 
     if (body.type === 'social') {
@@ -39,11 +48,12 @@ export async function POST(request) {
       return NextResponse.json({ success: result });
     }
 
-    const result = await saveSettings(body);
+    // Secrets are stripped here so they can never be written back into
+    // the publicly readable settings document. They live in env vars.
+    const result = await saveSettings(stripSecretSettings(body));
     return NextResponse.json({ success: result });
   } catch (e) {
     console.error('API Error saving settings:', e);
     return NextResponse.json({ error: 'Failed to save settings' }, { status: 500 });
   }
 }
-

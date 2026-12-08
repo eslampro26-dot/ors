@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getTrips, getAllTrips, addTrip, updateTrip, deleteTrip } from '@/lib/db';
+import { isAdminRequest } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,6 +38,9 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    if (!isAdminRequest(request)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const { slug, category, ...tripData } = await request.json();
     if (!slug || !category) {
       return NextResponse.json({ error: 'Missing slug or category' }, { status: 400 });
@@ -61,6 +65,9 @@ export async function POST(request) {
 
 export async function PUT(request) {
   try {
+    if (!isAdminRequest(request)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const body = await request.json();
     const { id, slug, category } = body;
     if (!id) {
@@ -89,6 +96,9 @@ export async function PUT(request) {
 
 export async function DELETE(request) {
   try {
+    if (!isAdminRequest(request)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const { slug, category, id } = await request.json();
     if (!slug || !category || !id) {
       return NextResponse.json({ error: 'Missing slug, category, or trip ID' }, { status: 400 });

@@ -289,7 +289,7 @@ export default function AdminBookings() {
 
     // Always use English & EGP for official printed invoice
     const isAr = false;
-    const isBookingAlreadyEgp = booking.currency === 'EGP' || booking.currency === 'ج.م' || booking.settlement_currency === 'EGP';
+    const isBookingAlreadyEgp = booking.currency === 'EGP' || booking.currency === 'ج.م';
     const egpRate = Number(booking.applied_exchange_rate) || 53.5;
     const toEgp = (val) => {
       const n = Number(val || 0);

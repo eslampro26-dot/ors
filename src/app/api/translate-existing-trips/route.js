@@ -93,6 +93,10 @@ async function translateSingleTrip(trip, sourceLang = 'en') {
 
 export async function POST(request) {
   try {
+    const { isAdminRequest } = await import('@/lib/auth');
+    if (!isAdminRequest(request)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const body = await request.json();
     const { trip, sourceLang = 'en', action } = body;
 

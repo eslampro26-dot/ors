@@ -1,0 +1,231 @@
+// Server-side price computation for bookings.
+// Server-only: never import this from client components.
+// Replicates the checkout pricing formula against canonical catalog data
+// (trip/package documents + settings), so client-supplied amounts are never trusted.
+
+import { getAllTrips, getAllPackages, getSettings } from '@/lib/db.firebase';
+import { getTripTiers } from '@/lib/data';
+import { calculateEgpSettlement } from '@/lib/currency';
+
+const toNum = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+
+const round2 = (n) => Math.round(n * 100) / 100;
+
+// Mirrors the fallback addon catalog in checkout/page.js
+const DEFAULT_CHECKOUT_ADDONS = [
+  { id: 'guide', price: 25, unit: 'booking' },
+  { id: 'lunch', price: 15, unit: 'person' },
+  { id: 'transfer', price: 30, unit: 'booking' },
+  { id: 'photos', price: 20, unit: 'booking' },
+  { id: 'vip', price: 55, unit: 'booking' },
+];
+
+function isPerPersonAddon(addon) {
+  const isTransfer = addon.id === 'transfer'
+    || String(addon.nameEn || '').toLowerCase().includes('transfer')
+    || String(addon.nameAr || '').includes('انتقال');
+  if (isTransfer) return false;
+  return addon.unit === 'person'
+    || String(addon.nameEn || '').toLowerCase().includes('/ person')
+    || String(addon.nameAr || '').includes('للفرد')
+    || addon.id === 'lunch';
+}
+
+function computeExtrasTotal(extrasDetails, addons, travelers) {
+  if (!Array.isArray(extrasDetails) || extrasDetails.length === 0) return 0;
+  let total = 0;
+  for (const detail of extrasDetails) {
+    const addon = addons.find(a => String(a.id) === String(detail?.id));
+    if (!addon) continue; // unknown addon ids contribute nothing — cannot inflate price
+    const rate = toNum(addon.price);
+    total += isPerPersonAddon(addon) ? rate * travelers : rate;
+  }
+  return total;
+}
+
+/**
+ * Resolve a catalog item (trip or package/hotel) by its public id.
+ * @returns {Promise<{item: object|null, collection: 'trips'|'packages'|null}>}
+ */
+async function resolveItem(itemId) {
+  const idStr = String(itemId || '');
+  if (!idStr) return { item: null, collection: null };
+
+  const [trips, packages] = await Promise.all([getAllTrips(), getAllPackages()]);
+
+  const trip = trips.find(t => String(t.id) === idStr);
+  if (trip) return { item: trip, collection: 'trips' };
+
+  const pkg = packages.find(p => String(p.id) === idStr || String(p.firestoreDocId) === idStr);
+  if (pkg) return { item: pkg, collection: 'packages' };
+
+  return { item: null, collection: null };
+}
+
+/**
+ * Compute the canonical pre-discount amount (EUR) for a booking.
+ *
+ * @param {object} input
+ * @param {string} input.itemId        - trip id or package/hotel item id (required)
+ * @param {string} [input.itemType]    - 'trip' | 'hotel' | 'package'
+ * @param {string} [input.tier]        - tier id for trips, room id for hotels
+ * @param {string} [input.itemTier]    - package tier id for hotels (economy/business/vip)
+ * @param {string} [input.category]    - catalog category for settings price lookups
+ * @param {string} [input.occupancy]   - hotel: single|double|triple
+ * @param {number} [input.nights]      - hotel: number of nights
+ * @param {number} [input.travelers]
+ * @param {number} [input.children]
+ * @param {number} [input.infants]
+ * @param {Array}  [input.extrasDetails]- [{id}] selected add-ons
+ * @returns {Promise<{ok: boolean, error?: string, isHotel?: boolean,
+ *   originalAmount?: number, basePrice?: number, breakdown?: object}>}
+ */
+export async function computeBookingQuote(input = {}) {
+  const itemId = String(input.itemId || '').trim();
+  if (!itemId) {
+    return { ok: false, error: 'Missing item reference for price verification.' };
+  }
+
+  const [{ item, collection }, settings] = await Promise.all([
+    resolveItem(itemId),
+    getSettings(),
+  ]);
+
+  if (!item) {
+    return { ok: false, error: 'Booking item not found.' };
+  }
+
+  const travelers = Math.max(1, Math.floor(toNum(input.travelers)) || 1);
+  const children = Math.max(0, Math.floor(toNum(input.children)));
+  const infants = Math.max(0, Math.floor(toNum(input.infants)));
+  const tierId = String(input.tier || 'economy');
+  const itemTierId = String(input.itemTier || tierId);
+  const category = String(input.category || '');
+  const occupancy = String(input.occupancy || 'double').toLowerCase();
+  const nights = Math.max(1, Math.floor(toNum(input.nights)) || 1);
+
+  const addons = (settings?.checkoutAddons?.length ? settings.checkoutAddons : DEFAULT_CHECKOUT_ADDONS);
+  const extrasTotal = computeExtrasTotal(input.extrasDetails, addons, travelers);
+
+  const isHotel = input.itemType === 'hotel'
+    || category === 'hotels'
+    || (collection === 'packages' && (
+      (Array.isArray(item.hotelRooms) && item.hotelRooms.length > 0)
+      || toNum(item.hotelDiscount) > 0
+      || toNum(item.pricePerNight) > 0
+    ));
+
+  const resolvedCategory = category || (collection === 'packages' ? 'packages' : '');
+
+  // ---- Per-person / child / infant prices (mirrors checkout/page.js) ----
+  const tiers = getTripTiers(item);
+  const activeTier = tiers.find(t => t.id === itemTierId) || tiers.find(t => t.id === tierId) || tiers[0];
+
+  let childPrice = toNum(activeTier?.childPrice ?? item.childPrice);
+  if (!childPrice && settings?.childPrices?.[resolvedCategory]?.[isHotel ? tierId : itemTierId] !== undefined) {
+    childPrice = toNum(settings.childPrices[resolvedCategory][isHotel ? tierId : itemTierId]);
+  }
+  let childPrice2 = toNum(activeTier?.childPrice2 ?? item.childPrice2);
+  if (!childPrice2) childPrice2 = childPrice;
+  let infantPrice = toNum(activeTier?.infantPrice ?? item.infantPrice);
+  if (!infantPrice && settings?.infantPrices?.[resolvedCategory]?.[isHotel ? tierId : itemTierId] !== undefined) {
+    infantPrice = toNum(settings.infantPrices[resolvedCategory][isHotel ? tierId : itemTierId]);
+  }
+
+  const childrenTotal = children <= 0
+    ? 0
+    : (children === 1 ? childPrice : childPrice + (childPrice2 * (children - 1)));
+  const infantsTotal = infantPrice * infants;
+
+  let basePrice = 0;
+  let adultsExtraTotal = 0;
+
+  if (isHotel) {
+    // ---- Hotel: room price per night x nights (mirrors packages/[id]/page.js) ----
+    const roomsList = (Array.isArray(item.hotelRooms) && item.hotelRooms.length > 0)
+      ? item.hotelRooms
+      : [{
+          id: 'standard',
+          priceSingle: toNum(activeTier?.price),
+          priceDouble: toNum(activeTier?.price) * 1.35,
+        }];
+    const activeRoom = roomsList.find(r => String(r.id) === tierId) || roomsList[0];
+
+    const roomNightlyPrice = occupancy === 'single'
+      ? (toNum(activeRoom?.priceSingle) || toNum(activeRoom?.priceDouble) || toNum(activeTier?.price) || 80)
+      : occupancy === 'triple'
+        ? (toNum(activeRoom?.priceTriple) || (toNum(activeRoom?.priceDouble) * 1.3) || (toNum(activeRoom?.priceSingle) * 1.7) || toNum(activeTier?.price) || 155)
+        : (toNum(activeRoom?.priceDouble) || (toNum(activeRoom?.priceSingle) * 1.35) || toNum(activeTier?.price) || 120);
+
+    const discountPercent = toNum(item.hotelDiscount);
+    const discountedNightly = discountPercent > 0
+      ? Math.round(roomNightlyPrice * (1 - discountPercent / 100))
+      : roomNightlyPrice;
+    basePrice = discountedNightly * nights;
+  } else {
+    // ---- Trip / package item: tiered per-person pricing ----
+    basePrice = toNum(activeTier?.price ?? item.price);
+    if (basePrice <= 0) {
+      return { ok: false, error: 'Item has no configured price.' };
+    }
+
+    const appParam = toNum(activeTier?.additionalPersonPrice ?? item.additionalPersonPrice);
+    const additionalPersonPrice = appParam > 0 ? appParam : basePrice;
+
+    // Settings fallback only when the tier/item carries no value at all
+    let appPrice = additionalPersonPrice;
+    if (appParam <= 0 && settings?.additionalPrices?.[resolvedCategory]?.[itemTierId] !== undefined) {
+      const configured = toNum(settings.additionalPrices[resolvedCategory][itemTierId]);
+      if (configured > 0) appPrice = configured;
+    }
+
+    const extraPersonTiers = Array.isArray(item.extraPersonTiers)
+      ? item.extraPersonTiers.map(toNum).filter(n => n >= 0)
+      : [];
+
+    for (let p = 2; p <= travelers; p++) {
+      if (p === 2) {
+        adultsExtraTotal += appPrice;
+      } else {
+        const tierIdx = p - 3;
+        const tierRate = extraPersonTiers[tierIdx] !== undefined
+          ? extraPersonTiers[tierIdx]
+          : (extraPersonTiers.length > 0 ? extraPersonTiers[extraPersonTiers.length - 1] : appPrice);
+        adultsExtraTotal += tierRate;
+      }
+    }
+  }
+
+  const originalAmount = isHotel
+    ? basePrice + childrenTotal + infantsTotal + extrasTotal
+    : (travelers <= 1
+        ? basePrice + childrenTotal + infantsTotal + extrasTotal
+        : basePrice + adultsExtraTotal + childrenTotal + infantsTotal + extrasTotal);
+
+  if (!Number.isFinite(originalAmount) || originalAmount <= 0) {
+    return { ok: false, error: 'Could not compute a valid price for this item.' };
+  }
+
+  return {
+    ok: true,
+    isHotel,
+    originalAmount: round2(originalAmount),
+    basePrice: round2(basePrice),
+    breakdown: {
+      travelers, children, infants, tierId, itemTierId, occupancy, nights,
+      childPrice: round2(childPrice), childPrice2: round2(childPrice2),
+      infantPrice: round2(infantPrice), extrasTotal: round2(extrasTotal),
+      adultsExtraTotal: round2(adultsExtraTotal),
+    },
+  };
+}
+
+/**
+ * Compute the EGP settlement for a canonical EUR amount (server-side rates).
+ */
+export function computeEgpSettlement(amountEur) {
+  return calculateEgpSettlement(toNum(amountEur), 'EUR');
+}

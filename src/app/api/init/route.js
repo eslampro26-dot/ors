@@ -1,14 +1,18 @@
 
 import { NextResponse } from 'next/server';
 import { initializeDB } from '@/lib/db';
+import { isAdminRequest } from '@/lib/auth';
 
 /**
  * GET /api/init
- * Public endpoint - seeds the database only if it's not already initialized.
+ * Admin-only — seeds the database only if it's not already initialized.
  * Safe to call multiple times (idempotent).
  */
 export const dynamic = 'force-dynamic';
-export async function GET() {
+export async function GET(request) {
+  if (!isAdminRequest(request)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     await initializeDB();
     return NextResponse.json({ success: true, message: 'Database ready' });
@@ -20,9 +24,12 @@ export async function GET() {
 
 /**
  * POST /api/init
- * Authentication disabled - allows database initialization.
+ * Admin-only database initialization.
  */
 export async function POST(request) {
+  if (!isAdminRequest(request)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     await initializeDB();
     return NextResponse.json({ success: true, message: 'Database initialized successfully' });
@@ -30,4 +37,3 @@ export async function POST(request) {
     return NextResponse.json({ error: 'Failed to initialize database' }, { status: 500 });
   }
 }
-

@@ -1,49 +1,53 @@
 import { NextResponse } from 'next/server';
 import { getBookings } from '@/lib/db';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * Public booking lookup by reference number.
- * No auth required — only returns safe fields (no internal IDs).
+ * No auth required — exact reference match only, rate limited,
+ * returns only the ticket fields the confirmation page needs.
  * GET /api/booking-lookup?ref=CASH-TX-1784
  */
 export async function GET(request) {
   try {
+    // Rate limit: 10 lookups per 10 minutes per IP
+    const ip = getClientIp(request);
+    const rateCheck = await checkRateLimit(ip, 'booking_lookup', 10, 10 * 60 * 1000);
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { error: `Too many attempts. Please try again in ${rateCheck.retryAfter} seconds.` },
+        { status: 429, headers: { 'Retry-After': String(rateCheck.retryAfter) } }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
-    // Strip leading # if user typed it (e.g. "#0319982" → "0319982")
+    // Normalize: strip leading # and whitespace, uppercase
     const ref = (searchParams.get('ref') || '').trim().replace(/^#/, '').toUpperCase();
 
-    if (!ref || ref.length < 4) {
+    if (!ref || ref.length < 6) {
       return NextResponse.json({ error: 'Please provide a valid booking reference.' }, { status: 400 });
+    }
+
+    // Per-reference throttle as well: many visitors share one IP,
+    // and one ref should not be guessable repeatedly.
+    const refCheck = await checkRateLimit(`ref:${ref}`, 'booking_lookup_ref', 5, 10 * 60 * 1000);
+    if (!refCheck.allowed) {
+      return NextResponse.json(
+        { error: 'Too many attempts for this reference. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(refCheck.retryAfter) } }
+      );
     }
 
     const bookings = await getBookings();
 
-    // Match by exact reference (txId, id, bookingRefCode) or clean suffix match
+    // Exact match only — no substring/suffix matching, so refs cannot be enumerated
     const found = bookings.find(b => {
-      const txId = (b.txId || '').toUpperCase();
-      const id = (b.id || '').toUpperCase();
-      const bookingRefCode = (b.bookingRefCode || '').toUpperCase();
-
-      if (txId === ref || id === ref || bookingRefCode === ref) return true;
-      if (txId && ref.includes(txId)) return true;
-      if (id && ref.includes(id)) return true;
-      if (bookingRefCode && (bookingRefCode.includes(ref) || ref.includes(bookingRefCode))) return true;
-
-      // Clean up common prefixes to prevent matching empty prefixes
-      const cleanRef = ref.replace(/^(CASH-TX-|PP-TX-|BANK-TX-|DAFAH-TX-|BK-|ORLX-)/, '').trim();
-      const cleanTxId = txId.replace(/^(CASH-TX-|PP-TX-|BANK-TX-|DAFAH-TX-|BK-)/, '').trim();
-      const cleanId = id.replace(/^(CASH-TX-|PP-TX-|BANK-TX-|DAFAH-TX-|BK-)/, '').trim();
-      const cleanRefCode = bookingRefCode.replace(/^ORLX-/, '').trim();
-
-      if (!cleanRef || cleanRef.length < 4) return false;
-
-      // Match by suffix (user types last 7 digits of timestamp)
-      if (cleanTxId.endsWith(cleanRef) || cleanTxId.includes(cleanRef)) return true;
-      if (cleanRefCode === cleanRef) return true;
-
-      return cleanTxId === cleanRef || cleanId === cleanRef || cleanTxId.includes(cleanRef) || cleanRef.includes(cleanTxId);
+      const candidates = [b.txId, b.id, b.bookingRefCode]
+        .filter(Boolean)
+        .map(v => String(v).trim().toUpperCase());
+      return candidates.includes(ref);
     });
 
     if (!found) {

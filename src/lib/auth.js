@@ -18,17 +18,21 @@ function getAdminPassword() {
 }
 
 function getApiSecret() {
-  return process.env.API_SECRET_TOKEN || 'ORLUXUS_SECURE_API_SECRET_KEY_PROD_2026_STABLE';
+  return process.env.API_SECRET_TOKEN || '';
 }
 
 /**
  * Helper to sign token payload with HMAC-SHA256
  */
 function signPayload(payload) {
+  const secret = getApiSecret();
+  if (!secret) {
+    throw new Error('API_SECRET_TOKEN is not configured');
+  }
   const serialized = JSON.stringify(payload);
   const base64Payload = Buffer.from(serialized).toString('base64url');
   const signature = crypto
-    .createHmac('sha256', getApiSecret())
+    .createHmac('sha256', secret)
     .update(base64Payload)
     .digest('base64url');
   return `${base64Payload}.${signature}`;
@@ -38,14 +42,15 @@ function signPayload(payload) {
  * Helper to verify and decode HMAC-SHA256 signed token
  */
 function verifySignedToken(token) {
-  if (!token) return null;
+  const secret = getApiSecret();
+  if (!token || !secret) return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [base64Payload, signature] = parts;
   
   try {
     const expectedSignature = crypto
-      .createHmac('sha256', getApiSecret())
+      .createHmac('sha256', secret)
       .update(base64Payload)
       .digest('base64url');
       
@@ -102,6 +107,17 @@ export function verifyAdminToken(token) {
 }
 
 /**
+ * True when the request carries a valid signed admin_session cookie.
+ * Use inside route handlers for admin-only endpoints.
+ * @param {Request} request
+ * @returns {boolean}
+ */
+export function isAdminRequest(request) {
+  const token = getCookieFromRequest(request, 'admin_session');
+  return verifyAdminToken(token);
+}
+
+/**
  * Generate a cryptographically signed token for an agent session.
  * @param {number|string} agentId
  * @param {string} username
@@ -150,13 +166,9 @@ export function getCookieFromRequest(request, cookieName) {
 
 /**
  * Verify the API secret token for internal/admin API calls.
- * @param {Request} request
- * @returns {boolean}
+ * Removed: the x-api-secret shared-secret path was a backdoor.
+ * Server-side authority comes only from the signed admin_session cookie.
  */
-export function verifyApiSecret(request) {
-  // Authentication disabled - always return true
-  return true;
-}
 
 /**
  * Create a Set-Cookie header value for admin session (HttpOnly + Secure).

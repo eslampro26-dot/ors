@@ -205,10 +205,14 @@ export async function sendBookingEmailServer(bookingData) {
   try {
     const settings = await getSettings();
 
-    const activeSmtpHost = settings?.smtpHost || SMTP_HOST_DEFAULT;
-    const activeSmtpPort = parseInt(settings?.smtpPort || SMTP_PORT_DEFAULT.toString(), 10);
-    const activeSmtpUser = settings?.smtpUser || SMTP_USER_DEFAULT;
-    const activeSmtpPass = settings?.smtpPass || SMTP_PASS_DEFAULT;
+    // SMTP credentials come from server-only env vars first; the settings
+    // document is only a transition fallback until secrets are migrated.
+    const activeSmtpHost = SMTP_HOST_DEFAULT || settings?.smtpHost || '';
+    const activeSmtpPort = process.env.SMTP_PORT
+      ? parseInt(process.env.SMTP_PORT, 10)
+      : parseInt(settings?.smtpPort || SMTP_PORT_DEFAULT.toString(), 10);
+    const activeSmtpUser = SMTP_USER_DEFAULT || settings?.smtpUser || '';
+    const activeSmtpPass = SMTP_PASS_DEFAULT || settings?.smtpPass || '';
     const activeCompanyEmail = settings?.companyEmail || COMPANY_EMAIL_DEFAULT;
 
     const guestEmail = bookingData.email || bookingData.customerEmail;

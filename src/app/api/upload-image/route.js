@@ -1,10 +1,21 @@
 import { NextResponse } from 'next/server';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
 export async function POST(request) {
   try {
+    // Public endpoint (reviews + admin) — throttle uploads per IP
+    const ip = getClientIp(request);
+    const rateCheck = await checkRateLimit(ip, 'upload_image', 30, 60 * 60 * 1000);
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { error: 'Too many uploads. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(rateCheck.retryAfter) } }
+      );
+    }
+
     const formData = await request.formData();
     const file = formData.get('file');
     

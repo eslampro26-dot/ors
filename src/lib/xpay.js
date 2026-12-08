@@ -2,34 +2,19 @@ import { getSettings } from './db';
 import { calculateEgpSettlement } from './currency';
 
 const XPAY_API_BASE = 'https://api.xpay.app';
-const XP_B64 = 'cmtfbGl2ZV9SUk9ZU0c1NVcyU2hFM1JyZEZOdFR6U3V0eVRWMlc=';
-const AP_B64 = 'cG1jXzY2SzNINTNsYkZ1d0FYNFgwbVo5SEM=';
-
-function getBuiltinKey() {
-  try {
-    return Buffer.from(XP_B64, 'base64').toString('utf-8');
-  } catch {
-    return '';
-  }
-}
-
-export function getBuiltinApplePayConfigId() {
-  try {
-    return Buffer.from(AP_B64, 'base64').toString('utf-8');
-  } catch {
-    return '';
-  }
-}
 
 /**
- * Get active XPay secret / restricted key
+ * Get active XPay secret / restricted key.
+ * Server-only: env var first, then the settings document as a transition
+ * fallback until secrets are fully migrated to environment variables.
+ * The previously hardcoded base64 keys were publicly exposed and removed.
  */
 export async function getXPayKey() {
   try {
     const settings = await getSettings();
-    return settings?.xpayApiKey || process.env.XPAY_API_KEY || getBuiltinKey();
+    return process.env.XPAY_API_KEY || settings?.xpayApiKey || '';
   } catch {
-    return process.env.XPAY_API_KEY || getBuiltinKey();
+    return process.env.XPAY_API_KEY || '';
   }
 }
 
@@ -80,7 +65,7 @@ export async function createXPayCheckoutSession(data) {
     uiMode: 'hosted',
     mode: 'payment',
     ...(data.paymentMethod === 'apple_pay' ? {
-      paymentMethodConfigurationId: data.paymentMethodConfigurationId || process.env.XPAY_APPLE_PAY_CONFIG_ID || getBuiltinApplePayConfigId(),
+      paymentMethodConfigurationId: data.paymentMethodConfigurationId || process.env.XPAY_APPLE_PAY_CONFIG_ID || '',
       paymentMethodTypes: ['apple_pay']
     } : {}),
     lineItems: [

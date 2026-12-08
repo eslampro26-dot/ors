@@ -561,6 +561,27 @@ export async function getPackages(pkgId) {
   }
 }
 
+export async function getAllPackages() {
+  try {
+    const snapshot = await getCachedPackagesSnapshot();
+    if (!snapshot || snapshot.empty) return [];
+
+    const deletedIds = new Set(
+      snapshot.docs
+        .map(d => d.data())
+        .filter(p => p && p.deleted)
+        .map(p => String(p.id))
+    );
+
+    return snapshot.docs
+      .map(d => ({ id: d.data().id || d.id, firestoreDocId: d.id, ...d.data() }))
+      .filter(p => p && p.deleted !== true && !deletedIds.has(String(p.id)));
+  } catch (e) {
+    console.error('Error in getAllPackages:', e);
+    return [];
+  }
+}
+
 export async function addPackage(pkgId, packageData) {
   invalidatePackagesCache();
   try {
@@ -1420,7 +1441,8 @@ export async function saveSettings(settingsData) {
     _circuitBreaker.errorLogged = false;
 
     console.log('Saving settings to Firebase:', Object.keys(settingsData));
-    await safeSetDoc(doc(db, COL.SETTINGS, 'main'), settingsData, { merge: true });
+    const { stripSecretSettings } = await import('./settingsProjection');
+    await safeSetDoc(doc(db, COL.SETTINGS, 'main'), stripSecretSettings(settingsData), { merge: true });
     console.log('Settings saved successfully');
     return true;
   } catch (e) {

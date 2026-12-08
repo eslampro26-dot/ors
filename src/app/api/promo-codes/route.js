@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getPromoCodes, addPromoCode, deletePromoCode, validatePromoCode, consumePromoCode, savePromoCodes } from '@/lib/db.firebase';
-import { getCookieFromRequest, verifyAgentToken, verifyApiSecret } from '@/lib/auth'
+import { getCookieFromRequest, verifyAgentToken, verifyAdminToken } from '@/lib/auth'
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 
 function isAdmin(request) {
-  return verifyApiSecret(request);
+  const adminToken = getCookieFromRequest(request, 'admin_session');
+  return verifyAdminToken(adminToken);
 }
 
 function getAgentSession(request) {

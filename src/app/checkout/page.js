@@ -4,7 +4,7 @@ import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/navigation/Navbar';
-import { validatePromoCode, addBooking, getSettings } from '@/lib/db';
+import { validatePromoCode } from '@/lib/db';
 import { createDafahCheckoutSession } from '@/lib/dafah';
 import { createPaytabsPayment } from '@/lib/paytabs';
 import { useLanguage } from '@/context/LanguageContext';
@@ -104,7 +104,8 @@ function CheckoutContent() {
   };
 
   // Parse query parameters
-  const tripId = searchParams.get('tripId') || '';
+  const tripId = searchParams.get('tripId') || searchParams.get('itemId') || '';
+  const itemTierParam = searchParams.get('itemTier') || '';
   const basePrice = parseFloat(searchParams.get('price') || '0');
   const titleAr = searchParams.get('titleAr') || '';
   const titleEn = searchParams.get('titleEn') || '';
@@ -343,6 +344,43 @@ function CheckoutContent() {
   const hotelTaxAmount = isHotelBooking ? Number((subtotalAfterDiscount * 0.14).toFixed(2)) : 0;
   const totalAmount = Number((subtotalAfterDiscount + hotelTaxAmount).toFixed(2));
 
+  // Canonical item reference sent with every booking — the server recomputes
+  // the price from the catalog document and ignores client-supplied amounts.
+  const bookingItemFields = {
+    itemId: tripId,
+    itemType: isHotelBooking ? 'hotel' : (type === 'package' ? 'package' : 'trip'),
+    tier,
+    itemTier: itemTierParam || tier,
+    category,
+    occupancy: hotelOccupancy,
+    nights: hotelNights,
+    childPrice2,
+    extraPersonTiers,
+    currency,
+    clientTotalEur: totalAmount,
+  };
+  // Posts directly so API errors (e.g. server-side price changes) reach the user
+  // instead of being swallowed by the adapter's null-on-error contract.
+  const submitBooking = async (data) => {
+    const payload = { ...bookingItemFields, ...data };
+    const res = await fetch('/api/bookings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json || json.error) {
+      if (json?.code === 'PRICE_CHANGED') {
+        alert(json.error || 'The price has changed. Please review and try again.');
+      }
+      const err = new Error(json?.error || 'Booking could not be created. Please try again.');
+      err.bookingResponse = json;
+      throw err;
+    }
+    return json;
+  };
+
   // Multi-Currency & EGP Settlement Calculations
   const convertedOriginalTotal = convert(originalTotal);
   const convertedDiscount = convert(discountAmount);
@@ -425,7 +463,7 @@ function CheckoutContent() {
     const bookingId = `BK-${Date.now().toString().slice(-6)}`;
 
     try {
-      await addBooking({
+      await submitBooking({
         id: bookingId,
         customer: customerName,
         email: email,
@@ -495,7 +533,7 @@ function CheckoutContent() {
     const bookingId = `BK-${Date.now().toString().slice(-6)}`;
 
     try {
-      await addBooking({
+      await submitBooking({
         id: bookingId,
         customer: customerName,
         email: email,
@@ -601,7 +639,7 @@ function CheckoutContent() {
 
     try {
       // 1. Create booking in pending status
-      await addBooking({
+      await submitBooking({
         id: bookingId,
         customer: customerName,
         email: email,
@@ -626,6 +664,7 @@ function CheckoutContent() {
         txId: txId,
         pickupLocation: pickupLocation,
         extras: getSelectedExtrasString(),
+        extrasDetails: getSelectedExtrasList(),
         children: children,
         infants: infants,
         adultPrice: additionalPersonPrice || basePrice,
@@ -681,7 +720,7 @@ function CheckoutContent() {
     
     try {
       // 1. Create the booking with complete multi-currency audit trail
-      await addBooking({
+      await submitBooking({
         id: bookingId,
         customer: customerName,
         email: email,
@@ -706,6 +745,7 @@ function CheckoutContent() {
         txId: txId,
         pickupLocation: pickupLocation,
         extras: getSelectedExtrasString(),
+        extrasDetails: getSelectedExtrasList(),
         children: children,
         infants: infants,
         adultPrice: additionalPersonPrice || basePrice,
@@ -757,7 +797,7 @@ function CheckoutContent() {
     
     setTimeout(async () => {
       try {
-        await addBooking({
+        await submitBooking({
           id: `BK-${txId.replace(`${walletName}-tx-`, '')}`,
           customer: customerName,
           email: email,
@@ -887,7 +927,7 @@ function CheckoutContent() {
 
     try {
       // 3. Save Booking in Firestore with Bank Payment Details
-      await addBooking({
+      await submitBooking({
         id: bookingId,
         customer: customerName,
         email: email,
@@ -986,7 +1026,7 @@ function CheckoutContent() {
     }
 
     try {
-      await addBooking({
+      await submitBooking({
         id: bookingId,
         customer: customerName,
         email: email,
@@ -1058,7 +1098,7 @@ function CheckoutContent() {
     const txId = `cash-tx-${Date.now()}`;
 
     try {
-      await addBooking({
+      await submitBooking({
         id: `BK-${txId.replace('cash-tx-', '')}`,
         customer: customerName,
         email: email,
@@ -1168,7 +1208,7 @@ function CheckoutContent() {
           setPaymentTxId(txId);
 
           try {
-            await addBooking({
+            await submitBooking({
               id: `BK-${txId.replace('pp-tx-', '')}`,
               customer: customerName,
               email: email,
@@ -1240,7 +1280,7 @@ function CheckoutContent() {
       <DafahSimulatedGateway 
         searchParams={searchParams}
         router={router}
-        addBooking={addBooking}
+        addBooking={submitBooking}
         locale={locale}
       />
     );

@@ -15,7 +15,7 @@ import { NextResponse } from 'next/server';
  *    - HSTS (Strict-Transport-Security), X-Frame-Options, X-Content-Type-Options
  */
 
-const API_SECRET = process.env.API_SECRET_TOKEN || 'ORLUXUS_SECURE_API_SECRET_KEY_PROD_2026_STABLE';
+const API_SECRET = process.env.API_SECRET_TOKEN || '';
 
 // Convert base64url string to Uint8Array (Web Standards / Edge Runtime)
 function base64UrlToUint8Array(str) {
@@ -33,7 +33,7 @@ function base64UrlToUint8Array(str) {
 
 // Cryptographically verify admin token using Web Crypto API (HMAC-SHA256)
 async function verifyAdminSessionToken(token) {
-  if (!token || typeof token !== 'string') return false;
+  if (!API_SECRET || !token || typeof token !== 'string') return false;
   const parts = token.split('.');
   if (parts.length !== 2) return false;
   const [base64Payload, signature] = parts;

@@ -11,17 +11,6 @@ import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 const MAX_ATTEMPTS = 50;
 const WINDOW_MS = 15 * 60 * 1000;
 
-// Default agents fallback (used if Firebase is empty/not seeded yet)
-const DEFAULT_AGENTS = [
-  { id: '1', name: 'أحمد محمود',      username: 'ahmed',   password: 'Agent@2026!Sec', tier: 'silver',   status: 'نشط' },
-  { id: '2', name: 'سارة إبراهيم',    username: 'sara',    password: 'Agent@2026!Sec', tier: 'gold',     status: 'نشط' },
-  { id: '3', name: 'خالد عبد الرحمن', username: 'khaled',  password: 'Agent@2026!Sec', tier: 'silver',   status: 'نشط' },
-  { id: '4', name: 'منى جمال',        username: 'mona',    password: 'Agent@2026!Sec', tier: 'bronze',   status: 'موقوف' },
-  { id: '5', name: 'طارق زياد',       username: 'tarek',   password: 'Agent@2026!Sec', tier: 'platinum', status: 'نشط' },
-  { id: '6', name: 'يوسف سليم',       username: 'youssef', password: 'Agent@2026!Sec', tier: 'bronze',   status: 'نشط' },
-  { id: '7', name: 'حازم عمر',        username: 'hazem',   password: 'Agent@2026!Sec', tier: 'bronze',   status: 'نشط' },
-];
-
 export async function POST(request) {
   try {
     const ip = getClientIp(request);
@@ -42,18 +31,12 @@ export async function POST(request) {
 
     const cleanUsername = username.trim().toLowerCase();
 
-    // 1) Try Firebase first
+    // 1) Look up agent in Firebase
     let agent = null;
     try {
       agent = await getAgentByUsername(cleanUsername);
     } catch (e) {
       console.error('Firebase agent lookup failed:', e);
-    }
-
-    // 2) Fallback to default agents if not found in Firebase
-    if (!agent) {
-      const fallback = DEFAULT_AGENTS.find(a => a.username.toLowerCase() === cleanUsername);
-      if (fallback) agent = { ...fallback };
     }
 
     if (!agent) {
@@ -87,6 +70,14 @@ export async function POST(request) {
 
     if (agent.status !== 'نشط') {
       return NextResponse.json({ error: 'هذا الحساب موقوف. تواصل مع الإدارة.' }, { status: 403 });
+    }
+
+    // Fail closed with a clean 401 if session signing is not configured
+    if (!process.env.API_SECRET_TOKEN) {
+      return NextResponse.json(
+        { error: 'Authentication is not configured.' },
+        { status: 401 }
+      );
     }
 
     // 4) Generate signed session token (embed username to prevent wrong account fallback)

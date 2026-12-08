@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getPackages, addPackage, deletePackage, updatePackage } from '@/lib/db';
+import { isAdminRequest } from '@/lib/auth';
 
 
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,9 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    if (!isAdminRequest(request)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const { pkgId, ...packageData } = await request.json();
     if (!pkgId) {
       return NextResponse.json({ error: 'Missing pkgId' }, { status: 400 });
@@ -55,6 +59,9 @@ export async function POST(request) {
 
 export async function PUT(request) {
   try {
+    if (!isAdminRequest(request)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const { pkgId, id, ...packageData } = await request.json();
     if (!pkgId || !id) {
       return NextResponse.json({ error: 'Missing pkgId or id' }, { status: 400 });
@@ -80,6 +87,9 @@ export async function PUT(request) {
 
 export async function DELETE(request) {
   try {
+    if (!isAdminRequest(request)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const { pkgId, id } = await request.json();
     if (!pkgId || !id) {
       return NextResponse.json({ error: 'Missing pkgId or id' }, { status: 400 });
