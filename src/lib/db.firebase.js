@@ -363,7 +363,7 @@ export async function getTrips(slug, category) {
     // 4. Add brand-new custom trips (IDs not in staticTrips), excluding deleted
     const staticTripIds = new Set(staticTrips.map(st => String(st.id)));
     const brandNewTrips = categoryTrips.filter(
-      ct => !staticTripIds.has(String(ct.id)) && !deletedIds.has(String(ct.id))
+      ct => !staticTripIds.has(String(ct.id))
     );
 
     return [...mergedStaticTrips, ...brandNewTrips];
@@ -380,24 +380,14 @@ export async function getAllTrips() {
     const snapshot = await safeGetDocs(collection(db, COL.TRIPS));
     if (!snapshot || snapshot.empty) return [];
 
-    // Collect all tombstone IDs (documents starting with del_ or having deleted: true)
-    const deletedIds = new Set();
-    snapshot.docs.forEach(d => {
-      const data = d.data();
-      if (data.deleted === true || d.id.startsWith('del_')) {
-        if (data.id) deletedIds.add(String(data.id));
-        deletedIds.add(String(d.id).replace(/^del_([^_]+)_([^_]+)_/, ''));
-        deletedIds.add(String(d.id));
-      }
-    });
-
+    // Live docs must not be hidden by stale del_* tombstones — tombstones
+    // only suppress STATIC sample trips inside getTrips.
     return snapshot.docs
       .map(d => ({ id: d.id, ...d.data() }))
       .filter(t => {
         if (!t) return false;
         if (t.deleted === true) return false;
         if (typeof t.id === 'string' && t.id.startsWith('del_')) return false;
-        if (deletedIds.has(String(t.id))) return false;
         if (!t.titleAr && !t.titleEn && !t.title) return false;
         return true;
       });
@@ -566,16 +556,9 @@ export async function getAllPackages() {
     const snapshot = await getCachedPackagesSnapshot();
     if (!snapshot || snapshot.empty) return [];
 
-    const deletedIds = new Set(
-      snapshot.docs
-        .map(d => d.data())
-        .filter(p => p && p.deleted)
-        .map(p => String(p.id))
-    );
-
     return snapshot.docs
-      .map(d => ({ id: d.data().id || d.id, firestoreDocId: d.id, ...d.data() }))
-      .filter(p => p && p.deleted !== true && !deletedIds.has(String(p.id)));
+      .map(d => ({ id: d.data.id || d.id, firestoreDocId: d.id, ...d.data }))
+      .filter(p => p && p.deleted !== true);
   } catch (e) {
     console.error('Error in getAllPackages:', e);
     return [];
