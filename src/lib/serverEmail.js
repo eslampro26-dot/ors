@@ -32,6 +32,8 @@ export function buildBookingInvoiceHTML(data) {
   const paymentColor = (isBank || isOnsite) ? '#b45309' : '#10b981';
 
   const invoiceNo = String(txId || data.id || Date.now().toString()).replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase();
+  // Full customer-facing reference — must exactly match what /api/booking-lookup accepts
+  const bookingRef = String(txId || data.bookingRefCode || data.id || '').toUpperCase();
 
   const numAdults = Number(travelers) || 1;
   const numChildren = Number(children) || 0;
@@ -96,7 +98,7 @@ export function buildBookingInvoiceHTML(data) {
         </tr>
         <tr>
           <td class="info-label">Booking Reference:</td>
-          <td class="info-val" style="color: #d4af37; font-family: monospace; font-size: 16px;">#${invoiceNo}</td>
+          <td class="info-val" style="color: #d4af37; font-family: monospace; font-size: 16px;">${bookingRef || '#' + invoiceNo}</td>
         </tr>
         <tr>
           <td class="info-label">Service / Tour:</td>
@@ -235,7 +237,7 @@ export async function sendBookingEmailServer(bookingData) {
     });
 
     const htmlContent = buildBookingInvoiceHTML(bookingData);
-    const refCode = String(bookingData.txId || bookingData.id || Date.now().toString()).slice(-8).toUpperCase();
+    const refCode = String(bookingData.txId || bookingData.bookingRefCode || bookingData.id || Date.now().toString()).toUpperCase();
     const serviceTitle = bookingData.serviceName || bookingData.service || 'Travel Tour';
     const guestSubject = `[ORLUXUS] Official Booking Confirmation & Ticket — ${serviceTitle} (#${refCode})`;
 
