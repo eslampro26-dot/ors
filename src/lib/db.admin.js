@@ -12,7 +12,7 @@ import {
   deleteDoc,
   writeBatch,
   query, where, orderBy, limit, increment
-} from 'firebase-admin/firestore';
+} from './firestoreAdminCompat';
 import { sampleTrips } from './data';
 
 // Lazily resolve the Admin Firestore instance so a missing
@@ -579,13 +579,13 @@ export async function getAllPackages() {
 
     const deletedIds = new Set(
       snapshot.docs
-        .map(d => d.data())
+        .map(d => d.data)
         .filter(p => p && p.deleted)
         .map(p => String(p.id))
     );
 
     return snapshot.docs
-      .map(d => ({ id: d.data().id || d.id, firestoreDocId: d.id, ...d.data() }))
+      .map(d => ({ id: d.data.id || d.id, firestoreDocId: d.id, ...d.data }))
       .filter(p => p && p.deleted !== true && !deletedIds.has(String(p.id)));
   } catch (e) {
     console.error('Error in getAllPackages:', e);

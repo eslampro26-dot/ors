@@ -19,7 +19,7 @@ import {
   where,
   orderBy,
   limit
-} from 'firebase-admin/firestore';
+} from './firestoreAdminCompat';
 import {
   getBookings,
   getAllTrips,
