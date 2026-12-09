@@ -39,7 +39,7 @@ function getStoredTranslation(trip, locale) {
   if (typeof window !== 'undefined') {
     const sourceText = trip.titleEn || trip.titleAr || '';
     if (sourceText) {
-      const cacheKey = `orluxus_trip_title_${trip.id || 'x'}_${locale}_${simpleHash(sourceText)}`;
+      const cacheKey = `orluxus_trip_title_v2_${trip.id || 'x'}_${locale}_${simpleHash(sourceText)}`;
       try {
         const cached = localStorage.getItem(cacheKey);
         if (cached && cached.trim().length > 0) {
@@ -70,7 +70,7 @@ export default function TranslatedTextWithFallback({ trip, locale }) {
       return;
     }
 
-    const cacheKey = `orluxus_trip_title_${trip?.id || 'x'}_${locale}_${simpleHash(sourceText)}`;
+    const cacheKey = `orluxus_trip_title_v2_${trip?.id || 'x'}_${locale}_${simpleHash(sourceText)}`;
 
     let isMounted = true;
     fetch('/api/auto-translate', {

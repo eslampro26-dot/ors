@@ -85,37 +85,29 @@ export async function POST(request) {
       }, { status: 400 });
     }
 
-    // Upload through the Firebase Admin SDK — the previous path posted to the
-    // Storage REST endpoint with only the public API key (denied by rules) and
-    // then fell back to writing into /public, which is read-only on Vercel.
-    const { getAdminStorage } = await import('@/lib/firebaseAdmin');
-    const bucket = getAdminStorage()?.bucket();
-    if (!bucket) {
-      console.error('[upload-receipt] Firebase Admin Storage not initialized');
-      return json({ error: 'Receipt upload is temporarily unavailable.' }, { status: 503 });
-    }
-
+    // Upload to Vercel Blob (private store). The Firebase project has no
+    // Cloud Storage bucket and its billing account is disabled, so Admin
+    // Storage cannot work. Blobs are private — they are served back only
+    // through the admin-gated /api/receipt-file proxy.
+    const { put } = await import('@vercel/blob');
     const timestamp = Date.now();
     const randomStr = crypto.randomBytes(4).toString('hex');
     const ext = isPdf ? 'pdf' : isPng ? 'png' : isWebp ? 'webp' : 'jpg';
     const safeBookingPrefix = bookingId.replace(/[^a-zA-Z0-9_-]/g, '_');
-    const objectPath = `receipts/${safeBookingPrefix}_${timestamp}_${randomStr}.${ext}`;
-
-    const downloadToken = crypto.randomUUID();
+    const pathname = `receipts/${safeBookingPrefix}_${timestamp}_${randomStr}.${ext}`;
     const contentType = isPdf ? 'application/pdf' : `image/${ext === 'jpg' ? 'jpeg' : ext}`;
 
-    await bucket.file(objectPath).save(buffer, {
+    const blob = await put(pathname, buffer, {
+      access: 'private',
+      token: process.env.BLOB_READ_WRITE_TOKEN,
       contentType,
-      metadata: {
-        metadata: {
-          firebaseStorageDownloadTokens: downloadToken,
-          ownerBookingId: bookingId,
-        },
-      },
+      addRandomSuffix: false,
     });
 
-    const bucketName = bucket.name;
-    const downloadUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(objectPath)}?alt=media&token=${downloadToken}`;
+    // Site-relative proxy URL — only resolvable for admins (see
+    // /api/receipt-file), so the receiptUrl stored on the booking is safe
+    // to keep in the record and pass around in URLs.
+    const proxyUrl = `/api/receipt-file?path=${encodeURIComponent(blob.pathname)}`;
 
     // Bind the receipt to the booking record
     try {
@@ -123,7 +115,8 @@ export async function POST(request) {
       if (db) {
         const bookingDocId = String(booking.id || bookingId);
         await updateDoc(doc(db, 'bookings', bookingDocId), {
-          receiptUrl: downloadUrl,
+          receiptUrl: proxyUrl,
+          receiptPath: blob.pathname,
           receiptUploadedAt: new Date().toISOString(),
         });
       }
@@ -133,7 +126,7 @@ export async function POST(request) {
 
     return json({
       success: true,
-      url: downloadUrl,
+      url: proxyUrl,
       fileName: file.name,
       fileType: file.type,
       fileSize: file.size

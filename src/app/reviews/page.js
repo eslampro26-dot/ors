@@ -63,6 +63,8 @@ export default function ReviewsPage() {
   const [imagePreviews, setImagePreviews] = useState([]);
   const [videoPreview, setVideoPreview] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [submitSuccess, setSubmitSuccess] = useState('');
 
   const POLICY_FIELDS = {
     vision:            { arField: 'vision',            enField: 'visionEn',            msgKey: 'footer.visionBody' },
@@ -196,14 +198,16 @@ export default function ReviewsPage() {
 
   const handleSubmitReview = async (e) => {
     e.preventDefault();
-    
+    setSubmitError('');
+    setSubmitSuccess('');
+
     if (!formData.name || !formData.country || !formData.rating || !formData.text) {
-      alert('Please fill all required fields and select a rating!');
+      setSubmitError('Please fill all required fields and select a rating!');
       return;
     }
 
     if (formData.text.trim().length < 3) {
-      alert('Please write a longer review (at least 3 characters)');
+      setSubmitError('Please write a longer review (at least 3 characters)');
       return;
     }
 
@@ -218,8 +222,7 @@ export default function ReviewsPage() {
         text: formData.text,
         image: reviewPhoto,
         images: formData.images || [],
-        video: formData.video || '',
-        verified: true
+        video: formData.video || ''
       };
 
       // Direct API call to get proper error messages
@@ -233,7 +236,7 @@ export default function ReviewsPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        alert(data.error || ('❌ Error submitting review.'));
+        setSubmitError(data.error || 'Error submitting review.');
         return;
       }
 
@@ -242,13 +245,13 @@ export default function ReviewsPage() {
         setFormData({ name: '', country: '', rating: 0, text: '', image: '', images: [], video: '' });
         setImagePreviews([]);
         setVideoPreview('');
-        alert('✅ Thank you! Your review has been submitted successfully!');
+        setSubmitSuccess('Thank you! Your review has been submitted and will appear after moderation.');
       } else {
-        alert('❌ Error submitting review. Please try again.');
+        setSubmitError('Error submitting review. Please try again.');
       }
     } catch (error) {
       console.error('Error submitting review:', error);
-      alert('❌ Connection error. Please try again.');
+      setSubmitError('Connection error. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -602,6 +605,17 @@ export default function ReviewsPage() {
                       )}
                     </div>
                   </div>
+
+                  {submitError && (
+                    <div style={{ padding: '0.8rem 1rem', borderRadius: '6px', background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.4)', color: '#f87171', fontSize: '0.9rem' }}>
+                      {submitError}
+                    </div>
+                  )}
+                  {submitSuccess && (
+                    <div style={{ padding: '0.8rem 1rem', borderRadius: '6px', background: 'rgba(74,222,128,0.12)', border: '1px solid rgba(74,222,128,0.4)', color: '#4ade80', fontSize: '0.9rem' }}>
+                      {submitSuccess}
+                    </div>
+                  )}
 
                   {/* Submit Button */}
                   <button

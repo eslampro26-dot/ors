@@ -324,7 +324,7 @@ export default function AdminBookings() {
       emergency: 'EMERGENCY',
       custService: 'CUSTOMER SERVICE',
       termsTitle: 'Terms & Conditions — Electronic Agreement',
-      termsText: customTermsEn || `By completing this booking, ${booking.customer} hereby electronically confirms acceptance of ORLUXUS Terms & Conditions, Cancellation Policy (cancellations must be made 24+ hours in advance), and Data Protection Policy (GDPR compliant). This document constitutes a valid digital contract between the traveler and ORLUXUS GROUP Ltd. (Reg. No. 7291-B).`,
+      termsText: customTermsEn || `By completing this booking, ${booking.customer} hereby electronically confirms acceptance of ORLUXUS Terms & Conditions, Cancellation Policy (cancellations must be made 24+ hours in advance), and Data Protection Policy (GDPR compliant). This document constitutes a valid digital contract between the traveler and ORLUXUS Marketing and Branding Tourism LLC (Reg. No. 7291-B).`,
       disclaimer: `At ORLUXUS, we curate exceptional experiences through our network of trusted partners. Your selected experience is delivered by an authorized ORLUXUS partner, while we ensure a seamless booking journey, quality coordination, and dedicated guest support from reservation to completion.`,
       agreedBy: 'Digitally agreed by',
       timeLabel: 'Signing Time',

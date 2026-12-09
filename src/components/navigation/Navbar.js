@@ -8,7 +8,7 @@ import LanguageSwitcher from './LanguageSwitcher';
 import CurrencySwitcher from './CurrencySwitcher';
 import { useLanguage } from '@/context/LanguageContext';
 
-// Official Site Logo — Orluxus Marketing Tourism Agency (Text Only)
+// Official Site Logo — Orluxus Marketing and Branding Tourism LLC (Text Only)
 function Logo() {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>

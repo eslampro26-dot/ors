@@ -195,7 +195,7 @@ export function buildBookingInvoiceHTML(data) {
     </div>
 
     <div class="footer">
-      <p style="margin: 0 0 6px 0; font-weight: bold; color: #f0f6fc;">ORLUXUS GROUP Ltd. • Verified Travel &amp; Excursions Partner</p>
+      <p style="margin: 0 0 6px 0; font-weight: bold; color: #f0f6fc;">ORLUXUS Marketing and Branding Tourism LLC • Verified Travel &amp; Excursions Partner</p>
       <p style="margin: 0 0 6px 0;">
         📍 <a href="https://maps.app.goo.gl/7tsNKEHJ8cEBcR9Q6" target="_blank" style="color: #d4af37; text-decoration: underline;">3rd Floor, Building 11, Behind Beitak, Taqseem Tareeq El Nasr St - 111, Hurghada, Red Sea</a>
       </p>

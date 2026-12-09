@@ -28,7 +28,7 @@ export default function TranslatedText({ text, fallback = '', className = '', st
     if (loc === 'en' && !hasArabic) return txt;
     if (typeof window !== 'undefined') {
       const textHash = simpleHash(txt);
-      const cacheKey = `orluxus_tr_${loc}_len${txt.length}_${textHash}`;
+      const cacheKey = `orluxus_tr_v2_${loc}_len${txt.length}_${textHash}`;
       try {
         const cached = localStorage.getItem(cacheKey);
         if (cached && cached.trim().length > 0) return cached;
@@ -54,7 +54,7 @@ export default function TranslatedText({ text, fallback = '', className = '', st
 
     // Check cache immediately
     const textHash = simpleHash(rawText);
-    const cacheKey = `orluxus_tr_${locale}_len${rawText.length}_${textHash}`;
+    const cacheKey = `orluxus_tr_v2_${locale}_len${rawText.length}_${textHash}`;
 
     try {
       const cached = localStorage.getItem(cacheKey);

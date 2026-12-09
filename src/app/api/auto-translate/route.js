@@ -17,10 +17,17 @@ const LANGUAGES = {
 
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
+// The brand name must never be translated/transliterated — swap it for a
+// numeric token that survives translation, then restore it afterwards.
+const BRAND_TOKEN = '8472915537';
+const protectBrand = (t) => typeof t === 'string' ? t.replace(/ORLUXUS/gi, BRAND_TOKEN) : t;
+const restoreBrand = (t) => typeof t === 'string' ? t.split(BRAND_TOKEN).join('ORLUXUS') : t;
+
 async function fetchTranslation(text, fromCode, toCode, timeoutMs = 8000) {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    const safeText = protectBrand(text);
 
     // Use POST with application/x-www-form-urlencoded to support long texts without URL limits
     const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${fromCode}&tl=${toCode}&dt=t`;
@@ -31,7 +38,7 @@ async function fetchTranslation(text, fromCode, toCode, timeoutMs = 8000) {
         'Content-Type': 'application/x-www-form-urlencoded',
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
       },
-      body: `q=${encodeURIComponent(text)}`,
+      body: `q=${encodeURIComponent(safeText)}`,
       signal: controller.signal
     });
 
@@ -50,7 +57,7 @@ async function fetchTranslation(text, fromCode, toCode, timeoutMs = 8000) {
         .join('');
 
       if (translatedText && translatedText.trim().length > 0) {
-        return translatedText;
+        return restoreBrand(translatedText);
       }
     }
 

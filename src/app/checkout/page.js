@@ -432,29 +432,40 @@ function CheckoutContent() {
     }
   };
 
+  const [formErrors, setFormErrors] = useState({});
+
   // Handle Details Form Submission
   const handleProceedToPayment = (e) => {
     e.preventDefault();
-    const nameOk = customerName.trim().length >= 3 && /[a-zA-Z\u0600-\u06FF]/.test(customerName);
-    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+    const errors = {};
+    if (!(customerName.trim().length >= 3 && /[a-zA-Z\u0600-\u06FF]/.test(customerName))) {
+      errors.name = locale === 'ar' ? 'الاسم يجب أن يكون 3 أحرف على الأقل' : 'Name must be at least 3 characters';
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      errors.email = locale === 'ar' ? 'البريد الإلكتروني غير صالح' : 'Invalid email address';
+    }
     const phoneDigits = phone.replace(/\D/g, '');
-    const phoneOk = phoneDigits.length >= 8 && phoneDigits.length <= 15 && /^\+?[0-9\s\-()]+$/.test(phone.trim());
-    if (!nameOk || !emailOk || !phoneOk || !bookingDate) {
-      alert(translate('fillAlert'));
+    if (!(phoneDigits.length >= 8 && phoneDigits.length <= 15 && /^\+?[0-9\s\-()]+$/.test(phone.trim()))) {
+      errors.phone = locale === 'ar' ? 'رقم هاتف غير صالح' : 'Invalid phone number';
+    }
+    if (!bookingDate) errors.date = locale === 'ar' ? 'يرجى اختيار التاريخ' : 'Please select a date';
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
       return;
     }
     if (!cancellationAccepted) {
-      alert(locale === 'ar'
+      setFormErrors({ policy: locale === 'ar'
         ? 'يرجى قراءة وتحديد الموافقة على سياسة الإلغاء والاسترداد الموضحة أعلاه للمتابعة.'
-        : 'Please check and agree to the Cancellation & Refund Policy terms above to proceed.');
+        : 'Please check and agree to the Cancellation & Refund Policy terms above to proceed.' });
       return;
     }
     if (!termsAccepted) {
-      alert(locale === 'ar'
+      setFormErrors({ terms: locale === 'ar'
         ? 'يرجى الموافقة على الشروط والأحكام وسياسة الخصوصية للمتابعة.'
-        : (translate('termsAlert') || 'Please agree to the Terms & Conditions and Policies to proceed.'));
+        : (translate('termsAlert') || 'Please agree to the Terms & Conditions and Policies to proceed.') });
       return;
     }
+    setFormErrors({});
     // Generate electronic signature when proceeding to payment
     const signature = {
       name: customerName,
@@ -1428,7 +1439,7 @@ function CheckoutContent() {
                     <span style={{ fontWeight: 'bold', color: 'var(--text-primary)' }}>{bankNameParam}</span>
                   </div>
                 )}
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.4rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem 1rem', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.4rem' }}>
                   <span style={{ color: 'var(--text-tertiary)' }}>{locale === 'ar' ? 'إجمالي المبلغ المطلوب:' : 'Total Amount:'}</span>
                   <span style={{ fontWeight: 'bold', color: 'var(--gold-400)', fontFamily: 'var(--font-en)' }}>€{amountParam.toFixed(2)}</span>
                 </div>
@@ -1487,13 +1498,13 @@ function CheckoutContent() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                 <div>
                   <h2 style={{ fontSize: '1.6rem', fontWeight: '900', color: '#b45309', margin: 0, letterSpacing: '2px', fontFamily: 'var(--font-en)' }}>ORLUXUS</h2>
-                  <span style={{ fontSize: '0.72rem', color: '#94a3b8', letterSpacing: '1px', textTransform: 'uppercase', display: 'block', fontWeight: 'bold' }}>ORLUXUS MARKETING TOURISM AGENCY</span>
+                  <span style={{ fontSize: '0.72rem', color: '#94a3b8', letterSpacing: '1px', textTransform: 'uppercase', display: 'block', fontWeight: 'bold' }}>ORLUXUS MARKETING AND BRANDING TOURISM LLC</span>
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
                 <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: '800', color: '#0f172a' }}>Booking Confirmation</h3>
-                <span style={{ fontSize: '0.85rem', color: '#64748b', fontFamily: 'var(--font-en)' }}>
-                  #{txParam.replace('pp-tx-', '').replace('cash-tx-', '').replace('dafah-tx-', '').replace('bank-tx-', '').replace('apple_pay-tx-', '').replace('google_pay-tx-', '').slice(0, 8).toUpperCase()}
+                <span style={{ fontSize: '0.85rem', color: '#64748b', fontFamily: 'var(--font-en)', wordBreak: 'break-all' }}>
+                  #{(refCodeParam || txParam.replace('pp-tx-', '').replace('cash-tx-', '').replace('dafah-tx-', '').replace('bank-tx-', '').replace('apple_pay-tx-', '').replace('google_pay-tx-', '')).toUpperCase()}
                 </span>
                 <p style={{ margin: '4px 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
                   {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}
@@ -1727,8 +1738,8 @@ function CheckoutContent() {
               </h4>
               <p style={{ margin: '0 0 10px', fontSize: '0.82rem', color: '#475569', lineHeight: '1.6' }}>
                 {locale === 'ar' 
-                  ? <>باستكمال هذا الحجز، يؤكد <strong>{nameParam}</strong> إلكترونياً قبوله لشروط وأحكام ORLUXUS وسياسة الإلغاء (يجب الإلغاء قبل 24 ساعة) وسياسة حماية البيانات (GDPR). يُعدّ هذا المستند عقداً رقمياً صالحاً مع ORLUXUS GROUP Ltd. (رقم السجل: 7291-B).</>
-                  : <>By completing this booking, <strong>{nameParam}</strong> hereby electronically confirms acceptance of ORLUXUS Terms &amp; Conditions, Cancellation Policy (cancellations must be made 24+ hours in advance), and Data Protection Policy (GDPR compliant). This document constitutes a valid digital contract between the traveler and ORLUXUS GROUP Ltd. (Reg. No. 7291-B).</>}
+                  ? <>باستكمال هذا الحجز، يؤكد <strong>{nameParam}</strong> إلكترونياً قبوله لشروط وأحكام ORLUXUS وسياسة الإلغاء (يجب الإلغاء قبل 24 ساعة) وسياسة حماية البيانات (GDPR). يُعدّ هذا المستند عقداً رقمياً صالحاً مع ORLUXUS Marketing and Branding Tourism LLC (رقم السجل: 7291-B).</>
+                  : <>By completing this booking, <strong>{nameParam}</strong> hereby electronically confirms acceptance of ORLUXUS Terms &amp; Conditions, Cancellation Policy (cancellations must be made 24+ hours in advance), and Data Protection Policy (GDPR compliant). This document constitutes a valid digital contract between the traveler and ORLUXUS Marketing and Branding Tourism LLC (Reg. No. 7291-B).</>}
               </p>
               <p style={{ margin: '0 0 12px', fontSize: '0.82rem', color: '#475569', lineHeight: '1.6', fontStyle: 'italic', borderTop: '1px solid #e2e8f0', paddingTop: '8px' }}>
                 {locale === 'ar'
@@ -3103,7 +3114,7 @@ function CheckoutContent() {
                 <input 
                   type="text" 
                   value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
+                  onChange={(e) => { setCustomerName(e.target.value); setFormErrors(p => ({ ...p, name: undefined })); }}
                   placeholder={translate('namePlaceholder')} 
                   style={{
                     padding: '0.8rem 1rem',
@@ -3117,6 +3128,7 @@ function CheckoutContent() {
                   }}
                   required
                 />
+                {formErrors.name && <span style={{ color: '#f87171', fontSize: '0.8rem' }}>{formErrors.name}</span>}
               </div>
 
               {/* Email Address */}
@@ -3125,7 +3137,7 @@ function CheckoutContent() {
                 <input 
                   type="email" 
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => { setEmail(e.target.value); setFormErrors(p => ({ ...p, email: undefined })); }}
                   placeholder={translate('emailPlaceholder')} 
                   style={{
                     padding: '0.8rem 1rem',
@@ -3140,6 +3152,7 @@ function CheckoutContent() {
                   }}
                   required
                 />
+                {formErrors.email && <span style={{ color: '#f87171', fontSize: '0.8rem' }}>{formErrors.email}</span>}
               </div>
 
               {/* Phone & WhatsApp Grid */}
@@ -3150,7 +3163,7 @@ function CheckoutContent() {
                   <input 
                     type="tel" 
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => { setPhone(e.target.value); setFormErrors(p => ({ ...p, phone: undefined })); }}
                     required
                     placeholder="+20 1000..."
                     style={{
@@ -3166,6 +3179,7 @@ function CheckoutContent() {
                       textAlign: isAr ? 'right' : 'left'
                     }}
                   />
+                  {formErrors.phone && <span style={{ color: '#f87171', fontSize: '0.8rem' }}>{formErrors.phone}</span>}
                 </div>
 
                 {/* WhatsApp */}
@@ -3809,6 +3823,16 @@ function CheckoutContent() {
                   </div>
                 );
               })()}
+
+              {(formErrors.policy || formErrors.terms || formErrors.date) && (
+                <div style={{
+                  padding: '0.8rem 1rem', borderRadius: 'var(--radius-md)',
+                  background: 'rgba(248,113,113,0.12)', border: '1px solid rgba(248,113,113,0.4)',
+                  color: '#f87171', fontSize: '0.88rem', lineHeight: 1.5
+                }}>
+                  {formErrors.policy || formErrors.terms || formErrors.date}
+                </div>
+              )}
 
               {/* Pay Button */}
               <button 

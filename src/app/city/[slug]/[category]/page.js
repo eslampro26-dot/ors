@@ -144,7 +144,7 @@ export default function CategoryPage({ params }) {
     } else if (locale === 'en' || !titleSource) {
       setModalTitle(titleSource);
     } else {
-      const titleCacheKey = `orluxus_title_${trip.id}_${locale}`;
+      const titleCacheKey = `orluxus_title_v2_${trip.id}_${locale}`;
       try {
         const cached = localStorage.getItem(titleCacheKey);
         if (cached) { setModalTitle(cached); }
@@ -175,7 +175,7 @@ export default function CategoryPage({ params }) {
         setModalDesc(tierDesc);
         return;
       }
-      const descCacheKey = `orluxus_desc_${trip.id}_${mdTier?.id || 'economy'}_${locale}`;
+      const descCacheKey = `orluxus_desc_v2_${trip.id}_${mdTier?.id || 'economy'}_${locale}`;
       try {
         const cached = localStorage.getItem(descCacheKey);
         if (cached && cached.trim()) {
@@ -214,7 +214,7 @@ export default function CategoryPage({ params }) {
       return;
     }
 
-    const descCacheKey = `orluxus_desc_${trip.id}_${mdTier?.id || 'economy'}_${locale}`;
+    const descCacheKey = `orluxus_desc_v2_${trip.id}_${mdTier?.id || 'economy'}_${locale}`;
     try {
       const cached = localStorage.getItem(descCacheKey);
       if (cached && cached.trim()) {
@@ -448,13 +448,13 @@ export default function CategoryPage({ params }) {
                         </h3>
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        {trip.displayPrice && Number(trip.displayPrice) > 0 && (
+                        {tiers.length > 1 && (
                           <span style={{ display: 'block', fontSize: '0.68rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '700' }}>
-                            From
+                            {t('common.from')}
                           </span>
                         )}
                         <DualPrice 
-                          amount={(trip.displayPrice && Number(trip.displayPrice) > 0) ? Number(trip.displayPrice) : activeTier.price} 
+                          amount={activeTier.price} 
                           baseCurrency={trip.currency || '€'} 
                           layout="stacked"
                           fontSize="1.35rem"
@@ -586,7 +586,7 @@ export default function CategoryPage({ params }) {
                         onMouseEnter={e => e.currentTarget.style.background = 'rgba(201,162,39,0.18)'}
                         onMouseLeave={e => e.currentTarget.style.background = 'rgba(201,162,39,0.08)'}
                       >
-                        🔍 {locale === 'ar' ? 'عرض التفاصيل الكاملة' : 'View Full Details'}
+                        🔍 {t('common.viewDetails')}
                       </button>
                     </div>
 
@@ -629,7 +629,19 @@ export default function CategoryPage({ params }) {
               );
             })}
           </div>
-        ) : null}
+        ) : (
+          <div className="glass-card" style={{
+            padding: '3rem 2rem',
+            textAlign: 'center',
+            color: 'var(--text-secondary)'
+          }}>
+            <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>🧭</div>
+            <p style={{ fontSize: '1.05rem', marginBottom: '0.5rem' }}>{t('common.noOffersYet')}</p>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-tertiary)' }}>
+              {locale === 'ar' ? 'تصفح فئات أخرى أو تواصل معنا لرحلة مخصصة.' : 'Browse other categories or contact us for a custom trip.'}
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Full-Screen Trip Details Panel */}

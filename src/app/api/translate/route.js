@@ -49,11 +49,19 @@ function splitIntoChunks(text, maxChars = 350) {
   return chunks.filter(c => c.length > 0);
 }
 
+// The brand name must never be translated/transliterated (Google mangles it
+// into "ORLUJO"/"ORLUXO"/Cyrillic). Swap it for a numeric token that survives
+// translation untouched, then restore it in the result.
+const BRAND_TOKEN = '8472915537';
+const protectBrand = (t) => typeof t === 'string' ? t.replace(/ORLUXUS/gi, BRAND_TOKEN) : t;
+const restoreBrand = (t) => typeof t === 'string' ? t.split(BRAND_TOKEN).join('ORLUXUS') : t;
+
 async function translateChunk(text, targetCode) {
   if (!text || !text.trim()) return text;
   try {
+    const safeText = protectBrand(text);
     // sl=auto detects source language (English, Arabic, etc.) automatically
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${targetCode}&dt=t&q=${encodeURIComponent(text)}`;
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${targetCode}&dt=t&q=${encodeURIComponent(safeText)}`;
     const res = await fetch(url, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
@@ -66,7 +74,7 @@ async function translateChunk(text, targetCode) {
         .filter(item => item && typeof item[0] === 'string')
         .map(item => item[0])
         .join('');
-      if (translated && translated.trim().length > 0) return translated;
+      if (translated && translated.trim().length > 0) return restoreBrand(translated);
     }
     return text;
   } catch (err) {
