@@ -14,7 +14,8 @@ const LANG_MAP = {
   ru: 'ru',
   tr: 'tr',
   zh: 'zh-CN',
-  ja: 'ja'
+  ja: 'ja',
+  ar: 'ar'
 };
 
 // Split long text into chunks at sentence/line boundaries
@@ -97,7 +98,7 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Text too long' }, { status: 400 });
     }
     
-    const target = (to && to !== 'ar') ? to : 'en';
+    const target = to || 'en';
     const targetCode = LANG_MAP[target] || target;
 
     if (target === 'en' && /^[a-zA-Z0-9\s.,!?'"()\-:;]+$/.test(text.slice(0, 100))) {
