@@ -34,6 +34,20 @@ const stripInternalFields = (t) => {
   return out;
 };
 
+// API routes must never emit data: URIs — they are megabytes of base64.
+// Post-migration these fields hold /api/trip-image URLs; anything still
+// embedded is dropped so clients fall back to placeholders.
+const stripDataUriImages = (t) => {
+  if (!t || typeof t !== 'object') return t;
+  const out = { ...t };
+  if (typeof out.image === 'string' && out.image.startsWith('data:')) delete out.image;
+  if (Array.isArray(out.images)) {
+    const urls = out.images.filter(i => typeof i === 'string' && !i.startsWith('data:'));
+    if (urls.length) out.images = urls; else delete out.images;
+  }
+  return out;
+};
+
 const slimTrip = (t) => {
   const out = {};
   for (const k of LIST_FIELDS) if (t[k] !== undefined) out[k] = t[k];
@@ -74,7 +88,7 @@ export async function GET(request) {
       if (!match) {
         return NextResponse.json({ error: 'Item not found' }, { status: 404 });
       }
-      return NextResponse.json(isAdmin ? match : stripInternalFields(match), {
+      return NextResponse.json(isAdmin ? match : stripDataUriImages(stripInternalFields(match)), {
         headers: isAdmin
           ? adminHeaders
           : { 'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=120' }
@@ -99,7 +113,7 @@ export async function GET(request) {
 
     if (slug && category) {
       const trips = await getTrips(slug, category);
-      return NextResponse.json(isAdmin ? (trips || []) : (trips || []).map(stripInternalFields), {
+      return NextResponse.json(isAdmin ? (trips || []) : (trips || []).map(t => stripDataUriImages(stripInternalFields(t))), {
         headers: isAdmin
           ? adminHeaders
           : {

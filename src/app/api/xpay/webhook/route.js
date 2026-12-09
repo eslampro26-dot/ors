@@ -4,6 +4,7 @@ import { sendBookingEmailServer } from '@/lib/serverEmail';
 import { noStoreJson } from '@/lib/apiHeaders';
 import { logPaymentEvent } from '@/lib/paymentLog';
 import { verifyXPaySignature } from '@/lib/xpaySignature';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 
 export const dynamic = 'force-dynamic';
 
@@ -109,6 +110,15 @@ const extractSessionId = (body) => {
 
 export async function POST(request) {
   try {
+    // Per-IP limit before any outbound gateway call — every request below
+    // can trigger a server-to-server XPay API fetch.
+    const ip = getClientIp(request);
+    const rateCheck = await checkRateLimit(ip, 'xpay-webhook', 60, 60 * 1000);
+    if (!rateCheck.allowed) {
+      await logPaymentEvent({ gateway: 'xpay', outcome: 'rejected', reason: 'rate_limited' });
+      return noStoreJson({ received: true, result: 'rejected', reason: 'rate_limited' }, { status: 429 });
+    }
+
     // Read the raw body — the HMAC is computed over exact bytes.
     const rawBody = await request.text();
     let body = {};
@@ -164,8 +174,18 @@ export async function POST(request) {
     });
     return noStoreJson({ received: true, result: 'ignored', reason: 'unpaid', status: session.status, paymentStatus: session.paymentStatus });
   } catch (error) {
-    console.error('[XPay Webhook] Error:', error);
-    return noStoreJson({ error: error.message }, { status: 500 });
+    console.error('[XPay Webhook] Error:', error?.message || error);
+    // Never echo upstream gateway errors or caller input back to the client.
+    const msg = String(error?.message || '');
+    const notFound = /404|not found/i.test(msg);
+    await logPaymentEvent({
+      gateway: 'xpay', outcome: 'rejected',
+      reason: notFound ? 'session_not_found' : 'upstream_error',
+    });
+    return noStoreJson(
+      { received: true, result: 'rejected', reason: notFound ? 'not_found' : 'error' },
+      { status: notFound ? 404 : 400 }
+    );
   }
 }
 
@@ -228,6 +248,7 @@ export async function GET(request) {
       metadata: session.metadata
     });
   } catch (error) {
-    return noStoreJson({ error: error.message }, { status: 500 });
+    console.error('[XPay Webhook GET] Error:', error?.message || error);
+    return noStoreJson({ received: true, result: 'rejected', reason: 'error' }, { status: 400 });
   }
 }

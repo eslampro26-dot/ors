@@ -47,7 +47,6 @@ async function kvGetOrSet(key, defaultValue) {
 // ==========================================
 // DEFAULT DATA (source of truth)
 // ==========================================
-import { sampleTrips } from './data';
 
 export const DEFAULT_AGENTS = [
   { id: '1', name: 'أحمد محمود',      email: 'ahmed@example.com',   username: 'ahmed',   password: 'Agent@2026!Sec', tier: 'silver',   sales: 105000, subAgents: 3, joinDate: '2026-01-10', status: 'نشط',    parentId: '5', promoCodes: ['AHMED10']   },
@@ -100,7 +99,7 @@ export const DEFAULT_SOCIAL = {
 // TRIPS & PACKAGES
 // ==========================================
 export async function getTrips(slug, category) {
-  const staticTrips = (sampleTrips[slug]?.[category]) || [];
+  const staticTrips = [];
   if (!isUpstashConfigured()) return staticTrips;
   const custom = await kvGet(`trips:${slug}:${category}`) || [];
   return [...staticTrips, ...custom];

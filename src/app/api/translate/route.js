@@ -86,21 +86,22 @@ export async function POST(request) {
   let originalText = '';
   try {
     // Same-origin enforcement: this proxies a third-party translation API,
-    // so cross-site callers must not be able to use it as an open relay.
-    // Requests without Origin/Referer (non-browser clients) are still
-    // subject to the per-IP rate limit below.
+    // so it must never serve callers that don't prove they are our pages.
+    // Every browser fetch sends Origin (or Referer); a request with neither
+    // is a non-browser client and is rejected outright.
     const origin = request.headers.get('origin');
     const referer = request.headers.get('referer');
     const requestHost = request.headers.get('host') || '';
     const source = origin || referer;
-    if (source) {
-      try {
-        if (new URL(source).host !== requestHost) {
-          return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-        }
-      } catch {
+    if (!source) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    try {
+      if (new URL(source).host !== requestHost) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
+    } catch {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     // Rate limit: this proxies a free translation endpoint — cap abuse

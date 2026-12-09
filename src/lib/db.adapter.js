@@ -65,7 +65,6 @@ import {
   deletePartner as fbDeletePartner,
 } from './db.firebase';
 
-import { sampleTrips } from './data';
 
 // Define DEFAULT constants locally since they're not in db.firebase
 const DEFAULT_SOCIAL = {
@@ -119,7 +118,7 @@ function lsSet(key, value) {
 // Browser-only localStorage layer (dev mode only)
 const ls = {
   getTrips: (slug, category) => {
-    const staticTrips = sampleTrips[slug]?.[category] || [];
+    const staticTrips = [];
     const custom = lsGet(`trips_${slug}_${category}`, []);
     return [...staticTrips, ...custom];
   },
@@ -304,7 +303,7 @@ export async function getTrips(slug, category) {
   }
 
   // Static sample fallback
-  return (sampleTrips[slug] && sampleTrips[slug][category]) || [];
+  return [];
 }
 
 export async function getAllTrips() {

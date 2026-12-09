@@ -13,7 +13,6 @@ import {
   writeBatch,
   query, where, orderBy, limit, increment
 } from './firestoreAdminCompat';
-import { sampleTrips } from './data';
 
 // Lazily resolve the Admin Firestore instance so a missing
 // FIREBASE_SERVICE_ACCOUNT env fails loudly per-call, not at import time.
@@ -309,10 +308,41 @@ async function getCachedPackagesSnapshot() {
   return globalThis.__orluxusPackagesCache;
 }
 
+// Content-level dedupe: same normalized title + slug + category = same listing,
+// even when the docs have different ids (e.g. a re-created custom_* doc).
+// Prefers the canonical doc (firestoreDocId === id) and non-custom_ ids.
+function tripContentKey(t) {
+  const title = String(t.titleEn || t.title || t.titleAr || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0600-\u06FF]+/g, ' ')
+    .trim();
+  return `${title}|${String(t.slug || '').toLowerCase()}|${String(t.category || '').toLowerCase()}`;
+}
+
+function dedupeByContent(trips) {
+  const byKey = new Map();
+  const rank = (t) =>
+    (String(t.firestoreDocId) === String(t.id) ? 2 : 0) +
+    (!String(t.id).startsWith('custom_') ? 1 : 0);
+  for (const t of trips) {
+    const key = tripContentKey(t);
+    if (!key || key === '||') continue;
+    const prev = byKey.get(key);
+    if (!prev || rank(t) > rank(prev)) byKey.set(key, t);
+  }
+  // Preserve original order; anything without a usable title key passes through
+  return trips.filter(t => {
+    const key = tripContentKey(t);
+    if (!key || key === '||') return true;
+    return byKey.get(key) === t;
+  });
+}
+
 export async function getTrips(slug, category) {
   const cleanSlug = String(slug || '').toLowerCase();
   const cleanCat = String(category || '').toLowerCase();
-  const staticTrips = (sampleTrips[cleanSlug] && sampleTrips[cleanSlug][cleanCat]) || [];
+  // No static catalogue — Firestore is the only source of trips.
+  const staticTrips = [];
 
   try {
     const snapshot = await getCachedTripsSnapshot();
@@ -378,7 +408,7 @@ export async function getTrips(slug, category) {
 
     // 4. Add brand-new custom trips (IDs not in staticTrips), excluding deleted
     const staticTripIds = new Set(staticTrips.map(st => String(st.id)));
-    const brandNewTrips = [...byId.values()].filter(
+    const brandNewTrips = dedupeByContent([...byId.values()]).filter(
       ct => !staticTripIds.has(String(ct.id))
     );
 
@@ -413,7 +443,7 @@ export async function getAllTrips() {
       const prev = byId.get(key);
       if (!prev || String(t.firestoreDocId) === key) byId.set(key, t);
     }
-    return [...byId.values()];
+    return dedupeByContent([...byId.values()]);
   } catch (e) {
     console.error('Error in getAllTrips:', e);
     return [];

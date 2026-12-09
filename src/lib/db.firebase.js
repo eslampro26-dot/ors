@@ -12,7 +12,6 @@ import {
   writeBatch,
   query, where, orderBy, limit, onSnapshot, increment
 } from 'firebase/firestore';
-import { sampleTrips } from './data';
 
 // Helper for exact local date YYYY-MM-DD (prevents UTC timezone offset date shift)
 export function getLocalDateString(d = new Date()) {
@@ -301,7 +300,7 @@ async function getCachedPackagesSnapshot() {
 export async function getTrips(slug, category) {
   const cleanSlug = String(slug || '').toLowerCase();
   const cleanCat = String(category || '').toLowerCase();
-  const staticTrips = (sampleTrips[cleanSlug] && sampleTrips[cleanSlug][cleanCat]) || [];
+  const staticTrips = [];
 
   try {
     const snapshot = await getCachedTripsSnapshot();
