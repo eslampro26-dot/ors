@@ -26,6 +26,13 @@ const LIST_FIELDS = [
 const slimTrip = (t) => {
   const out = {};
   for (const k of LIST_FIELDS) if (t[k] !== undefined) out[k] = t[k];
+  // Base64 data-URI images are megabytes per document — listings fall back to
+  // a placeholder thumbnail; full images remain available on the detail routes.
+  if (typeof out.image === 'string' && out.image.startsWith('data:')) delete out.image;
+  if (Array.isArray(out.images)) {
+    const urls = out.images.filter(i => typeof i === 'string' && !i.startsWith('data:'));
+    if (urls.length) out.images = urls.slice(0, 4); else delete out.images;
+  }
   return out;
 };
 
