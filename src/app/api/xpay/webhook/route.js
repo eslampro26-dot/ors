@@ -2,17 +2,23 @@ import { getXPaySession } from '@/lib/xpay';
 import { updateBookingStatus, getBookings } from '@/lib/db.admin';
 import { sendBookingEmailServer } from '@/lib/serverEmail';
 import { noStoreJson } from '@/lib/apiHeaders';
+import { logPaymentEvent } from '@/lib/paymentLog';
+import { verifyXPaySignature } from '@/lib/xpaySignature';
 
 export const dynamic = 'force-dynamic';
 
-// session.amountTotal is in piastres; booking.final_egp_amount is EGP
+// XPay sessions are always created in EGP; amountTotal is in piastres.
+// Compare in major units against the booking's stored EGP total — the
+// booking's settlement currency — not just the raw piastres value.
 const amountMatchesBooking = (session, booking) => {
   if (!booking) return true; // no booking to compare against — handled by caller policy
-  const expectedPiastres = Number(booking.final_egp_amount) * 100;
-  const paidPiastres = Number(session.amountTotal);
-  if (!Number.isFinite(expectedPiastres) || expectedPiastres <= 0) return true;
-  if (!Number.isFinite(paidPiastres) || paidPiastres <= 0) return false;
-  return Math.abs(paidPiastres - expectedPiastres) <= 100; // 1 EGP tolerance
+  const sessionCurrency = String(session.currency || 'EGP').toUpperCase();
+  if (sessionCurrency !== 'EGP') return false; // we only ever charge EGP
+  const expectedEgp = Number(booking.final_egp_amount ?? booking.finalEgpAmount);
+  const paidEgp = Number(session.amountTotal) / 100;
+  if (!Number.isFinite(expectedEgp) || expectedEgp <= 0) return true;
+  if (!Number.isFinite(paidEgp) || paidEgp <= 0) return false;
+  return Math.abs(paidEgp - expectedEgp) <= 1; // 1 EGP tolerance
 };
 
 const findBookingForSession = (bookings, session, sessionId) => {
@@ -33,10 +39,16 @@ const confirmPaidSession = async (session, sessionId) => {
 
   // Never confirm a payment whose charged amount does not match the booking.
   if (matchedBooking && !amountMatchesBooking(session, matchedBooking)) {
+    const paidEgp = Number(session.amountTotal) / 100;
+    const expectedEgp = Number(matchedBooking.final_egp_amount ?? matchedBooking.finalEgpAmount);
     console.error('[XPay Webhook] Amount mismatch — refusing to confirm.', {
-      sessionId, orderId,
-      paidPiastres: session.amountTotal,
-      expectedEgp: matchedBooking.final_egp_amount
+      sessionId, orderId, paidEgp, expectedEgp, currency: session.currency
+    });
+    await logPaymentEvent({
+      gateway: 'xpay', outcome: 'rejected', reason: 'amount_mismatch',
+      orderId, sessionId, bookingId: matchedBooking.id,
+      amount: paidEgp, currency: session.currency || 'EGP',
+      expectedAmount: expectedEgp, expectedCurrency: 'EGP',
     });
     return { confirmed: false, reason: 'amount_mismatch', matchedBooking };
   }
@@ -97,15 +109,38 @@ const extractSessionId = (body) => {
 
 export async function POST(request) {
   try {
-    const body = await request.json().catch(() => ({}));
+    // Read the raw body — the HMAC is computed over exact bytes.
+    const rawBody = await request.text();
+    let body = {};
+    try { body = rawBody ? JSON.parse(rawBody) : {}; } catch { body = {}; }
+
+    // XPay documents HMAC-SHA256 webhook signatures (XPay-Signature header,
+    // secret = whsec_* from the dashboard → XPAY_WEBHOOK_SECRET). Enforced
+    // when the secret is configured; otherwise the session re-query below
+    // remains the authoritative check and we log the gap.
+    const sigHeader = request.headers.get('xpay-signature');
+    const sig = verifyXPaySignature(rawBody, sigHeader);
+    if (!sig.ok && sig.reason !== 'signature_secret_missing') {
+      await logPaymentEvent({
+        gateway: 'xpay', outcome: 'rejected', reason: sig.reason,
+        detail: 'signature verification failed before session query',
+      });
+      return noStoreJson({ received: true, result: 'rejected', reason: sig.reason }, { status: 400 });
+    }
+    if (!sig.ok) {
+      console.warn('[XPay Webhook] XPAY_WEBHOOK_SECRET not set — signature not verified');
+    }
+
     const sessionId = extractSessionId(body);
 
     // Never trust the posted payload: re-fetch the session from XPay.
     if (!sessionId) {
+      await logPaymentEvent({ gateway: 'xpay', outcome: 'ignored', reason: 'no_session_id' });
       return noStoreJson({ received: true, result: 'ignored', reason: 'no_session_id' });
     }
 
     const session = await getXPaySession(sessionId);
+    const orderId = session?.metadata?.orderId || null;
     const paid = session.paymentStatus === 'paid' || session.status === 'completed';
 
     if (paid) {
@@ -113,9 +148,20 @@ export async function POST(request) {
       if (!result.confirmed) {
         return noStoreJson({ received: true, result: 'rejected', reason: result.reason }, { status: 200 });
       }
+      await logPaymentEvent({
+        gateway: 'xpay', outcome: 'applied', reason: 'payment_confirmed',
+        orderId, sessionId, bookingId: result.matchedBooking?.id || null,
+        amount: Number(session.amountTotal) / 100, currency: session.currency || 'EGP',
+      });
       return noStoreJson({ received: true, result: 'applied', bookingId: result.matchedBooking?.id || null });
     }
 
+    await logPaymentEvent({
+      gateway: 'xpay', outcome: 'ignored', reason: 'unpaid',
+      orderId, sessionId,
+      amount: Number(session.amountTotal) / 100, currency: session.currency || 'EGP',
+      detail: `status=${session.status} paymentStatus=${session.paymentStatus}`,
+    });
     return noStoreJson({ received: true, result: 'ignored', reason: 'unpaid', status: session.status, paymentStatus: session.paymentStatus });
   } catch (error) {
     console.error('[XPay Webhook] Error:', error);
@@ -140,6 +186,12 @@ export async function GET(request) {
       const result = await confirmPaidSession(session, sessionId);
       emailSent = !!result.emailSent;
       if (!result.confirmed) {
+        await logPaymentEvent({
+          gateway: 'xpay', outcome: 'rejected', reason: result.reason,
+          orderId: session?.metadata?.orderId || null, sessionId,
+          bookingId: result.matchedBooking?.id || null,
+          amount: Number(session.amountTotal) / 100, currency: session.currency || 'EGP',
+        });
         return noStoreJson({
           success: true,
           result: 'rejected',
@@ -151,6 +203,18 @@ export async function GET(request) {
           currency: session.currency
         });
       }
+      await logPaymentEvent({
+        gateway: 'xpay', outcome: 'applied', reason: 'payment_confirmed',
+        orderId: session?.metadata?.orderId || null, sessionId,
+        bookingId: result.matchedBooking?.id || null,
+        amount: Number(session.amountTotal) / 100, currency: session.currency || 'EGP',
+      });
+    } else {
+      await logPaymentEvent({
+        gateway: 'xpay', outcome: 'ignored', reason: 'unpaid', sessionId,
+        amount: Number(session.amountTotal) / 100, currency: session.currency || 'EGP',
+        detail: `status=${session.status} paymentStatus=${session.paymentStatus}`,
+      });
     }
 
     return noStoreJson({

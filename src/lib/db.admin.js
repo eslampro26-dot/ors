@@ -358,22 +358,27 @@ export async function getTrips(slug, category) {
       String(t.category || '').toLowerCase() === cleanCat
     );
 
-    const customTripMap = new Map();
-    categoryTrips.forEach(t => {
-      customTripMap.set(String(t.id), t);
-    });
+    // addTrip dual-writes every trip to `doc(id)` and `doc(slug_cat_id)` —
+    // both resolve to the same `id`, so dedupe or listings show each trip twice.
+    const byId = new Map();
+    for (const t of categoryTrips) {
+      const key = String(t.id);
+      const prev = byId.get(key);
+      // Prefer the canonical doc whose Firestore doc id equals the trip id
+      if (!prev || String(t.firestoreDocId) === key) byId.set(key, t);
+    }
 
     // 3. Merge static trips with custom/edited docs; respect tombstones
     const mergedStaticTrips = staticTrips
       .filter(st => !deletedIds.has(String(st.id)))
       .map(st => {
-        const edited = customTripMap.get(String(st.id));
+        const edited = byId.get(String(st.id));
         return edited ? { ...st, ...edited } : st;
       });
 
     // 4. Add brand-new custom trips (IDs not in staticTrips), excluding deleted
     const staticTripIds = new Set(staticTrips.map(st => String(st.id)));
-    const brandNewTrips = categoryTrips.filter(
+    const brandNewTrips = [...byId.values()].filter(
       ct => !staticTripIds.has(String(ct.id))
     );
 
@@ -394,15 +399,21 @@ export async function getAllTrips() {
     // Tombstones only suppress STATIC sample trips (see getTrips). A live
     // Firestore doc must never be hidden by a stale del_* tombstone —
     // re-saving a trip after deletion leaves both behind.
-    return snapshot.docs
-      .map(d => ({ id: d.id, ...d.data() }))
-      .filter(t => {
-        if (!t) return false;
-        if (t.deleted === true) return false;
-        if (typeof t.id === 'string' && t.id.startsWith('del_')) return false;
-        if (!t.titleAr && !t.titleEn && !t.title) return false;
-        return true;
-      });
+    // addTrip dual-writes `doc(id)` + `doc(slug_cat_id)` — dedupe on the
+    // resolved trip id, preferring the canonical doc-id match.
+    const byId = new Map();
+    for (const d of snapshot.docs) {
+      const data = d.data();
+      if (!data) continue;
+      const t = { id: d.id, firestoreDocId: d.id, ...data };
+      if (!t || t.deleted === true) continue;
+      if (typeof t.id === 'string' && t.id.startsWith('del_')) continue;
+      if (!t.titleAr && !t.titleEn && !t.title) continue;
+      const key = String(t.id);
+      const prev = byId.get(key);
+      if (!prev || String(t.firestoreDocId) === key) byId.set(key, t);
+    }
+    return [...byId.values()];
   } catch (e) {
     console.error('Error in getAllTrips:', e);
     return [];

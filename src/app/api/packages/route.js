@@ -14,15 +14,13 @@ export async function GET(request) {
 
     if (pkgId) {
       const pkgs = await getPackages(pkgId);
-      if (pkgs && pkgs.length > 0) {
-        return NextResponse.json(pkgs, {
-          headers: {
-            'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=120',
-          }
-        });
-      } else {
-        return NextResponse.json({ error: 'لم يتم العثور على باقات لهذا النوع', data: [] }, { status: 404 });
-      }
+      // An empty type is a valid state (no packages published yet) — return
+      // 200 with an empty list so public pages don't log a red 404.
+      return NextResponse.json(Array.isArray(pkgs) ? pkgs : [], {
+        headers: {
+          'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=120',
+        }
+      });
     }
 
     return NextResponse.json({ error: 'Missing pkgId' }, { status: 400 });
