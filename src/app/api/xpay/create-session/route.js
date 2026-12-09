@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server';
 import { createXPayCheckoutSession } from '@/lib/xpay';
 import { getSettings, getBookings } from '@/lib/db.admin';
+import { isAdminRequest } from '@/lib/auth';
+import { noStoreJson } from '@/lib/apiHeaders';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -13,7 +14,7 @@ export async function POST(request) {
     const xpayEnabled = settings?.xpayEnabled !== false && settings?.xpayEnabled !== 'false';
 
     if (!xpayEnabled) {
-      return NextResponse.json({
+      return noStoreJson({
         success: false,
         error: 'XPay gateway is currently disabled in Admin Settings'
       }, { status: 400 });
@@ -22,20 +23,37 @@ export async function POST(request) {
     const origin = request.nextUrl.origin || 'https://www.orluxus.com';
     const orderId = String(paymentData.orderId || '').trim();
     if (!orderId) {
-      return NextResponse.json({ success: false, error: 'Missing order reference.' }, { status: 400 });
+      return noStoreJson({ success: false, error: 'Missing order reference.' }, { status: 400 });
     }
 
-    // --- Bind the charge to a server-created booking; client amounts are never trusted ---
+    // The amount is ALWAYS derived from the booking server-side. Reject any
+    // client-supplied money field outright — silently ignoring it invites abuse.
+    const MONEY_FIELDS = ['amount', 'currency', 'finalAmount', 'finalEgpAmount', 'egpAmount', 'total', 'totalPrice', 'price', 'originalAmount', 'discountAmount', 'appliedExchangeRate'];
+    if (MONEY_FIELDS.some(k => paymentData[k] !== undefined)) {
+      return noStoreJson({ success: false, error: 'Client-supplied amounts are not accepted.' }, { status: 400 });
+    }
+
+    // --- Bind the charge to a server-created booking ---
     const bookings = await getBookings().catch(() => []);
     const booking = (bookings || []).find(b => String(b.id) === orderId || String(b.txId) === orderId);
     if (!booking) {
-      return NextResponse.json({ success: false, error: 'Booking not found for this order.' }, { status: 400 });
+      return noStoreJson({ success: false, error: 'Booking not found for this order.' }, { status: 400 });
+    }
+
+    // Ownership: the caller must prove they own the booking (matching contact
+    // email) or hold an admin session. Prevents charging sessions on others' bookings.
+    if (!isAdminRequest(request)) {
+      const callerEmail = String(paymentData.customerEmail || '').trim().toLowerCase();
+      const bookingEmail = String(booking.email || booking.customerEmail || '').trim().toLowerCase();
+      if (!callerEmail || !bookingEmail || callerEmail !== bookingEmail) {
+        return noStoreJson({ success: false, error: 'Booking ownership could not be verified.' }, { status: 403 });
+      }
     }
 
     const finalEur = Number(booking.finalAmount);
     const finalEgp = Number(booking.final_egp_amount);
     if ((!Number.isFinite(finalEur) || finalEur <= 0) && (!Number.isFinite(finalEgp) || finalEgp <= 0)) {
-      return NextResponse.json({ success: false, error: 'Booking has no payable amount.' }, { status: 400 });
+      return noStoreJson({ success: false, error: 'Booking has no payable amount.' }, { status: 400 });
     }
 
     // Constrain redirect targets to this origin (no open redirects)
@@ -65,7 +83,7 @@ export async function POST(request) {
       }
     });
 
-    return NextResponse.json({
+    return noStoreJson({
       success: true,
       paymentUrl: session.paymentUrl,
       sessionId: session.sessionId,
@@ -73,7 +91,7 @@ export async function POST(request) {
     });
   } catch (error) {
     console.error('[XPay API] Create session error:', error);
-    return NextResponse.json({
+    return noStoreJson({
       success: false,
       error: error.message || 'Failed to initiate XPay checkout session'
     }, { status: 500 });

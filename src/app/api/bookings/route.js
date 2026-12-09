@@ -5,6 +5,7 @@ import { getCookieFromRequest, verifyAgentToken, isAdminRequest } from '@/lib/au
 import { sendBookingEmailServer } from '@/lib/serverEmail';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 import { computeBookingQuote, computeEgpSettlement } from '@/lib/serverPricing';
+import { noStoreJson } from '@/lib/apiHeaders';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +15,7 @@ export async function GET(request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     const bookings = await getBookings();
-    return NextResponse.json(bookings);
+    return noStoreJson(bookings);
   } catch (e) {
     return NextResponse.json([], { status: 500 });
   }
@@ -167,9 +168,10 @@ export async function POST(request) {
     clean.promoCode = promoCode || '';
     clean.agentId = agentId;
     clean.agentName = agentName || '';
-    clean.status = typeof body.status === 'string' && body.status.length <= 60
-      ? body.status
-      : 'pending';
+    // Status is NEVER client-controlled. New bookings always start pending;
+    // only an admin or a verified payment callback may confirm them.
+    const payType = String(body.paymentType || '').toLowerCase();
+    clean.status = payType === 'bank_transfer' ? 'في انتظار تأكيد الدفع' : 'قيد الانتظار';
 
     // Canonical currency fields — EUR base, EGP settlement computed server-side
     const settlement = computeEgpSettlement(finalAmount);

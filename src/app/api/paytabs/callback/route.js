@@ -1,6 +1,9 @@
 import { verifyPaytabsPayment } from '@/lib/paytabs';
 import { updateBookingStatus, getBookings, getSettings } from '@/lib/db.admin';
 import { sendBookingEmailServer } from '@/lib/serverEmail';
+import { noStoreJson } from '@/lib/apiHeaders';
+
+const json = (body, init) => noStoreJson(body, init);
 
 export async function POST(request) {
   try {
@@ -18,27 +21,41 @@ export async function POST(request) {
     const verification = await verifyPaytabsPayment(callbackData, creds);
     
     if (!verification.success) {
-      return Response.json({ error: 'Payment verification failed' }, { status: 400 });
+      return json({ error: 'Payment verification failed' }, { status: 400 });
     }
-    
+
     if (verification.paid) {
       const tranRef = callbackData.tran_ref;
       const cartId = callbackData.cart_id;
       const bookingId = cartId || tranRef;
-      
+
+      // Fetch booking first — the charged amount must match the booking's
+      // server-computed EGP total before we confirm anything.
+      const allBookings = await getBookings().catch(() => []);
+      const matchedBooking = (allBookings || []).find(b =>
+        b.id === bookingId ||
+        b.id === cartId ||
+        b.txId === tranRef ||
+        (b.id && cartId && b.id.includes(cartId))
+      );
+
+      if (matchedBooking) {
+        const expectedEgp = Number(matchedBooking.final_egp_amount);
+        const paidAmount = Number(verification.amount);
+        if (Number.isFinite(expectedEgp) && expectedEgp > 0 &&
+            (!Number.isFinite(paidAmount) || Math.abs(paidAmount - expectedEgp) > 1)) {
+          console.error('[PayTabs Callback] Amount mismatch — refusing to confirm.', {
+            tranRef, cartId, paidAmount, expectedEgp
+          });
+          return json({ success: true, paid: true, warning: 'amount_mismatch' });
+        }
+      }
+
       // 1. Update booking status to Confirmed in database
       await updateBookingStatus(bookingId, 'Confirmed');
-      
-      // 2. Fetch full booking details to dispatch confirmed ticket email
-      try {
-        const allBookings = await getBookings();
-        const matchedBooking = (allBookings || []).find(b => 
-          b.id === bookingId || 
-          b.id === cartId || 
-          b.txId === tranRef ||
-          (b.id && cartId && b.id.includes(cartId))
-        );
 
+      // 2. Dispatch confirmed ticket email
+      try {
         if (matchedBooking && matchedBooking.email) {
           console.log('[PayTabs Callback] Dispatching automatic confirmed email ticket to guest:', matchedBooking.email);
           await sendBookingEmailServer({
@@ -55,7 +72,7 @@ export async function POST(request) {
         console.error('[PayTabs Callback] Failed to dispatch automatic email ticket:', emailErr);
       }
       
-      return Response.json({ 
+      return json({ 
         success: true, 
         paid: true, 
         amount: verification.amount,
@@ -63,7 +80,7 @@ export async function POST(request) {
         tranRef: verification.tranRef
       });
     } else {
-      return Response.json({ 
+      return json({ 
         success: true, 
         paid: false, 
         status: verification.status 
@@ -71,6 +88,6 @@ export async function POST(request) {
     }
   } catch (error) {
     console.error('Paytabs callback error:', error);
-    return Response.json({ error: error.message }, { status: 500 });
+    return json({ error: error.message }, { status: 500 });
   }
 }

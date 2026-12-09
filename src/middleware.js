@@ -206,7 +206,7 @@ export async function middleware(request) {
     if (!isAuthorizedAdmin) {
       return NextResponse.json(
         { error: 'Unauthorized: Admin authentication required.' },
-        { status: 401 }
+        { status: 401, headers: { 'Cache-Control': 'no-store', 'Vary': 'Cookie' } }
       );
     }
   }
@@ -233,6 +233,14 @@ export async function middleware(request) {
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
   response.headers.set('X-XSS-Protection', '1; mode=block');
+
+  // API responses may carry PII or depend on auth cookies — never let shared
+  // caches store them, and always vary on Cookie so a cached response cannot
+  // leak across sessions.
+  if (pathname.startsWith('/api/')) {
+    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    response.headers.set('Vary', 'Cookie');
+  }
 
   return response;
 }

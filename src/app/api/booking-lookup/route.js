@@ -1,40 +1,64 @@
 import { NextResponse } from 'next/server';
 import { getBookings } from '@/lib/db.admin';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
+import { isAdminRequest } from '@/lib/auth';
+import { noStoreJson } from '@/lib/apiHeaders';
 
 export const dynamic = 'force-dynamic';
 
+const digits = (v) => String(v || '').replace(/\D/g, '');
+const phoneMatches = (a, b) => {
+  const da = digits(a), db = digits(b);
+  if (!da || !db) return false;
+  if (da === db) return true;
+  // tolerate country-code differences: match on the last 9 digits when both are long enough
+  if (da.length >= 9 && db.length >= 9) return da.slice(-9) === db.slice(-9);
+  return false;
+};
+
+const contactMatches = (booking, contact) => {
+  const c = String(contact || '').trim();
+  if (!c) return false;
+  const emails = [booking.email, booking.customerEmail].map(v => String(v || '').trim().toLowerCase()).filter(Boolean);
+  if (emails.includes(c.toLowerCase())) return true;
+  const phones = [booking.phone, booking.whatsapp].filter(Boolean);
+  return phones.some(p => phoneMatches(p, c));
+};
+
 /**
  * Public booking lookup by reference number.
+ * Requires the booking's email or phone as proof of ownership.
  * No auth required — exact reference match only, rate limited,
  * returns only the ticket fields the confirmation page needs.
- * GET /api/booking-lookup?ref=CASH-TX-1784
+ * GET /api/booking-lookup?ref=CASH-TX-1784&contact=guest@example.com
  */
 export async function GET(request) {
   try {
-    // Rate limit: 10 lookups per 10 minutes per IP
     const ip = getClientIp(request);
     const rateCheck = await checkRateLimit(ip, 'booking_lookup', 10, 10 * 60 * 1000);
     if (!rateCheck.allowed) {
-      return NextResponse.json(
+      return noStoreJson(
         { error: `Too many attempts. Please try again in ${rateCheck.retryAfter} seconds.` },
         { status: 429, headers: { 'Retry-After': String(rateCheck.retryAfter) } }
       );
     }
 
     const { searchParams } = new URL(request.url);
-    // Normalize: strip leading # and whitespace, uppercase
     const ref = (searchParams.get('ref') || '').trim().replace(/^#/, '').toUpperCase();
+    const contact = (searchParams.get('contact') || searchParams.get('email') || searchParams.get('phone') || '').trim();
 
     if (!ref || ref.length < 6) {
-      return NextResponse.json({ error: 'Please provide a valid booking reference.' }, { status: 400 });
+      return noStoreJson({ error: 'Please provide a valid booking reference.' }, { status: 400 });
+    }
+    if (!contact && !isAdminRequest(request)) {
+      return noStoreJson({ error: 'Please enter the email or phone number used for this booking.' }, { status: 400 });
     }
 
     // Per-reference throttle as well: many visitors share one IP,
     // and one ref should not be guessable repeatedly.
     const refCheck = await checkRateLimit(`ref:${ref}`, 'booking_lookup_ref', 5, 10 * 60 * 1000);
     if (!refCheck.allowed) {
-      return NextResponse.json(
+      return noStoreJson(
         { error: 'Too many attempts for this reference. Please try again later.' },
         { status: 429, headers: { 'Retry-After': String(refCheck.retryAfter) } }
       );
@@ -42,7 +66,6 @@ export async function GET(request) {
 
     const bookings = await getBookings();
 
-    // Exact match only — no substring/suffix matching, so refs cannot be enumerated
     const found = bookings.find(b => {
       const candidates = [b.txId, b.id, b.bookingRefCode]
         .filter(Boolean)
@@ -51,15 +74,18 @@ export async function GET(request) {
     });
 
     if (!found) {
-      return NextResponse.json({ error: 'No booking found with this reference number.' }, { status: 404 });
+      return noStoreJson({ error: 'No booking found with this reference number.' }, { status: 404 });
     }
 
-    // Return complete booking fields for public ticket & contract verification
+    if (!isAdminRequest(request) && !contactMatches(found, contact)) {
+      return noStoreJson({ error: 'The email or phone does not match this booking.' }, { status: 403 });
+    }
+
     const custName = typeof found.customer === 'string'
       ? found.customer
       : (found.customer?.name || found.customerName || '');
 
-    return NextResponse.json({
+    return noStoreJson({
       ref: (found.txId || found.id || '').toUpperCase(),
       bookingRefCode: found.bookingRefCode || '',
       customerName: custName,
@@ -102,6 +128,6 @@ export async function GET(request) {
 
   } catch (e) {
     console.error('Booking lookup error:', e);
-    return NextResponse.json({ error: 'Lookup failed. Please try again.' }, { status: 500 });
+    return noStoreJson({ error: 'Lookup failed. Please try again.' }, { status: 500 });
   }
 }

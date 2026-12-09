@@ -1,56 +1,124 @@
-import { NextResponse } from 'next/server';
 import { getXPaySession } from '@/lib/xpay';
 import { updateBookingStatus, getBookings } from '@/lib/db.admin';
 import { sendBookingEmailServer } from '@/lib/serverEmail';
+import { noStoreJson } from '@/lib/apiHeaders';
 
 export const dynamic = 'force-dynamic';
 
+// session.amountTotal is in piastres; booking.final_egp_amount is EGP
+const amountMatchesBooking = (session, booking) => {
+  if (!booking) return true; // no booking to compare against — handled by caller policy
+  const expectedPiastres = Number(booking.final_egp_amount) * 100;
+  const paidPiastres = Number(session.amountTotal);
+  if (!Number.isFinite(expectedPiastres) || expectedPiastres <= 0) return true;
+  if (!Number.isFinite(paidPiastres) || paidPiastres <= 0) return false;
+  return Math.abs(paidPiastres - expectedPiastres) <= 100; // 1 EGP tolerance
+};
+
+const findBookingForSession = (bookings, session, sessionId) => {
+  const orderId = session?.metadata?.orderId;
+  return (bookings || []).find(b =>
+    (orderId && (b.id === orderId || String(b.id).includes(orderId))) ||
+    b.txId === sessionId ||
+    (!orderId && (b.id === sessionId || b.txId === sessionId))
+  );
+};
+
+const confirmPaidSession = async (session, sessionId) => {
+  const orderId = session?.metadata?.orderId;
+  const bookingId = orderId || sessionId;
+
+  const allBookings = await getBookings();
+  const matchedBooking = findBookingForSession(allBookings, session, sessionId);
+
+  // Never confirm a payment whose charged amount does not match the booking.
+  if (matchedBooking && !amountMatchesBooking(session, matchedBooking)) {
+    console.error('[XPay Webhook] Amount mismatch — refusing to confirm.', {
+      sessionId, orderId,
+      paidPiastres: session.amountTotal,
+      expectedEgp: matchedBooking.final_egp_amount
+    });
+    return { confirmed: false, reason: 'amount_mismatch', matchedBooking };
+  }
+
+  if (orderId) {
+    await updateBookingStatus(orderId, 'Confirmed');
+  } else if (matchedBooking?.id) {
+    await updateBookingStatus(matchedBooking.id, 'Confirmed');
+  }
+
+  const emailTarget = matchedBooking || {
+    id: bookingId,
+    customer: session.customerDetails?.name || session.metadata?.customerName || 'Valued Guest',
+    customerName: session.customerDetails?.name || session.metadata?.customerName || 'Valued Guest',
+    email: session.customerDetails?.email || session.metadata?.customerEmail,
+    phone: session.customerDetails?.phone || session.metadata?.customerPhone,
+    service: session.metadata?.productName || 'ORLUXUS Travel Excursion',
+    serviceName: session.metadata?.productName || 'ORLUXUS Travel Excursion',
+    status: 'Confirmed',
+    paymentType: 'xpay',
+    txId: sessionId,
+    finalAmount: session.amountTotal ? (session.amountTotal / 100) : 0,
+    currency: session.currency || 'EGP'
+  };
+
+  let emailSent = false;
+  if (emailTarget.email) {
+    try {
+      const emailRes = await sendBookingEmailServer({
+        ...emailTarget,
+        status: 'Confirmed',
+        paymentType: 'xpay',
+        txId: sessionId || emailTarget.txId,
+        serviceName: emailTarget.service || emailTarget.serviceName,
+        customerName: emailTarget.customer || emailTarget.customerName,
+        finalAmount: matchedBooking?.finalAmount || emailTarget.finalAmount
+      });
+      emailSent = !!emailRes?.success;
+    } catch (mailErr) {
+      console.error('[XPay Webhook] Failed to send email confirmation:', mailErr);
+    }
+  }
+
+  return { confirmed: true, emailSent, matchedBooking };
+};
+
+const extractSessionId = (body) => {
+  const candidates = [
+    body?.id,
+    body?.session_id,
+    body?.data?.id,
+    body?.data?.object?.id,
+    body?.object?.id,
+    body?.checkout?.session?.id
+  ];
+  return candidates.map(v => (typeof v === 'string' ? v.trim() : '')).find(v => v.startsWith('cs_')) || null;
+};
+
 export async function POST(request) {
   try {
-    const body = await request.json();
-    const event = body;
+    const body = await request.json().catch(() => ({}));
+    const sessionId = extractSessionId(body);
 
-    // Handle webhook event
-    if (event?.type === 'checkout.session.completed' || event?.object === 'checkout.session') {
-      const sessionData = event.data || event;
-      const sessionId = sessionData.id;
-      const orderId = sessionData.metadata?.orderId;
-      const paymentStatus = sessionData.paymentStatus;
+    // Never trust the posted payload: re-fetch the session from XPay.
+    if (!sessionId) {
+      return noStoreJson({ received: true });
+    }
 
-      if (paymentStatus === 'paid' || sessionData.status === 'completed') {
-        const bookingId = orderId || sessionId;
-        await updateBookingStatus(bookingId, 'Confirmed');
+    const session = await getXPaySession(sessionId);
+    const paid = session.paymentStatus === 'paid' || session.status === 'completed';
 
-        try {
-          const allBookings = await getBookings();
-          const matchedBooking = (allBookings || []).find(b =>
-            b.id === bookingId ||
-            b.id === orderId ||
-            b.txId === sessionId ||
-            (b.id && orderId && b.id.includes(orderId))
-          );
-
-          if (matchedBooking && matchedBooking.email) {
-            await sendBookingEmailServer({
-              ...matchedBooking,
-              status: 'Confirmed',
-              paymentType: 'xpay',
-              txId: sessionId || matchedBooking.txId,
-              serviceName: matchedBooking.service || matchedBooking.serviceName,
-              customerName: matchedBooking.customer || matchedBooking.customerName,
-              finalAmount: matchedBooking.finalAmount
-            });
-          }
-        } catch (mailErr) {
-          console.error('[XPay Webhook] Failed to send email confirmation:', mailErr);
-        }
+    if (paid) {
+      const result = await confirmPaidSession(session, sessionId);
+      if (!result.confirmed) {
+        return noStoreJson({ received: true, warning: result.reason }, { status: 200 });
       }
     }
 
-    return NextResponse.json({ received: true });
+    return noStoreJson({ received: true });
   } catch (error) {
     console.error('[XPay Webhook] Error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return noStoreJson({ error: error.message }, { status: 500 });
   }
 }
 
@@ -60,65 +128,32 @@ export async function GET(request) {
     const sessionId = searchParams.get('session_id');
 
     if (!sessionId) {
-      return NextResponse.json({ error: 'Missing session_id' }, { status: 400 });
+      return noStoreJson({ error: 'Missing session_id' }, { status: 400 });
     }
 
     const session = await getXPaySession(sessionId);
+    const paid = session.paymentStatus === 'paid' || session.status === 'completed';
 
-    // If paid, confirm booking and dispatch email
     let emailSent = false;
-    if (session.paymentStatus === 'paid' || session.status === 'completed') {
-      const orderId = session.metadata?.orderId;
-      const bookingId = orderId || sessionId;
-      if (orderId) {
-        await updateBookingStatus(orderId, 'Confirmed');
-      }
-
-      try {
-        const allBookings = await getBookings();
-        const matchedBooking = (allBookings || []).find(b =>
-          b.id === bookingId ||
-          b.id === orderId ||
-          b.txId === sessionId ||
-          (b.id && orderId && b.id.includes(orderId))
-        );
-
-        const emailTarget = matchedBooking || {
-          id: orderId || sessionId,
-          customer: session.customerDetails?.name || session.metadata?.customerName || 'Valued Guest',
-          customerName: session.customerDetails?.name || session.metadata?.customerName || 'Valued Guest',
-          email: session.customerDetails?.email || session.metadata?.customerEmail,
-          phone: session.customerDetails?.phone || session.metadata?.customerPhone,
-          service: session.metadata?.productName || 'ORLUXUS Travel Excursion',
-          serviceName: session.metadata?.productName || 'ORLUXUS Travel Excursion',
-          status: 'Confirmed',
-          paymentType: 'xpay',
-          txId: sessionId,
-          finalAmount: session.amountTotal ? (session.amountTotal / 100) : 0,
-          currency: session.currency || 'EGP'
-        };
-
-        if (emailTarget.email) {
-          const emailRes = await sendBookingEmailServer({
-            ...emailTarget,
-            status: 'Confirmed',
-            paymentType: 'xpay',
-            txId: sessionId || emailTarget.txId,
-            serviceName: emailTarget.service || emailTarget.serviceName,
-            customerName: emailTarget.customer || emailTarget.customerName,
-            finalAmount: emailTarget.finalAmount || (session.amountTotal ? session.amountTotal / 100 : 0)
-          });
-          emailSent = !!emailRes?.success;
-          console.log('[XPay GET Webhook] Email dispatch result:', emailRes);
-        }
-      } catch (mailErr) {
-        console.error('[XPay GET Webhook] Failed to send email confirmation:', mailErr);
+    if (paid) {
+      const result = await confirmPaidSession(session, sessionId);
+      emailSent = !!result.emailSent;
+      if (!result.confirmed) {
+        return noStoreJson({
+          success: true,
+          paid: true,
+          warning: result.reason,
+          status: session.status,
+          paymentStatus: session.paymentStatus,
+          amountTotal: session.amountTotal,
+          currency: session.currency
+        });
       }
     }
 
-    return NextResponse.json({
+    return noStoreJson({
       success: true,
-      paid: session.paymentStatus === 'paid',
+      paid,
       status: session.status,
       paymentStatus: session.paymentStatus,
       amountTotal: session.amountTotal,
@@ -126,6 +161,6 @@ export async function GET(request) {
       metadata: session.metadata
     });
   } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return noStoreJson({ error: error.message }, { status: 500 });
   }
 }

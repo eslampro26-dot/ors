@@ -681,10 +681,6 @@ function CheckoutContent() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          amount: convertedTotal,
-          currency: currency,
-          finalEgpAmount: finalEgpAmount,
-          appliedExchangeRate: appliedRate,
           customerName: customerName,
           customerEmail: email,
           customerPhone: phone,
@@ -759,12 +755,6 @@ function CheckoutContent() {
 
       // 2. Create PayTabs payment strictly in EGP
       const paymentResult = await createPaytabsPayment({
-        amount: finalEgpAmount, // Strict EGP settlement amount
-        currency: 'EGP',        // Strict EGP currency compliance
-        originalAmount: convertedTotal,
-        originalCurrency: currency,
-        appliedExchangeRate: appliedRate,
-        finalEgpAmount: finalEgpAmount,
         customerName: customerName,
         customerEmail: email,
         customerPhone: phone,

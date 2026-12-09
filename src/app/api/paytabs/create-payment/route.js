@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server';
 import { getSettings, getBookings } from '@/lib/db.admin';
 import { calculateEgpSettlement } from '@/lib/currency';
+import { isAdminRequest } from '@/lib/auth';
+import { noStoreJson } from '@/lib/apiHeaders';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -16,14 +17,14 @@ export async function POST(request) {
     const paytabsEnabled = settings?.paytabsEnabled === true || settings?.paytabsEnabled === 'true';
 
     if (!paytabsEnabled) {
-      return NextResponse.json({ 
+      return noStoreJson({ 
         success: false, 
         error: 'Paytabs payment gateway is currently disabled in Admin Settings' 
       }, { status: 400 });
     }
 
     if (!profileId || !serverKey) {
-      return NextResponse.json({ 
+      return noStoreJson({ 
         success: false, 
         error: 'Paytabs credentials (Profile ID / Server Key) are not configured yet in Admin Settings' 
       }, { status: 400 });
@@ -36,12 +37,29 @@ export async function POST(request) {
     // --- Bind the charge to a server-created booking; client amounts are never trusted ---
     const orderId = String(paymentData.orderId || paymentData.cart_id || '').trim();
     if (!orderId) {
-      return NextResponse.json({ success: false, error: 'Missing order reference.' }, { status: 400 });
+      return noStoreJson({ success: false, error: 'Missing order reference.' }, { status: 400 });
     }
+
+    // The amount is ALWAYS derived from the booking server-side. Reject any
+    // client-supplied money field outright.
+    const MONEY_FIELDS = ['amount', 'currency', 'finalAmount', 'finalEgpAmount', 'egpAmount', 'total', 'totalPrice', 'price', 'originalAmount', 'originalCurrency', 'discountAmount', 'appliedExchangeRate'];
+    if (MONEY_FIELDS.some(k => paymentData[k] !== undefined)) {
+      return noStoreJson({ success: false, error: 'Client-supplied amounts are not accepted.' }, { status: 400 });
+    }
+
     const bookings = await getBookings().catch(() => []);
     const booking = (bookings || []).find(b => String(b.id) === orderId || String(b.txId) === orderId);
     if (!booking) {
-      return NextResponse.json({ success: false, error: 'Booking not found for this order.' }, { status: 400 });
+      return noStoreJson({ success: false, error: 'Booking not found for this order.' }, { status: 400 });
+    }
+
+    // Ownership: matching contact email or admin session required.
+    if (!isAdminRequest(request)) {
+      const callerEmail = String(paymentData.customerEmail || '').trim().toLowerCase();
+      const bookingEmail = String(booking.email || booking.customerEmail || '').trim().toLowerCase();
+      if (!callerEmail || !bookingEmail || callerEmail !== bookingEmail) {
+        return noStoreJson({ success: false, error: 'Booking ownership could not be verified.' }, { status: 403 });
+      }
     }
 
     // 1. Currency Conversion & Strict EGP Settlement Enforcement
@@ -65,7 +83,7 @@ export async function POST(request) {
       incomingAmount = Number(booking.originalAmount) || serverFinalEur;
       incomingCurrency = 'EUR';
     } else {
-      return NextResponse.json({ success: false, error: 'Booking has no payable amount.' }, { status: 400 });
+      return noStoreJson({ success: false, error: 'Booking has no payable amount.' }, { status: 400 });
     }
 
     // Constrain redirect targets to this origin (no open redirects)
@@ -138,7 +156,7 @@ export async function POST(request) {
     const payUrl = result?.redirect_url || result?.paypage_url;
 
     if (payUrl) {
-      return NextResponse.json({
+      return noStoreJson({
         success: true,
         paymentUrl: payUrl,
         tranRef: result.tran_ref,
@@ -150,14 +168,14 @@ export async function POST(request) {
       });
     } else {
       console.error('PayTabs creation failed with response:', result);
-      return NextResponse.json({ 
+      return noStoreJson({ 
         success: false, 
         error: result?.message || result?.error || 'PayTabs error creating payment session'
       }, { status: 400 });
     }
   } catch (error) {
     console.error('Server error creating Paytabs payment:', error);
-    return NextResponse.json({ 
+    return noStoreJson({ 
       success: false, 
       error: error.message || 'Server error creating payment' 
     }, { status: 500 });

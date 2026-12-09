@@ -25,19 +25,22 @@ function BookingConfirmationContent() {
   const whatsappPhone = settings?.whatsapp || '+201038820019';
 
   const [refInput, setRefInput] = useState(urlRef);
+  const [contactInput, setContactInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [booking, setBooking] = useState(null);
   const [error, setError] = useState('');
 
   const isAr = locale === 'ar';
 
-  const lookupRef = async (targetRef) => {
+  const lookupRef = async (targetRef, contact) => {
     if (!targetRef) return;
     setLoading(true);
     setError('');
     setBooking(null);
     try {
-      const res = await fetch('/api/booking-lookup?ref=' + encodeURIComponent(targetRef));
+      let url = '/api/booking-lookup?ref=' + encodeURIComponent(targetRef);
+      if (contact) url += '&contact=' + encodeURIComponent(contact);
+      const res = await fetch(url);
       const data = await res.json();
       if (!res.ok) { 
         setError(data.error || t('booking.notFound')); 
@@ -76,7 +79,6 @@ function BookingConfirmationContent() {
       }
       if (urlRef) {
         setRefInput(urlRef);
-        lookupRef(urlRef);
       }
     };
     handleInit();
@@ -86,7 +88,7 @@ function BookingConfirmationContent() {
     e.preventDefault();
     const ref = refInput.trim();
     if (!ref) return;
-    lookupRef(ref);
+    lookupRef(ref, contactInput.trim());
   };
 
   if (!isReady) {
@@ -217,11 +219,27 @@ function BookingConfirmationContent() {
               }}
               autoComplete="off" spellCheck="false"
             />
+            <input
+              type="text" value={contactInput}
+              onChange={e => setContactInput(e.target.value)}
+              placeholder={t('booking.contactPlaceholder')}
+              style={{
+                flex: 1, minWidth: '200px', padding: '0.9rem 1.2rem',
+                borderRadius: '9999px', border: '1.5px solid var(--border-medium)',
+                background: 'var(--bg-secondary)', color: 'var(--text-primary)',
+                fontSize: '1rem', fontFamily: 'var(--font-en)', outline: 'none',
+                textAlign: isAr ? 'right' : 'left',
+              }}
+              autoComplete="off" spellCheck="false"
+            />
             <button type="submit" disabled={loading} className="btn btn-primary"
               style={{ padding: '0.9rem 1.8rem', fontSize: '0.95rem', borderRadius: '9999px', cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.7 : 1 }}>
               {loading ? '⏳' : t('booking.searchBtn')}
             </button>
           </div>
+          <p style={{ marginTop: '0.6rem', fontSize: '0.8rem', color: 'var(--text-secondary)', textAlign: isAr ? 'right' : 'left' }}>
+            {t('booking.contactHint')}
+          </p>
         </form>
 
         {error && (
