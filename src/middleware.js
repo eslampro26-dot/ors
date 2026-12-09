@@ -74,8 +74,6 @@ const CSP_CONFIG = {
     "https://www.paypal.com",
     "https://www.paypalobjects.com",
     "https://apis.google.com",
-    "https://secure.paytabs.com",
-    "https://*.paytabs.com",
     "https://*.googletagmanager.com",
     "https://*.google-analytics.com",
     "https://*.analytics.google.com",
@@ -103,8 +101,6 @@ const CSP_CONFIG = {
     "https://*.firebasestorage.app",
     "https://www.google.com",
     "https://*.google.com",
-    "https://secure.paytabs.com",
-    "https://*.paytabs.com",
     "https://www.paypalobjects.com",
   ],
   mediaSrc: [
@@ -124,8 +120,6 @@ const CSP_CONFIG = {
     "https://*.firebaseapp.com",
     "https://identitytoolkit.googleapis.com",
     "https://securetoken.googleapis.com",
-    "https://secure.paytabs.com",
-    "https://*.paytabs.com",
     "https://*.googletagmanager.com",
     "https://*.google-analytics.com",
     "https://*.analytics.google.com",
@@ -133,8 +127,6 @@ const CSP_CONFIG = {
   frameSrc: [
     "'self'",
     "https://www.paypal.com",
-    "https://secure.paytabs.com",
-    "https://*.paytabs.com",
     "https://orluxus.firebaseapp.com",
     "https://*.firebaseapp.com",
     "https://*.youtube.com",
@@ -148,17 +140,19 @@ const CSP_CONFIG = {
   ],
   formAction: [
     "'self'",
-    "https://secure.paytabs.com",
-    "https://*.paytabs.com",
     "https://www.paypal.com",
   ],
 };
 
-function generateCsp(_nonce) {
-  // Use explicit 'self' + 'unsafe-inline' + allowlisted trusted domains so CDN/edge-cached
-  // pages for international visitors never suffer nonce-mismatch hydration blocks.
+function generateCsp(nonce) {
+  // Per-request nonce + strict-dynamic: only scripts carrying this request's
+  // nonce (Next.js framework scripts and explicitly nonced inline scripts)
+  // may execute. Host sources remain only as a legacy-browser fallback —
+  // 'unsafe-inline' is deliberately absent.
   const scriptSources = [
-    "'unsafe-inline'",
+    `'self'`,
+    `'nonce-${nonce}'`,
+    `'strict-dynamic'`,
     ...CSP_CONFIG.scriptSrc,
   ].join(' ');
 

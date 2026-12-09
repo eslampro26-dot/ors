@@ -4,6 +4,36 @@ import { isAdminRequest } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
+// Fields needed by catalog listings and global search. The full documents carry
+// ~800KB each (10-language descriptions, videos, galleries) — far more than any
+// list view needs.
+const LIST_FIELDS = [
+  'id', 'slug', 'category', 'city',
+  'title', 'titles',
+  'titleAr', 'titleEn', 'titleDe', 'titleFr', 'titleEs', 'titleIt', 'titleRu', 'titleTr', 'titleZh', 'titleJa',
+  'description', 'descriptionAr', 'descriptionEn',
+  'price',
+  'economyPrice', 'businessPrice', 'vipPrice',
+  'childPrice', 'infantPrice', 'additionalPersonPrice',
+  'economyChildPrice', 'economyInfantPrice', 'economyAdditionalPersonPrice',
+  'businessChildPrice', 'businessInfantPrice', 'businessAdditionalPersonPrice',
+  'vipChildPrice', 'vipInfantPrice', 'vipAdditionalPersonPrice',
+  'enableTiers',
+  'image', 'images', 'duration', 'locationUrl', 'rating', 'reviews',
+  'createdAt', 'deleted'
+];
+
+const slimTrip = (t) => {
+  const out = {};
+  for (const k of LIST_FIELDS) if (t[k] !== undefined) out[k] = t[k];
+  return out;
+};
+
+// Short-lived in-memory cache: the catalog changes rarely and this endpoint is
+// unauthenticated, so repeated hits should not re-read all of Firestore.
+let allTripsCache = { at: 0, data: null };
+const ALL_TRIPS_TTL_MS = 60 * 1000;
+
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -28,10 +58,13 @@ export async function GET(request) {
     }
 
     if (all === 'true') {
-      const allTrips = await getAllTrips();
-      return NextResponse.json(allTrips || [], {
+      if (!allTripsCache.data || Date.now() - allTripsCache.at > ALL_TRIPS_TTL_MS) {
+        const allTrips = await getAllTrips();
+        allTripsCache = { at: Date.now(), data: (allTrips || []).map(slimTrip) };
+      }
+      return NextResponse.json(allTripsCache.data, {
         headers: {
-          'Cache-Control': 'no-store, no-cache, must-revalidate',
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
         }
       });
     }

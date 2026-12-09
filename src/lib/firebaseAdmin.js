@@ -13,6 +13,7 @@
  */
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 
 let _adminDb = null;
 let _initError = null;
@@ -46,7 +47,10 @@ export function getAdminDb() {
     if (getApps().length === 0) {
       const sa = loadServiceAccount();
       if (!sa) return null;
-      initializeApp({ credential: cert(sa) });
+      initializeApp({
+        credential: cert(sa),
+        storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || 'orluxus.firebasestorage.app',
+      });
     }
     // Honor the same named-database setting as the client SDK
     const dbId = process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID || '(default)';
@@ -57,6 +61,16 @@ export function getAdminDb() {
     // Loud failure: a misconfigured service account must never silently
     // degrade into the in-memory rate limiter or unauthenticated writes.
     console.error('[firebaseAdmin] init failed — check FIREBASE_SERVICE_ACCOUNT(_B64):', e.message);
+    return null;
+  }
+}
+
+export function getAdminStorage() {
+  try {
+    const app = getApps()[0];
+    return app ? getStorage(app) : null;
+  } catch (e) {
+    console.error('[firebaseAdmin] getStorage failed:', e.message);
     return null;
   }
 }

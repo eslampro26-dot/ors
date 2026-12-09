@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getReviews, addReview, updateReview, deleteReview } from '@/lib/db.admin';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
-import { verifyAdminToken, getCookieFromRequest } from '@/lib/auth';
+import { verifyAdminToken, getCookieFromRequest, isAdminRequest } from '@/lib/auth';
 
 /**
  * Reviews API
@@ -9,10 +9,16 @@ import { verifyAdminToken, getCookieFromRequest } from '@/lib/auth';
  */
 
 export const dynamic = 'force-dynamic';
-export async function GET() {
+export async function GET(request) {
   try {
     const reviews = await getReviews();
-    return NextResponse.json(reviews);
+    // Public callers only see approved reviews; admins see everything so they
+    // can moderate the pending queue.
+    if (isAdminRequest(request)) {
+      return NextResponse.json(reviews);
+    }
+    const publicReviews = (reviews || []).filter(r => r.status !== 'pending' && r.status !== 'rejected');
+    return NextResponse.json(publicReviews);
   } catch (e) {
     return NextResponse.json([], { status: 500 });
   }
@@ -59,6 +65,9 @@ export async function POST(request) {
       images:   Array.isArray(body.images) ? body.images : (body.image ? [body.image] : []),
       video:    body.video ? String(body.video) : '',
       verified: true,
+      // New reviews are held for moderation — they only appear publicly after
+      // an admin approves them (status !== 'pending'/'rejected').
+      status: 'pending',
       createdAt: new Date().toISOString()
     };
 
@@ -66,7 +75,7 @@ export async function POST(request) {
     if (!result) {
       return NextResponse.json({ error: 'Failed to add review' }, { status: 500 });
     }
-    return NextResponse.json(result, { status: 201 });
+    return NextResponse.json({ ...result, message: 'Review submitted and pending moderation.' }, { status: 201 });
   } catch (e) {
     return NextResponse.json({ error: 'Failed to add review' }, { status: 500 });
   }
@@ -89,6 +98,9 @@ export async function PUT(request) {
     if (body.country !== undefined) updates.country = String(body.country).trim().slice(0, 50);
     if (body.text !== undefined) updates.text = String(body.text).trim().slice(0, 1000);
     if (body.rating !== undefined) updates.rating = Math.min(5, Math.max(1, Math.round(Number(body.rating) || 5)));
+    if (body.status !== undefined && ['approved', 'pending', 'rejected'].includes(body.status)) {
+      updates.status = body.status;
+    }
 
     const success = await updateReview(body.id, updates);
     if (!success) {

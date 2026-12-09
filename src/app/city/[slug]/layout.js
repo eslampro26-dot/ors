@@ -1,5 +1,6 @@
 import { cities } from '@/lib/data';
 import { getCitySeoMetadata } from '@/lib/seo-city';
+import { headers } from 'next/headers';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 
@@ -22,6 +23,7 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function CityLayout({ children, params }) {
+  const nonce = (await headers()).get('x-nonce') || undefined;
   const { slug } = await params;
   const city = cities.find(c => c.slug === slug);
 
@@ -46,7 +48,7 @@ export default async function CityLayout({ children, params }) {
 
   return (
     <>
-      <script
+      <script nonce={nonce}
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJson) }}
       />

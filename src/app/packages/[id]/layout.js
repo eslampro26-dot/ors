@@ -1,6 +1,7 @@
 import { internalPackages } from '@/lib/data';
 import { db } from '@/lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
+import { headers } from 'next/headers';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 
@@ -73,6 +74,7 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function PackageLayout({ children, params }) {
+  const nonce = (await headers()).get('x-nonce') || undefined;
   const { id } = await params;
   const pkg = await fetchPackage(id);
 
@@ -109,7 +111,7 @@ export default async function PackageLayout({ children, params }) {
 
   return (
     <>
-      <script
+      <script nonce={nonce}
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaJson) }}
       />

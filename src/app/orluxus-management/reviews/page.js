@@ -26,6 +26,25 @@ export default function AdminReviewsPage() {
     loadReviews();
   }, []);
 
+  const handleModerate = async (id, status) => {
+    try {
+      const res = await fetch('/api/reviews', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ id, status })
+      });
+      if (res.ok) {
+        setReviews(prev => prev.map(r => r.id === id ? { ...r, status } : r));
+      } else {
+        const d = await res.json().catch(() => ({}));
+        alert(d.error || 'Failed to update review status');
+      }
+    } catch {
+      alert('Error updating review status');
+    }
+  };
+
   const handleDelete = async (id) => {
     if (!confirm('Are you sure you want to delete this review?')) return;
     try {
@@ -100,6 +119,12 @@ export default function AdminReviewsPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
                 <div>
                   <strong style={{ color: 'var(--text-primary)', fontSize: '1.05rem' }}>{review.name}</strong>
+                  {review.status === 'pending' && (
+                    <span style={{ marginLeft: '8px', padding: '2px 8px', borderRadius: '999px', fontSize: '0.7rem', fontWeight: 700, background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.4)' }}>PENDING</span>
+                  )}
+                  {review.status === 'rejected' && (
+                    <span style={{ marginLeft: '8px', padding: '2px 8px', borderRadius: '999px', fontSize: '0.7rem', fontWeight: 700, background: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1px solid rgba(239,68,68,0.4)' }}>REJECTED</span>
+                  )}
                   <div style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)' }}>
                     {review.country || 'Guest'} {review.date ? `· ${review.date}` : ''}
                   </div>
@@ -121,7 +146,25 @@ export default function AdminReviewsPage() {
                 &ldquo;{review.text}&rdquo;
               </p>
 
-              <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', paddingTop: '0.6rem', borderTop: '1px solid var(--border-subtle)' }}>
+              <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', paddingTop: '0.6rem', borderTop: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
+                {review.status !== 'approved' && (
+                  <button
+                    type="button"
+                    onClick={() => handleModerate(review.id, 'approved')}
+                    style={{ padding: '6px 12px', fontSize: '0.82rem', borderRadius: '8px', border: '1px solid rgba(16,185,129,0.45)', background: 'rgba(16,185,129,0.12)', color: '#34d399', cursor: 'pointer', fontWeight: '600' }}
+                  >
+                    ✓ Approve
+                  </button>
+                )}
+                {review.status !== 'rejected' && (
+                  <button
+                    type="button"
+                    onClick={() => handleModerate(review.id, 'rejected')}
+                    style={{ padding: '6px 12px', fontSize: '0.82rem', borderRadius: '8px', border: '1px solid rgba(245,158,11,0.45)', background: 'rgba(245,158,11,0.12)', color: '#fbbf24', cursor: 'pointer', fontWeight: '600' }}
+                  >
+                    ✕ Reject
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setEditingReview({ ...review })}

@@ -911,31 +911,9 @@ function CheckoutContent() {
 
     let receiptUrl = '';
 
-    // 2. Upload Receipt File if provided
-    if (receiptFile) {
-      try {
-        const formData = new FormData();
-        formData.append('file', receiptFile);
-        formData.append('bookingId', bookingId);
-
-        const uploadRes = await fetch('/api/upload-receipt', {
-          method: 'POST',
-          body: formData
-        });
-
-        if (uploadRes.ok) {
-          const uploadData = await uploadRes.json();
-          receiptUrl = uploadData.url || '';
-        } else {
-          console.warn('Receipt upload returned error, proceeding with booking registration');
-        }
-      } catch (uploadErr) {
-        console.warn('Receipt upload failed, booking will still be registered:', uploadErr);
-      }
-    }
-
     try {
-      // 3. Save Booking in Firestore with Bank Payment Details
+      // 2. Save Booking in Firestore first — the receipt upload endpoint
+      // verifies the booking exists and belongs to this customer.
       await submitBooking({
         id: bookingId,
         customer: customerName,
@@ -974,6 +952,30 @@ function CheckoutContent() {
         electronicSignature: electronicSignature,
         signatureTimestamp: signatureTimestamp
       });
+
+      // 3. Upload Receipt File if provided — bound server-side to this booking
+      if (receiptFile) {
+        try {
+          const formData = new FormData();
+          formData.append('file', receiptFile);
+          formData.append('bookingId', bookingId);
+          formData.append('email', email);
+
+          const uploadRes = await fetch('/api/upload-receipt', {
+            method: 'POST',
+            body: formData
+          });
+
+          if (uploadRes.ok) {
+            const uploadData = await uploadRes.json();
+            receiptUrl = uploadData.url || '';
+          } else {
+            console.warn('Receipt upload returned error, booking already registered');
+          }
+        } catch (uploadErr) {
+          console.warn('Receipt upload failed, booking already registered:', uploadErr);
+        }
+      }
 
       // 4. Send Email Notification (non-blocking)
       sendBookingEmail({
@@ -1014,26 +1016,6 @@ function CheckoutContent() {
 
     let receiptUrl = '';
 
-    if (receiptFile) {
-      try {
-        const formData = new FormData();
-        formData.append('file', receiptFile);
-        formData.append('bookingId', bookingId);
-
-        const uploadRes = await fetch('/api/upload-receipt', {
-          method: 'POST',
-          body: formData
-        });
-
-        if (uploadRes.ok) {
-          const uploadData = await uploadRes.json();
-          receiptUrl = uploadData.url || '';
-        }
-      } catch (uploadErr) {
-        console.warn('PayPal receipt upload error:', uploadErr);
-      }
-    }
-
     try {
       await submitBooking({
         id: bookingId,
@@ -1072,6 +1054,28 @@ function CheckoutContent() {
         electronicSignature: electronicSignature,
         signatureTimestamp: signatureTimestamp
       });
+
+      // Upload receipt bound server-side to this booking
+      if (receiptFile) {
+        try {
+          const formData = new FormData();
+          formData.append('file', receiptFile);
+          formData.append('bookingId', bookingId);
+          formData.append('email', email);
+
+          const uploadRes = await fetch('/api/upload-receipt', {
+            method: 'POST',
+            body: formData
+          });
+
+          if (uploadRes.ok) {
+            const uploadData = await uploadRes.json();
+            receiptUrl = uploadData.url || '';
+          }
+        } catch (uploadErr) {
+          console.warn('PayPal receipt upload error:', uploadErr);
+        }
+      }
 
       sendBookingEmail({
         customerName, email, phone, whatsapp: whatsapp || phone,

@@ -1,18 +1,23 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs';
-import path from 'path';
+import crypto from 'crypto';
+import { getBookings } from '@/lib/db.admin';
+import { getAdminDb } from '@/lib/firebaseAdmin';
+import { doc, updateDoc } from '@/lib/firestoreAdminCompat';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
+import { isAdminRequest } from '@/lib/auth';
+import { noStoreJson } from '@/lib/apiHeaders';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
+const json = (body, init) => noStoreJson(body, init);
+
 export async function POST(request) {
   try {
-    // Public checkout upload — throttle per IP
     const ip = getClientIp(request);
     const rateCheck = await checkRateLimit(ip, 'upload_receipt', 10, 60 * 60 * 1000);
     if (!rateCheck.allowed) {
-      return NextResponse.json(
+      return json(
         { error: 'Too many uploads. Please try again later.' },
         { status: 429, headers: { 'Retry-After': String(rateCheck.retryAfter) } }
       );
@@ -20,10 +25,30 @@ export async function POST(request) {
 
     const formData = await request.formData();
     const file = formData.get('file');
-    const bookingId = formData.get('bookingId') || 'temp';
-    
+    const bookingId = String(formData.get('bookingId') || '').trim();
+    const email = String(formData.get('email') || '').trim().toLowerCase();
+
     if (!file) {
-      return NextResponse.json({ error: 'No receipt file provided' }, { status: 400 });
+      return json({ error: 'No receipt file provided' }, { status: 400 });
+    }
+    if (!bookingId || !/^[A-Za-z0-9_-]{4,80}$/.test(bookingId)) {
+      return json({ error: 'A valid booking reference is required.' }, { status: 400 });
+    }
+
+    // The receipt must belong to an existing booking owned by this customer —
+    // anonymous uploads into storage are not allowed.
+    const bookings = await getBookings().catch(() => []);
+    const booking = (bookings || []).find(b =>
+      String(b.id) === bookingId || String(b.txId) === bookingId || String(b.bookingRefCode) === bookingId
+    );
+    if (!booking) {
+      return json({ error: 'Booking not found for this reference.' }, { status: 404 });
+    }
+    if (!isAdminRequest(request)) {
+      const bookingEmail = String(booking.email || booking.customerEmail || '').trim().toLowerCase();
+      if (!email || !bookingEmail || email !== bookingEmail) {
+        return json({ error: 'Booking ownership could not be verified.' }, { status: 403 });
+      }
     }
 
     const allowedTypes = [
@@ -33,102 +58,89 @@ export async function POST(request) {
       'image/webp',
       'application/pdf'
     ];
-    
+
     if (!allowedTypes.includes(file.type)) {
-      return NextResponse.json({ 
-        error: 'Only image files (JPG, PNG, WEBP) and PDF documents are allowed' 
+      return json({
+        error: 'Only image files (JPG, PNG, WEBP) and PDF documents are allowed'
       }, { status: 400 });
     }
 
     const MAX_SIZE = 8 * 1024 * 1024; // 8MB max
     if (file.size > MAX_SIZE) {
-      return NextResponse.json({ error: 'Receipt file too large. Max 8MB allowed.' }, { status: 400 });
+      return json({ error: 'Receipt file too large. Max 8MB allowed.' }, { status: 400 });
     }
 
-    const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY || 'AIzaSyA3Q9bwzj9Xr05ha_gMIMrg-pOTIhSeCTI';
-    const bucket = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || process.env.FIREBASE_STORAGE_BUCKET || 'orluxus.firebasestorage.app';
-    
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
-    
-    // Validate magic bytes (binary signatures) to block any disguised or malicious files
+
+    // Validate magic bytes (binary signatures) to block disguised files
     const isJpeg = buffer.length > 3 && buffer[0] === 0xFF && buffer[1] === 0xD8 && buffer[2] === 0xFF;
     const isPng = buffer.length > 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4E && buffer[3] === 0x47;
     const isWebp = buffer.length > 12 && buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WEBP';
     const isPdf = buffer.length > 4 && buffer.subarray(0, 4).toString() === '%PDF';
 
     if (!isJpeg && !isPng && !isWebp && !isPdf) {
-      return NextResponse.json({ 
-        error: 'Invalid file signature. Only authentic image files (JPG, PNG, WEBP) and PDF documents are allowed.' 
+      return json({
+        error: 'Invalid file signature. Only authentic image files (JPG, PNG, WEBP) and PDF documents are allowed.'
       }, { status: 400 });
     }
-    
+
+    // Upload through the Firebase Admin SDK — the previous path posted to the
+    // Storage REST endpoint with only the public API key (denied by rules) and
+    // then fell back to writing into /public, which is read-only on Vercel.
+    const { getAdminStorage } = await import('@/lib/firebaseAdmin');
+    const bucket = getAdminStorage()?.bucket();
+    if (!bucket) {
+      console.error('[upload-receipt] Firebase Admin Storage not initialized');
+      return json({ error: 'Receipt upload is temporarily unavailable.' }, { status: 503 });
+    }
+
     const timestamp = Date.now();
-    const randomStr = Math.random().toString(36).substring(2, 8);
-    let ext = 'jpg';
-    if (isPdf) {
-      ext = 'pdf';
-    } else if (isPng) {
-      ext = 'png';
-    } else if (isWebp) {
-      ext = 'webp';
-    }
-    
-    const safeBookingPrefix = String(bookingId).replace(/[^a-zA-Z0-9_-]/g, '_');
-    const filename = `receipts/${safeBookingPrefix}_${timestamp}_${randomStr}.${ext}`;
-    const encodedFilename = encodeURIComponent(filename);
-    
-    const uploadUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket}/o?uploadType=media&name=${encodedFilename}&key=${apiKey}`;
-    
-    let downloadUrl = null;
+    const randomStr = crypto.randomBytes(4).toString('hex');
+    const ext = isPdf ? 'pdf' : isPng ? 'png' : isWebp ? 'webp' : 'jpg';
+    const safeBookingPrefix = bookingId.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const objectPath = `receipts/${safeBookingPrefix}_${timestamp}_${randomStr}.${ext}`;
 
-    try {
-      const uploadRes = await fetch(uploadUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': file.type,
-          'Content-Length': buffer.length.toString(),
+    const downloadToken = crypto.randomUUID();
+    const contentType = isPdf ? 'application/pdf' : `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+
+    await bucket.file(objectPath).save(buffer, {
+      contentType,
+      metadata: {
+        metadata: {
+          firebaseStorageDownloadTokens: downloadToken,
+          ownerBookingId: bookingId,
         },
-        body: buffer,
-      });
+      },
+    });
 
-      if (uploadRes.ok) {
-        downloadUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/${encodedFilename}?alt=media`;
-      } else {
-        const errText = await uploadRes.text();
-        console.warn('Firebase Storage upload error for receipt:', errText);
+    const bucketName = bucket.name;
+    const downloadUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(objectPath)}?alt=media&token=${downloadToken}`;
+
+    // Bind the receipt to the booking record
+    try {
+      const db = getAdminDb();
+      if (db) {
+        const bookingDocId = String(booking.id || bookingId);
+        await updateDoc(doc(db, 'bookings', bookingDocId), {
+          receiptUrl: downloadUrl,
+          receiptUploadedAt: new Date().toISOString(),
+        });
       }
-    } catch (fbErr) {
-      console.warn('Firebase upload network error:', fbErr);
+    } catch (bindErr) {
+      console.warn('[upload-receipt] stored file but failed to bind to booking:', bindErr.message);
     }
 
-    if (!downloadUrl) {
-      try {
-        const publicDir = path.join(process.cwd(), 'public');
-        const uploadsDir = path.join(publicDir, 'uploads', 'receipts');
-        fs.mkdirSync(uploadsDir, { recursive: true });
-        
-        const localFilename = `${safeBookingPrefix}_${timestamp}_${randomStr}.${ext}`;
-        const filePath = path.join(uploadsDir, localFilename);
-        fs.writeFileSync(filePath, buffer);
-        
-        downloadUrl = `/uploads/receipts/${localFilename}`;
-      } catch (localErr) {
-        console.error('Local receipt upload fallback failed:', localErr);
-        return NextResponse.json({ error: 'Receipt upload failed on server' }, { status: 500 });
-      }
-    }
-
-    return NextResponse.json({ 
+    return json({
       success: true,
       url: downloadUrl,
       fileName: file.name,
       fileType: file.type,
       fileSize: file.size
     });
-    
+
   } catch (err) {
     console.error('Receipt upload error:', err);
-    return NextResponse.json({ error: 'Server error during receipt upload' }, { status: 500 });
+    return json({ error: 'Server error during receipt upload' }, { status: 500 });
   }
 }

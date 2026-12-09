@@ -1,3 +1,4 @@
+import { headers } from 'next/headers';
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 
 export const metadata = {
@@ -28,7 +29,8 @@ export const metadata = {
   }
 };
 
-export default function OurStoryLayout({ children }) {
+export default async function OurStoryLayout({ children }) {
+  const nonce = (await headers()).get('x-nonce') || undefined;
   const schemaJson = {
     '@context': 'https://schema.org',
     '@type': 'AboutPage',
@@ -45,7 +47,7 @@ export default function OurStoryLayout({ children }) {
 
   return (
     <>
-      <script
+      <script nonce={nonce}
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaJson) }}
       />

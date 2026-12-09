@@ -1,5 +1,6 @@
 import { cities } from '@/lib/data';
 import { getCategorySeoMetadata } from '@/lib/seo-city';
+import { headers } from 'next/headers';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 
@@ -30,6 +31,7 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function CategoryLayout({ children, params }) {
+  const nonce = (await headers()).get('x-nonce') || undefined;
   const { slug, category } = await params;
   const city = cities.find(c => c.slug === slug);
   const categoryTitle = category.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
@@ -61,7 +63,7 @@ export default async function CategoryLayout({ children, params }) {
 
   return (
     <>
-      <script
+      <script nonce={nonce}
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJson) }}
       />

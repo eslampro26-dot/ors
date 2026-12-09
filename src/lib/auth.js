@@ -211,7 +211,8 @@ export function buildAgentCookieHeader(token) {
  * @returns {string}
  */
 export function buildClearAdminCookie() {
-  return 'admin_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0';
+  const isProd = process.env.NODE_ENV === 'production';
+  return `admin_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${isProd ? '; Secure' : ''}`;
 }
 
 /**
@@ -219,5 +220,6 @@ export function buildClearAdminCookie() {
  * @returns {string}
  */
 export function buildClearAgentCookie() {
-  return 'agent_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0';
+  const isProd = process.env.NODE_ENV === 'production';
+  return `agent_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${isProd ? '; Secure' : ''}`;
 }
