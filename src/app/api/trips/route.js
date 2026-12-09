@@ -71,7 +71,7 @@ export async function GET(request) {
         return NextResponse.json({ error: 'Item not found' }, { status: 404 });
       }
       return NextResponse.json(stripInternalFields(match), {
-        headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120' }
+        headers: { 'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=120' }
       });
     }
 
@@ -82,7 +82,7 @@ export async function GET(request) {
       }
       return NextResponse.json(allTripsCache.data, {
         headers: {
-          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
+          'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=120',
         }
       });
     }
@@ -91,7 +91,7 @@ export async function GET(request) {
       const trips = await getTrips(slug, category);
       return NextResponse.json((trips || []).map(stripInternalFields), {
         headers: {
-          'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120',
+          'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=120',
         }
       });
     }

@@ -15,7 +15,7 @@ export async function GET(request) {
       if (pkgs && pkgs.length > 0) {
         return NextResponse.json(pkgs, {
           headers: {
-            'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120',
+            'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=120',
           }
         });
       } else {
