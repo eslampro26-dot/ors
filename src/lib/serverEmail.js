@@ -126,6 +126,13 @@ export function buildBookingInvoiceHTML(data) {
         ` : ''}
       </table>
 
+      <div style="text-align:center; margin: 20px 0;">
+        <a href="${process.env.SITE_URL || 'https://www.orluxus.com'}/booking-confirmation?ref=${encodeURIComponent(bookingRef)}" style="display:inline-block; background:linear-gradient(135deg,#d4af37,#b8860b); color:#0d1117; font-weight:bold; font-size:14px; padding:12px 28px; border-radius:8px; text-decoration:none;">
+          🔑 ${isAr ? 'عرض وإدارة الحجز (My Booking)' : 'View & Manage Booking'}
+        </a>
+        <p style="font-size:12px; color:#8b949e; margin:8px 0 0;">${isAr ? 'ستحتاج إلى إدخال البريد الإلكتروني أو رقم الهاتف المستخدم في الحجز' : 'You will need the email or phone used for this booking'}</p>
+      </div>
+
       <div class="section-title">💳 Payment Summary</div>
       <div class="summary-card">
         <table style="width:100%; border-collapse: collapse;">

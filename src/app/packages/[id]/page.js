@@ -2,7 +2,6 @@
 
 import { useState, useEffect, use } from 'react';
 import { internalPackages, getLocalizedPackage, getTripTiers, translateDuration, cities } from '@/lib/data';
-import { getPackages } from '@/lib/db';
 import Link from 'next/link';
 import Navbar from '@/components/navigation/Navbar';
 import { notFound } from 'next/navigation';
@@ -36,6 +35,7 @@ export default function PackagePage({ params }) {
 
   const [items, setItems] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   
   // Track selected tier per package item
   const [selectedTiers, setSelectedTiers] = useState({});
@@ -80,13 +80,27 @@ export default function PackagePage({ params }) {
 
     const loadPackages = async () => {
       try {
-        const data = await getPackages(id);
-        setItems(data || []);
-        try { sessionStorage.setItem(cacheKey, JSON.stringify(data || [])); } catch {}
-        
+        const res = await fetch(`/api/packages?pkgId=${encodeURIComponent(id)}`);
+        if (res.status === 404) {
+          // No items published for this package yet — a valid empty state, not an error
+          setItems([]);
+          setSelectedTiers({});
+          setSelectedRoomPerHotel({});
+          return;
+        }
+        if (!res.ok) {
+          console.error('Error loading package items: HTTP', res.status);
+          setLoadError('Failed to load package items. Please try again later.');
+          return;
+        }
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (data?.data || []);
+        setItems(list);
+        try { sessionStorage.setItem(cacheKey, JSON.stringify(list)); } catch {}
+
         const initialTiers = {};
         const initialRooms = {};
-        (data || []).forEach(item => {
+        list.forEach(item => {
           initialTiers[item.id] = 'economy';
           if (item.hotelRooms && item.hotelRooms.length > 0) {
             initialRooms[item.id] = item.hotelRooms[0].id || 'standard';
@@ -96,6 +110,7 @@ export default function PackagePage({ params }) {
         setSelectedRoomPerHotel(initialRooms);
       } catch (err) {
         console.error('Error loading package items:', err);
+        setLoadError('Failed to load package items. Please check your connection and try again.');
       } finally {
         setIsLoading(false);
       }
@@ -349,7 +364,20 @@ export default function PackagePage({ params }) {
           </h2>
         </div>
 
-        {isLoading && filteredItems.length === 0 ? (
+        {loadError ? (
+          <div className="glass-card" style={{ padding: '3rem', textAlign: 'center', borderRadius: '16px', border: '1px solid rgba(239,68,68,0.3)' }}>
+            <span style={{ fontSize: '3rem' }}>⚠️</span>
+            <h3 style={{ color: '#fff', marginTop: '1rem' }}>{loadError}</h3>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="btn btn-primary"
+              style={{ marginTop: '1rem', padding: '10px 24px', borderRadius: '10px', cursor: 'pointer' }}
+            >
+              {isRtl ? 'إعادة المحاولة' : 'Retry'}
+            </button>
+          </div>
+        ) : isLoading && filteredItems.length === 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
             {[1, 2].map(n => (
               <div key={n} className="glass-card" style={{ padding: '1.5rem', borderRadius: '16px', minHeight: '260px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1.5rem' }}>

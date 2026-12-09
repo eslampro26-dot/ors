@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getTrips, getAllTrips, addTrip, updateTrip, deleteTrip } from '@/lib/db.admin';
+import { getTrips, getAllTrips, getAllPackages, addTrip, updateTrip, deleteTrip } from '@/lib/db.admin';
 import { isAdminRequest } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -10,6 +10,22 @@ export async function GET(request) {
     const slug = searchParams.get('slug');
     const category = searchParams.get('category');
     const all = searchParams.get('all');
+    const id = searchParams.get('id');
+
+    // Single-item lookup for checkout validation: resolves against both the
+    // trips and packages collections server-side.
+    if (id) {
+      const [trips, packages] = await Promise.all([getAllTrips().catch(() => []), getAllPackages().catch(() => [])]);
+      const match = [...(trips || []), ...(packages || [])].find(t =>
+        String(t.id) === String(id) || String(t.firestoreDocId) === String(id)
+      );
+      if (!match) {
+        return NextResponse.json({ error: 'Item not found' }, { status: 404 });
+      }
+      return NextResponse.json(match, {
+        headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120' }
+      });
+    }
 
     if (all === 'true') {
       const allTrips = await getAllTrips();

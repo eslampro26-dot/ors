@@ -68,6 +68,19 @@ export async function POST(request) {
     if (!email && !phone) {
       return NextResponse.json({ error: 'يرجى إدخال البريد الإلكتروني أو رقم الهاتف.' }, { status: 400 });
     }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json({ error: 'Invalid email address.' }, { status: 400 });
+    }
+    if (phone) {
+      const phoneDigits = phone.replace(/\D/g, '');
+      if (phoneDigits.length < 8 || phoneDigits.length > 15 || !/^\+?[0-9\s\-()]+$/.test(phone)) {
+        return NextResponse.json({ error: 'Invalid phone number.' }, { status: 400 });
+      }
+    }
+    const customerName = String(body.customer || body.customerName || '').trim();
+    if (customerName.length < 3 || !/[a-zA-Z\u0600-\u06FF]/.test(customerName)) {
+      return NextResponse.json({ error: 'Please enter a valid customer name.' }, { status: 400 });
+    }
 
     // --- Server-side catalog price recomputation (client amounts ignored) ---
     const travelers = Math.max(1, toCount(body.travelers ?? body.adults, 1));
@@ -155,7 +168,7 @@ export async function POST(request) {
     for (const [k, v] of Object.entries(body)) {
       if (!STRIP_FIELDS.includes(k)) clean[k] = v;
     }
-    clean.customer = String(body.customer).slice(0, 200);
+    clean.customer = customerName.slice(0, 200);
     clean.email = email.slice(0, 200);
     clean.phone = phone.slice(0, 50);
     clean.service = String(body.service).slice(0, 300);

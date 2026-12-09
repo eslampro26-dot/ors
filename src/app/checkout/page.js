@@ -186,6 +186,21 @@ function CheckoutContent() {
     }
   }, [settings?.bankAccounts, selectedBankId]);
 
+  // The checkout item must exist in the catalog — URL params alone are not proof.
+  const [itemStatus, setItemStatus] = useState(tripId ? 'checking' : 'none');
+  useEffect(() => {
+    if (!tripId) { setItemStatus('none'); return; }
+    if (searchParams.get('status') === 'success' || searchParams.get('gatewayMode') === 'true') {
+      setItemStatus('ok');
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/trips?id=${encodeURIComponent(tripId)}`)
+      .then(r => { if (!cancelled) setItemStatus(r.ok ? 'ok' : 'invalid'); })
+      .catch(() => { if (!cancelled) setItemStatus('invalid'); });
+    return () => { cancelled = true; };
+  }, [tripId]);
+
   const paypalEmail = settings?.paypalEmail || 'info@orluxus.com';
 
   // Helpers to format selected extras
@@ -420,7 +435,11 @@ function CheckoutContent() {
   // Handle Details Form Submission
   const handleProceedToPayment = (e) => {
     e.preventDefault();
-    if (!customerName || !email || !phone || !bookingDate) {
+    const nameOk = customerName.trim().length >= 3 && /[a-zA-Z\u0600-\u06FF]/.test(customerName);
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+    const phoneDigits = phone.replace(/\D/g, '');
+    const phoneOk = phoneDigits.length >= 8 && phoneDigits.length <= 15 && /^\+?[0-9\s\-()]+$/.test(phone.trim());
+    if (!nameOk || !emailOk || !phoneOk || !bookingDate) {
       alert(translate('fillAlert'));
       return;
     }
@@ -1838,6 +1857,39 @@ function CheckoutContent() {
             </div>
           </div>
         </div>
+      </main>
+    );
+  }
+
+  // 2b. ITEM NOT FOUND / STILL VERIFYING — never render checkout for an unknown trip
+  if (itemStatus === 'invalid') {
+    return (
+      <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent' }}>
+        <Navbar />
+        <div className="container" style={{ maxWidth: '520px', textAlign: 'center' }}>
+          <div className="glass-card" style={{ padding: '3rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.2rem' }}>
+            <span style={{ fontSize: '3rem' }}>🔍</span>
+            <h2 style={{ fontSize: '1.6rem', fontWeight: '800', color: 'var(--text-primary)', margin: 0 }}>
+              {isAr ? 'العنصر غير موجود' : 'Item Not Found'}
+            </h2>
+            <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
+              {isAr
+                ? 'لا يمكن العثور على هذه الرحلة أو الباقة. ربما تم حذفها أو أن الرابط غير صحيح.'
+                : 'This trip or package could not be found. It may have been removed or the link is incorrect.'}
+            </p>
+            <Link href="/" className="btn btn-primary" style={{ padding: '12px 28px', borderRadius: '10px' }}>
+              {isAr ? 'العودة للرئيسية' : 'Back to Home'}
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
+  if (itemStatus === 'checking') {
+    return (
+      <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent' }}>
+        <Navbar />
+        <div style={{ color: 'var(--text-secondary)', fontSize: '1.1rem' }}>Verifying booking item...</div>
       </main>
     );
   }
