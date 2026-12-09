@@ -102,7 +102,7 @@ export async function POST(request) {
 
     // Never trust the posted payload: re-fetch the session from XPay.
     if (!sessionId) {
-      return noStoreJson({ received: true });
+      return noStoreJson({ received: true, result: 'ignored', reason: 'no_session_id' });
     }
 
     const session = await getXPaySession(sessionId);
@@ -111,11 +111,12 @@ export async function POST(request) {
     if (paid) {
       const result = await confirmPaidSession(session, sessionId);
       if (!result.confirmed) {
-        return noStoreJson({ received: true, warning: result.reason }, { status: 200 });
+        return noStoreJson({ received: true, result: 'rejected', reason: result.reason }, { status: 200 });
       }
+      return noStoreJson({ received: true, result: 'applied', bookingId: result.matchedBooking?.id || null });
     }
 
-    return noStoreJson({ received: true });
+    return noStoreJson({ received: true, result: 'ignored', reason: 'unpaid', status: session.status, paymentStatus: session.paymentStatus });
   } catch (error) {
     console.error('[XPay Webhook] Error:', error);
     return noStoreJson({ error: error.message }, { status: 500 });
@@ -141,8 +142,9 @@ export async function GET(request) {
       if (!result.confirmed) {
         return noStoreJson({
           success: true,
+          result: 'rejected',
+          reason: result.reason,
           paid: true,
-          warning: result.reason,
           status: session.status,
           paymentStatus: session.paymentStatus,
           amountTotal: session.amountTotal,
@@ -153,6 +155,7 @@ export async function GET(request) {
 
     return noStoreJson({
       success: true,
+      result: paid ? 'applied' : 'ignored',
       paid,
       status: session.status,
       paymentStatus: session.paymentStatus,

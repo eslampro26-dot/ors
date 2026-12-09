@@ -20,8 +20,19 @@ const LIST_FIELDS = [
   'vipChildPrice', 'vipInfantPrice', 'vipAdditionalPersonPrice',
   'enableTiers',
   'image', 'images', 'duration', 'locationUrl', 'rating', 'reviews',
-  'createdAt', 'deleted'
+  'deleted'
 ];
+
+// Fields that must never reach public catalog responses: agent commission
+// internals and Firestore bookkeeping ids/timestamps.
+const INTERNAL_FIELDS = ['commissionTier1', 'commissionTier2', 'commissionTier3', 'commissionTier4', 'firestoreDocId', 'createdAt'];
+
+const stripInternalFields = (t) => {
+  if (!t || typeof t !== 'object') return t;
+  const out = { ...t };
+  for (const k of INTERNAL_FIELDS) delete out[k];
+  return out;
+};
 
 const slimTrip = (t) => {
   const out = {};
@@ -59,7 +70,7 @@ export async function GET(request) {
       if (!match) {
         return NextResponse.json({ error: 'Item not found' }, { status: 404 });
       }
-      return NextResponse.json(match, {
+      return NextResponse.json(stripInternalFields(match), {
         headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120' }
       });
     }
@@ -78,7 +89,7 @@ export async function GET(request) {
 
     if (slug && category) {
       const trips = await getTrips(slug, category);
-      return NextResponse.json(trips || [], {
+      return NextResponse.json((trips || []).map(stripInternalFields), {
         headers: {
           'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120',
         }

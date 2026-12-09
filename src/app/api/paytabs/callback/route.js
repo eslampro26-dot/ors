@@ -47,7 +47,7 @@ export async function POST(request) {
           console.error('[PayTabs Callback] Amount mismatch — refusing to confirm.', {
             tranRef, cartId, paidAmount, expectedEgp
           });
-          return json({ success: true, paid: true, warning: 'amount_mismatch' });
+          return json({ success: true, result: 'rejected', reason: 'amount_mismatch', paid: true });
         }
       }
 
@@ -73,7 +73,8 @@ export async function POST(request) {
       }
       
       return json({ 
-        success: true, 
+        success: true,
+        result: 'applied',
         paid: true, 
         amount: verification.amount,
         currency: verification.currency,
@@ -81,7 +82,8 @@ export async function POST(request) {
       });
     } else {
       return json({ 
-        success: true, 
+        success: true,
+        result: 'ignored',
         paid: false, 
         status: verification.status 
       });

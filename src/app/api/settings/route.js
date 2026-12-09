@@ -2,7 +2,7 @@
 import { NextResponse } from 'next/server';
 import { getSettings, saveSettings, getSocialMedia, saveSocialMedia, clearAllData } from '@/lib/db.admin';
 import { getCookieFromRequest, verifyAdminToken } from '@/lib/auth';
-import { toPublicSettings, stripSecretSettings } from '@/lib/settingsProjection';
+import { toPublicSettings, stripSecretSettings, sanitizePublicPaymentMethods } from '@/lib/settingsProjection';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +20,7 @@ export async function GET(request) {
     // gateway keys, SMTP credentials, or staff/commission data.
     const merged = isAdmin(request)
       ? { ...settings, ...social }
-      : { ...toPublicSettings(settings), ...social };
+      : sanitizePublicPaymentMethods({ ...toPublicSettings(settings), ...social });
 
     return NextResponse.json(merged, {
       headers: {

@@ -107,6 +107,32 @@ export function toPublicSettings(settings) {
   return out;
 }
 
+// Bank/card account fields the public checkout actually renders: the display
+// name, active flag, currency and record id. IBAN, SWIFT, account/card numbers
+// are payout destinations — they are never rendered publicly and must not be
+// published by /api/settings.
+const PUBLIC_BANK_FIELDS = ['id', 'bankName', 'accountName', 'currency', 'isActive'];
+
+/**
+ * Strip payout credentials from payment-method arrays for public responses.
+ * cardAccounts are not rendered anywhere on the public site, so they are
+ * dropped entirely rather than partially exposed.
+ */
+export function sanitizePublicPaymentMethods(publicSettings) {
+  if (!publicSettings || typeof publicSettings !== 'object') return publicSettings;
+  const out = { ...publicSettings };
+  if (Array.isArray(out.bankAccounts)) {
+    out.bankAccounts = out.bankAccounts.map(b => {
+      if (!b || typeof b !== 'object') return b;
+      const safe = {};
+      for (const k of PUBLIC_BANK_FIELDS) if (b[k] !== undefined) safe[k] = b[k];
+      return safe;
+    });
+  }
+  delete out.cardAccounts;
+  return out;
+}
+
 /**
  * Return a copy of `data` with every secret-looking field removed.
  * Used before writing to the public settings document.

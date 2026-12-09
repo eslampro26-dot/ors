@@ -77,9 +77,27 @@ async function translateChunk(text, targetCode) {
 export async function POST(request) {
   let originalText = '';
   try {
+    // Same-origin enforcement: this proxies a third-party translation API,
+    // so cross-site callers must not be able to use it as an open relay.
+    // Requests without Origin/Referer (non-browser clients) are still
+    // subject to the per-IP rate limit below.
+    const origin = request.headers.get('origin');
+    const referer = request.headers.get('referer');
+    const requestHost = request.headers.get('host') || '';
+    const source = origin || referer;
+    if (source) {
+      try {
+        if (new URL(source).host !== requestHost) {
+          return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+        }
+      } catch {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+    }
+
     // Rate limit: this proxies a free translation endpoint — cap abuse
     const ip = getClientIp(request);
-    const rateCheck = await checkRateLimit(ip, 'translate', 60, 60 * 60 * 1000);
+    const rateCheck = await checkRateLimit(ip, 'translate', 30, 60 * 60 * 1000);
     if (!rateCheck.allowed) {
       return NextResponse.json(
         { error: 'Too many translation requests. Please try again later.' },

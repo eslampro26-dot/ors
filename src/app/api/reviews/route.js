@@ -64,7 +64,7 @@ export async function POST(request) {
       image:    body.image ? String(body.image) : '',
       images:   Array.isArray(body.images) ? body.images : (body.image ? [body.image] : []),
       video:    body.video ? String(body.video) : '',
-      verified: true,
+      verified: false,
       // New reviews are held for moderation — they only appear publicly after
       // an admin approves them (status !== 'pending'/'rejected').
       status: 'pending',

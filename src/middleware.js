@@ -175,6 +175,25 @@ function generateCsp(nonce) {
 export async function middleware(request) {
   const { pathname } = request.nextUrl;
 
+  // ─── 0. Malformed JSON guard ───
+  // Route handlers call request.json() inside try/catch blocks that return
+  // 500 on SyntaxError. Reject unparseable JSON bodies up front with a 400.
+  // Only applies to application/json payloads — multipart uploads etc. pass.
+  const contentType = request.headers.get('content-type') || '';
+  if (
+    ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method) &&
+    contentType.includes('application/json')
+  ) {
+    try {
+      await request.clone().json();
+    } catch {
+      return NextResponse.json(
+        { error: 'Invalid JSON body' },
+        { status: 400, headers: { 'Cache-Control': 'no-store', 'Vary': 'Cookie' } }
+      );
+    }
+  }
+
   // ─── 1. Admin Authentication Protection ───
   const adminCookie = request.cookies.get('admin_session')?.value;
   const isAuthorizedAdmin = await verifyAdminSessionToken(adminCookie);
@@ -230,8 +249,13 @@ export async function middleware(request) {
 
   // API responses may carry PII or depend on auth cookies — never let shared
   // caches store them, and always vary on Cookie so a cached response cannot
-  // leak across sessions.
-  if (pathname.startsWith('/api/')) {
+  // leak across sessions. Public catalog GETs are the exception: they are
+  // anonymous, identical for every visitor, and set their own explicit
+  // s-maxage policy in the route handler.
+  const isPublicCatalogGet =
+    request.method === 'GET' &&
+    (pathname === '/api/trips' || pathname === '/api/packages');
+  if (pathname.startsWith('/api/') && !isPublicCatalogGet) {
     response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     response.headers.set('Vary', 'Cookie');
   }
