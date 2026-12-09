@@ -5,19 +5,19 @@ import { useState, useEffect } from 'react';
 const INTRO_SLIDES = [
   {
     // Pyramids of Giza - verified Egyptian landmark
-    url: 'https://images.unsplash.com/photo-1539650116574-8efeb43e2750?auto=format&fit=crop&w=1600&q=80',
+    url: '/egypt_bg.jpg',
     title: 'THE PYRAMIDS OF GIZA',
     subtitle: 'TIMELESS HERITAGE'
   },
   {
     // Hurghada / Red Sea Beach - verified Egyptian resort coast
-    url: 'https://images.unsplash.com/photo-1582967788606-a171c1080cb0?auto=format&fit=crop&w=1600&q=80',
+    url: '/egypt_bg.jpg',
     title: 'THE RED SEA COAST',
     subtitle: 'CRYSTAL CLEAR WATERS'
   },
   {
     // Luxor Temple at night - verified Egyptian ancient temple
-    url: 'https://images.unsplash.com/photo-1605649487212-47bdab064df7?auto=format&fit=crop&w=1600&q=80',
+    url: '/egypt_bg.jpg',
     title: 'LUXOR & NILE VALLEY',
     subtitle: 'WHERE HISTORY LIVES'
   }

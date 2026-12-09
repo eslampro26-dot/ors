@@ -416,7 +416,7 @@ export default function AdminPartnersPage() {
               {/* Image & Header */}
               <div style={{ position: 'relative', width: '100%', height: '170px', background: '#1e293b' }}>
                 <img
-                  src={partner.image || 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=80'}
+                  src={partner.image || '/egypt_bg.jpg'}
                   alt={partner.nameAr}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />

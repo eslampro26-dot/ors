@@ -125,7 +125,7 @@ const ls = {
   },
   addTrip: (slug, category, tripData) => {
     const existing = lsGet(`trips_${slug}_${category}`, []);
-    const newTrip = { id: `custom-trip-${Date.now()}`, currency: 'EUR', rating: 5.0, reviews: 1, image: tripData.image || 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=800&q=80', ...tripData };
+    const newTrip = { id: `custom-trip-${Date.now()}`, currency: 'EUR', rating: 5.0, reviews: 1, image: tripData.image || '/egypt_bg.jpg', ...tripData };
     lsSet(`trips_${slug}_${category}`, [...existing, newTrip]);
     return newTrip;
   },
@@ -292,44 +292,23 @@ async function apiCall(url, method = 'GET', body = null) {
 // ==========================================
 
 // -- TRIPS --
+// Client-side reads always go through /api/* (Admin SDK). The client
+// Firestore SDK is server-side only — public pages must not open a
+// direct Firestore connection (rules deny most collections anyway).
 export async function getTrips(slug, category) {
   if (!isClient) return fbGetTrips(slug, category);
 
-  // 1. Try Firebase client SDK
-  if (isFirebaseConfigured()) {
-    try {
-      const fbResult = await fbGetTrips(slug, category);
-      if (Array.isArray(fbResult)) {
-        return fbResult;
-      }
-    } catch (e) {
-      console.warn('fbGetTrips error, trying API fallback:', e?.message);
-    }
-  }
-
-  // 2. Try Server API route
   const res = await apiCall(`/api/trips?slug=${slug}&category=${category}`);
   if (Array.isArray(res)) {
     return res;
   }
 
-  // 3. Static sample fallback
+  // Static sample fallback
   return (sampleTrips[slug] && sampleTrips[slug][category]) || [];
 }
 
 export async function getAllTrips() {
   if (!isClient) return fbGetAllTrips();
-
-  if (isFirebaseConfigured()) {
-    try {
-      const fbResult = await fbGetAllTrips();
-      if (Array.isArray(fbResult)) {
-        return fbResult;
-      }
-    } catch (e) {
-      console.warn('fbGetAllTrips error, trying API fallback:', e?.message);
-    }
-  }
 
   const res = await apiCall('/api/trips?all=true');
   return Array.isArray(res) ? res : [];
@@ -356,8 +335,8 @@ export async function deleteTrip(slug, category, id) {
 // -- PACKAGES --
 export async function getPackages(pkgId) {
   if (!isClient) return fbGetPackages(pkgId);
-  if (isFirebaseConfigured()) return fbGetPackages(pkgId);
-  return await apiCall(`/api/packages?pkgId=${pkgId}`) || [];
+  const res = await apiCall(`/api/packages?pkgId=${pkgId}`);
+  return Array.isArray(res) ? res : [];
 }
 
 export async function addPackage(pkgId, packageData) {

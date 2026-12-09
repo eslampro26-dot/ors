@@ -1,6 +1,5 @@
 import { internalPackages } from '@/lib/data';
-import { db } from '@/lib/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { getAdminDb } from '@/lib/firebaseAdmin';
 import { headers } from 'next/headers';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
@@ -10,11 +9,14 @@ async function fetchPackage(id) {
   const staticPkg = internalPackages.find(p => String(p.id) === String(id));
   if (staticPkg) return staticPkg;
 
-  // 2. Check Firestore
+  // 2. Check Firestore via Admin SDK (server-side only)
   try {
-    const snap = await getDoc(doc(db, 'packages', String(id)));
-    if (snap.exists()) {
-      return { id: snap.id, ...snap.data() };
+    const adminDb = getAdminDb();
+    if (adminDb) {
+      const snap = await adminDb.collection('packages').doc(String(id)).get();
+      if (snap.exists) {
+        return { id: snap.id, ...snap.data() };
+      }
     }
   } catch (e) {
     console.warn('[Package Layout] Error loading package for metadata:', e.message);

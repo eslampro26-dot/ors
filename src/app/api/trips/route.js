@@ -59,6 +59,10 @@ export async function GET(request) {
     const category = searchParams.get('category');
     const all = searchParams.get('all');
     const id = searchParams.get('id');
+    // Admin sessions get the full documents (commission tiers, firestore ids);
+    // public callers get the stripped projection.
+    const isAdmin = isAdminRequest(request);
+    const adminHeaders = { 'Cache-Control': 'no-store' };
 
     // Single-item lookup for checkout validation: resolves against both the
     // trips and packages collections server-side.
@@ -70,12 +74,18 @@ export async function GET(request) {
       if (!match) {
         return NextResponse.json({ error: 'Item not found' }, { status: 404 });
       }
-      return NextResponse.json(stripInternalFields(match), {
-        headers: { 'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=120' }
+      return NextResponse.json(isAdmin ? match : stripInternalFields(match), {
+        headers: isAdmin
+          ? adminHeaders
+          : { 'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=120' }
       });
     }
 
     if (all === 'true') {
+      if (isAdmin) {
+        const allTrips = await getAllTrips();
+        return NextResponse.json(allTrips || [], { headers: adminHeaders });
+      }
       if (!allTripsCache.data || Date.now() - allTripsCache.at > ALL_TRIPS_TTL_MS) {
         const allTrips = await getAllTrips();
         allTripsCache = { at: Date.now(), data: (allTrips || []).map(slimTrip) };
@@ -89,10 +99,12 @@ export async function GET(request) {
 
     if (slug && category) {
       const trips = await getTrips(slug, category);
-      return NextResponse.json((trips || []).map(stripInternalFields), {
-        headers: {
-          'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=120',
-        }
+      return NextResponse.json(isAdmin ? (trips || []) : (trips || []).map(stripInternalFields), {
+        headers: isAdmin
+          ? adminHeaders
+          : {
+              'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=120',
+            }
       });
     }
 

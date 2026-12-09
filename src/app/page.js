@@ -154,16 +154,16 @@ export default function Home() {
         title: cityName,
         type: locale === 'ar' ? '🗺️ وجهة سياحية' : locale === 'de' ? '🗺️ Reiseziel' : locale === 'ru' ? '🗺️ Направление' : '🗺️ Destination',
         url: `/city/${c.slug}`,
-        image: c.heroImage || 'https://images.unsplash.com/photo-1572252821143-035a02484666?auto=format&fit=crop&w=400&q=80',
+        image: c.heroImage || '/egypt_bg.jpg',
         price: null
       };
     });
 
     // 2. Search packages across languages
     const packageList = [
-      { id: 'pkg-relaxation', titleAr: 'فنادق ومنتجعات', titleEn: 'Hotels & Resorts', typeAr: '🏨 فنادق', typeEn: '🏨 Hotels', url: '/packages/relaxation', image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=400&q=80', price: 199 },
-      { id: 'pkg-cultural', titleAr: 'جولات سياحية ثقافية', titleEn: 'Cultural Packages', typeAr: '🏺 باكج سياحي', typeEn: '🏺 Package', url: '/packages/cultural', image: 'https://images.unsplash.com/photo-1568322445389-f64ac2515020?auto=format&fit=crop&w=400&q=80', price: 349 },
-      { id: 'pkg-nile', titleAr: 'باقات كروز النيل الفاخرة', titleEn: 'Nile Cruise Packages', typeAr: '🛳️ كروز النيل', typeEn: '🛳️ Nile Cruise', url: '/packages/nile-cruise', image: 'https://images.unsplash.com/photo-1539650116574-8efeb43e2750?auto=format&fit=crop&w=400&q=80', price: 499 }
+      { id: 'pkg-relaxation', titleAr: 'فنادق ومنتجعات', titleEn: 'Hotels & Resorts', typeAr: '🏨 فنادق', typeEn: '🏨 Hotels', url: '/packages/relaxation', image: '/egypt_bg.jpg', price: 199 },
+      { id: 'pkg-cultural', titleAr: 'جولات سياحية ثقافية', titleEn: 'Cultural Packages', typeAr: '🏺 باكج سياحي', typeEn: '🏺 Package', url: '/packages/cultural', image: '/tourism_bg_1781458159506.png', price: 349 },
+      { id: 'pkg-nile', titleAr: 'باقات كروز النيل الفاخرة', titleEn: 'Nile Cruise Packages', typeAr: '🛳️ كروز النيل', typeEn: '🛳️ Nile Cruise', url: '/packages/nile-cruise', image: '/egypt_bg.jpg', price: 499 }
     ];
 
     const packageMatches = packageList.filter(p => 
@@ -215,7 +215,7 @@ export default function Home() {
         title: tripTitle,
         type: locale === 'ar' ? '✈️ رحلة سياحية' : locale === 'de' ? '✈️ Ausflug' : locale === 'ru' ? '✈️ Экскурсия' : '✈️ Excursion',
         url: `/checkout?tripId=${t.id}&price=${t.price || 50}&titleAr=${encodeURIComponent(t.titleAr || '')}&titleEn=${encodeURIComponent(t.titleEn || '')}`,
-        image: t.image || (Array.isArray(t.images) && t.images[0]) || 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=400&q=80',
+        image: t.image || (Array.isArray(t.images) && t.images[0]) || '/egypt_bg.jpg',
         price: t.price
       };
     });
@@ -233,14 +233,14 @@ export default function Home() {
     };
 
     const PACKAGE_IMAGES = {
-      relaxation: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=640&q=80',
-      cultural: 'https://images.unsplash.com/photo-1568322445389-f64ac2515020?auto=format&fit=crop&w=640&q=80',
-      'relaxation-cultural': 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=640&q=80',
-      'nile-cruise': 'https://images.unsplash.com/photo-1539650116574-8efeb43e2750?auto=format&fit=crop&w=640&q=80',
-      beach: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=640&q=80',
-      'entertainment-pkg': 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=640&q=80',
+      relaxation: '/egypt_bg.jpg',
+      cultural: '/tourism_bg_1781458159506.png',
+      'relaxation-cultural': '/egypt_bg.jpg',
+      'nile-cruise': '/tourism_bg_1781458159506.png',
+      beach: '/egypt_bg.jpg',
+      'entertainment-pkg': '/tourism_bg_1781458159506.png',
     };
-    const FALLBACK_IMG = 'https://images.unsplash.com/photo-1539650116574-8efeb43e2750?auto=format&fit=crop&w=640&q=80';
+    const FALLBACK_IMG = '/egypt_bg.jpg';
 
     // --- Row per internal package (real DB items) ---
     const packageGroups = (internalPackages || []).map((pkg) => {

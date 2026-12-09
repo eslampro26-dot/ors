@@ -12,12 +12,12 @@ import DualPrice from '@/components/DualPrice';
 import { buildGoogleMapsEmbedUrl } from '@/lib/googleMaps';
 
 const packageBackgrounds = {
-  'relaxation': 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=80',
-  'cultural': 'https://images.unsplash.com/photo-1539650116574-8efeb43e2750?auto=format&fit=crop&w=1600&q=80',
-  'relaxation-cultural': 'https://images.unsplash.com/photo-1572252009286-268acec5a0af?auto=format&fit=crop&w=1600&q=80',
-  'nile-cruise': 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1600&q=80',
-  'beach': 'https://images.unsplash.com/photo-1582967788606-a171c1080cb0?auto=format&fit=crop&w=1600&q=80',
-  'entertainment-pkg': 'https://images.unsplash.com/photo-1553913861-c0fddf2619ee?auto=format&fit=crop&w=1600&q=80'
+  'relaxation': '/egypt_bg.jpg',
+  'cultural': '/tourism_bg_1781458159506.png',
+  'relaxation-cultural': '/egypt_bg.jpg',
+  'nile-cruise': '/tourism_bg_1781458159506.png',
+  'beach': '/egypt_bg.jpg',
+  'entertainment-pkg': '/tourism_bg_1781458159506.png'
 };
 
 export default function PackagePage({ params }) {
@@ -168,7 +168,7 @@ export default function PackagePage({ params }) {
         paddingTop: 'var(--nav-height)',
         paddingBottom: '2rem',
         textAlign: 'center',
-        backgroundImage: `linear-gradient(rgba(10, 14, 23, 0.65), rgba(10, 14, 23, 0.75)), url(${packageBackgrounds[pkg.id] || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=80'})`,
+        backgroundImage: `linear-gradient(rgba(10, 14, 23, 0.65), rgba(10, 14, 23, 0.75)), url(${packageBackgrounds[pkg.id] || '/egypt_bg.jpg'})`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         backgroundAttachment: 'fixed',
@@ -441,7 +441,7 @@ export default function PackagePage({ params }) {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                     <div style={{ position: 'relative', width: '100%', height: '240px', borderRadius: '12px', overflow: 'hidden' }}>
                       <img
-                        src={item.image || (item.images && item.images[0]) || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'}
+                        src={item.image || (item.images && item.images[0]) || '/egypt_bg.jpg'}
                         alt={item.titleAr || item.titleEn}
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />

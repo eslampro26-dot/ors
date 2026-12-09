@@ -6,7 +6,7 @@ export const cities = [
     nameEn: "Hurghada",
     slug: "hurghada",
     emoji: "🌊",
-    image: "https://images.unsplash.com/photo-1582967788606-a171c1080cb0?auto=format&fit=crop&w=800&q=80",
+    image: "/egypt_bg.jpg",
     descriptionAr: "تُعد الغردقة عاصمة الغوص والرحلات البحرية على ساحل البحر الأحمر، وهي وجهة سياحية عالمية لا مثيل لها بفضل شعابها المرجانية الخلابة ومياهها الفيروزية الصافية. تتميز بمنتجعاتها الفاخرة مثل سهل حشيش والجونة، وتُقدّم أفضل رحلات جزيرة الجفتون ورحلات مشاهدة الدلافين وسنوركل الشعاب المرجانية التي تبدأ من 20 يورو. للمغامرين، تتوفر رحلات سفاري رباعي الدفع وركوب الجمال في الصحراء. تضم الغردقة معالم ثقافية هامة كمسجد الميناء الكبير ومتحف الغردقة الأثري.",
     descriptionEn: "Hurghada is Egypt's premier Red Sea resort city and the top destination for snorkeling, scuba diving, and boat trips. Famous for its vibrant coral reefs, crystal-clear turquoise water, and world-class marine life, Hurghada offers the best day trips including Giftun Island excursions, dolphin watching cruises, and coral reef snorkeling starting from €20. Adventure seekers enjoy quad bike desert safaris and camel rides. Luxury resort areas like Sahl Hasheesh and El Gouna, alongside the historic Hurghada Museum, make it a complete holiday destination.",
     names: {
@@ -51,7 +51,7 @@ export const cities = [
     nameEn: "Marsa Alam",
     slug: "marsa-alam",
     emoji: "🐬",
-    image: "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=800&q=80",
+    image: "/tourism_bg_1781458159506.png",
     descriptionAr: "مرسى علم هي الجنة البحرية المخفية على ساحل البحر الأحمر، وجهة الغوص والسياحة البيئية الأولى في مصر. تشتهر عالمياً بأفضل مواقع السنوركل والغوص مثل شعب صمدي (بيت الدلافين) حيث يمكن السباحة مع الدلافين البرية، والفيستون الأسطوري للسلاحف البحرية النادرة وأبقار البحر. تقع بالقرب من محمية وادي الجمال الطبيعية، مما يجعلها وجهة مثالية لعشاق الطبيعة والمغامرة بعيداً عن الازدحام.",
     descriptionEn: "Marsa Alam is Egypt's best-kept secret for eco-tourism and world-class diving. Home to legendary dive sites including Samadai Reef — also known as the Dolphin House — where snorkelers swim alongside wild spinner dolphins, and Elphinstone Reef, rated among the top 10 dive sites in the world. Rare sea turtles and gentle dugongs make this a bucket-list destination. Located near Wadi El Gemal National Park, Marsa Alam offers pristine, uncrowded beaches and an authentic nature experience unlike anywhere else in Egypt.",
     names: {
@@ -96,7 +96,7 @@ export const cities = [
     nameEn: "Sharm El Sheikh",
     slug: "sharm-el-sheikh",
     emoji: "🏖️",
-    image: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&q=80",
+    image: "/egypt_bg.jpg",
     descriptionAr: "شرم الشيخ 'مدينة السلام' هي أشهر وجهة سياحية في مصر وواحدة من أفضل منتجعات البحر الأحمر في العالم. تُقدّم أفضل الرحلات البحرية لجزيرة تيران، وسنوركل محمية رأس محمد الوطنية بشعابها المرجانية النادرة، ورحلات الغواصة والقارب الزجاجي، فضلاً عن سفاري رباعي الدفع وعشاء بدوي في قلب الصحراء. تضم خليج نعمة النابض بالحياة ليلاً ونهاراً، وهي بوابة دير سانت كاترين التاريخي وجبل موسى المقدس.",
     descriptionEn: "Sharm El Sheikh, the 'City of Peace', is Egypt's most famous resort and one of the world's top diving and snorkeling destinations. Offering the best Red Sea experiences including Tiran Island day cruises, Ras Mohammed National Park snorkeling with its rare coral reefs, submarine trips, glass bottom boat tours, and thrilling quad bike desert safaris from €25. The vibrant Naama Bay comes alive every night, and Sharm is the gateway to St. Catherine's Monastery, Mount Sinai, and Dahab's legendary Blue Hole.",
     names: {
@@ -141,7 +141,7 @@ export const cities = [
     nameEn: "North Coast",
     slug: "north-coast",
     emoji: "🏖️",
-    image: "https://images.unsplash.com/photo-1506929562872-bb421503ef21?auto=format&fit=crop&w=800&q=80",
+    image: "/tourism_bg_1781458159506.png",
     descriptionAr: "الساحل الشمالي المصري هو الوجهة الصيفية الأولى والأفضل في مصر، حيث تمتد شواطئه الساحرة على ساحل البحر الأبيض المتوسط بمياه فيروزية صافية ورمال بيضاء ناعمة تُضاهي جزر المالديف. يضم أرقى المنتجعات الفاخرة مثل مراسي وهاسيندا باي ومدينة العلمين الجديدة، التي تحتضن مسرحها الروماني الأثري وأبراجها الحديثة الشاهقة. يتميز الساحل بأجواء ترفيهية استثنائية ليلاً ونهاراً، مع قربه من مقبرة العلمين الحربية ومتحف العلمين العسكري ذي القيمة التاريخية العالية.",
     descriptionEn: "Egypt's North Coast is the ultimate summer destination on the Mediterranean Sea, offering stunning turquoise waters and powdery white sands that rival the Maldives. It is home to Egypt's most exclusive beach resorts including Marassi, Hacienda Bay, and Stella Di Mare, alongside the futuristic Al Alamein New City with its iconic towers and ancient Roman theatre. The region buzzes with world-class entertainment, beach clubs, and outdoor dining. History lovers can visit the El Alamein WWII Museum and the Allied War Cemetery, making it Egypt's perfect blend of luxury and heritage.",
     names: {
@@ -382,7 +382,7 @@ export const sampleTrips = {
         descriptionAr: "رحلة بحرية ليوم كامل إلى جزيرة تيران الساحرة في خليج العقبة. تشمل سنوركل في أجمل الشعاب المرجانية، وجبة غداء على متن القارب، وقت حر على الشاطئ. مناسبة للعائلات والأزواج والمجموعات.",
         descriptionEn: "Full day boat trip to the stunning Tiran Island in the Gulf of Aqaba. Includes snorkeling at world-class coral reefs, onboard lunch, free beach time, and hotel transfers. Suitable for all ages. One of the best things to do in Sharm El Sheikh.",
         price: 35, currency: "€", rating: 4.8, reviews: 234,
-        image: "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=400&q=80",
+        image: "/egypt_bg.jpg",
         duration: "Full Day", includes: "Snorkeling gear, lunch, transfers"
       },
       {
@@ -392,7 +392,7 @@ export const sampleTrips = {
         descriptionAr: "استكشف الشعاب المرجانية النادرة في محمية رأس محمد الوطنية، أفضل موقع غوص وسنوركل في البحر الأحمر. تشمل الرحلة معدات السنوركل، وجبة غداء، وترانسفير من الفندق.",
         descriptionEn: "Snorkel the rare coral reefs of Ras Mohammed National Park — rated among the world's best dive and snorkel sites. Includes snorkeling equipment, lunch, and hotel transfers. A must-do Sharm El Sheikh experience.",
         price: 30, currency: "€", rating: 4.9, reviews: 189,
-        image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80",
+        image: "/tourism_bg_1781458159506.png",
         duration: "Full Day", includes: "Snorkeling gear, lunch, park entry, transfers"
       },
       {
@@ -402,7 +402,7 @@ export const sampleTrips = {
         descriptionAr: "جرّب الغوص للمرة الأولى في البحر الأحمر مع مدرب معتمد. لا تحتاج إلى خبرة سابقة. مناسب للمبتدئين تماماً. يشمل جلسة تدريب، معدات الغوص الكاملة، وجبة خفيفة.",
         descriptionEn: "Try scuba diving for the first time in the crystal-clear Red Sea with a certified PADI instructor. No prior experience needed. Includes training session, full diving equipment, and snacks. One of the most popular activities in Sharm El Sheikh for beginners.",
         price: 50, currency: "€", rating: 4.7, reviews: 156,
-        image: "https://images.unsplash.com/photo-1582967788606-a171c1080cb0?auto=format&fit=crop&w=400&q=80",
+        image: "/egypt_bg.jpg",
         duration: "Half Day", includes: "PADI instructor, full equipment, snacks"
       },
       {
@@ -412,7 +412,7 @@ export const sampleTrips = {
         descriptionAr: "استكشف أعماق البحر الأحمر على متن غواصة حديثة دون الحاجة إلى السباحة أو الغوص. شاهد الشعاب المرجانية الملونة والأسماك الاستوائية من نافذة مريحة. تجربة مألوفة وعائلية.",
         descriptionEn: "Explore the depths of the Red Sea aboard a modern submarine — no swimming or diving required! Watch colorful coral reefs and tropical fish through a large glass window. The perfect family-friendly Sharm El Sheikh activity for all ages.",
         price: 45, currency: "€", rating: 4.6, reviews: 312,
-        image: "https://images.unsplash.com/photo-1682687220063-4742bd7fd538?auto=format&fit=crop&w=400&q=80",
+        image: "/tourism_bg_1781458159506.png",
         duration: "3 Hours", durationAr: "3 ساعات", durationEn: "3 Hours", includes: "Submarine ride, transfers"
       },
       {
@@ -422,7 +422,7 @@ export const sampleTrips = {
         descriptionAr: "شاهد جمال الشعاب المرجانية والأسماك الملونة من خلال قاع القارب الزجاجي دون البلل. رحلة ممتعة ومناسبة لجميع أفراد العائلة بما فيهم الأطفال والكبار في السن.",
         descriptionEn: "View stunning coral reefs and colorful fish through the glass bottom of a boat without getting wet. A fun and relaxed Sharm El Sheikh boat trip suitable for the whole family including children and elderly visitors.",
         price: 25, currency: "€", rating: 4.5, reviews: 278,
-        image: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=400&q=80",
+        image: "/egypt_bg.jpg",
         duration: "2 Hours", durationAr: "2 ساعات", durationEn: "2 Hours", includes: "Glass bottom boat, refreshments"
       },
     ],
@@ -434,7 +434,7 @@ export const sampleTrips = {
         descriptionAr: "مغامرة صحراوية مثيرة على متن دراجات رباعية الدفع عبر كثبان سيناء الرملية وتضاريسها الجبلية. يشمل مرشداً متخصصاً، تعليمات السلامة، وعرض غروب الشمس الساحر.",
         descriptionEn: "Thrilling quad bike adventure through the sand dunes and rocky terrain of Sinai desert. Includes safety briefing, expert guide, and a spectacular sunset view. One of the most exciting things to do in Sharm El Sheikh for adventure lovers.",
         price: 40, currency: "€", rating: 4.7, reviews: 198,
-        image: "https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?auto=format&fit=crop&w=400&q=80",
+        image: "/tourism_bg_1781458159506.png",
         duration: "Half Day", includes: "Quad bike, guide, safety gear"
       },
       {
@@ -444,7 +444,7 @@ export const sampleTrips = {
         descriptionAr: "تجربة سيناوية بدوية أصيلة تحت النجوم. يشمل ركوب الجمال، شاي بدوي بالمضارب، عشاء تقليدي شهي، وعرض موسيقي وراقص فلكلوري لا يُنسى.",
         descriptionEn: "Authentic Bedouin experience under the Sinai stars. Includes camel ride to the camp, Bedouin tea, traditional Egyptian dinner, and a mesmerizing music and dance folklore show. Unforgettable evening activity in Sharm El Sheikh.",
         price: 30, currency: "€", rating: 4.8, reviews: 267,
-        image: "https://images.unsplash.com/photo-1682687220063-4742bd7fd538?auto=format&fit=crop&w=400&q=80",
+        image: "/egypt_bg.jpg",
         duration: "Evening", includes: "Camel ride, dinner, show, transfers"
       },
       {
@@ -454,7 +454,7 @@ export const sampleTrips = {
         descriptionAr: "تجربة سفاري الجمال الكلاسيكية في صحراء سيناء مع مرشد بدوي محلي. ركوب هادئ ومريح يصحبه شاي بدوي وفرصة للتصوير وسط المناظر الصحراوية الخلابة.",
         descriptionEn: "Classic camel ride safari in the Sinai desert with a local Bedouin guide. A relaxing and memorable experience with Bedouin tea and stunning desert scenery photo opportunities. A traditional Egypt activity loved by all ages.",
         price: 25, currency: "€", rating: 4.4, reviews: 145,
-        image: "https://images.unsplash.com/photo-1539650116574-8efeb43e2750?auto=format&fit=crop&w=400&q=80",
+        image: "/tourism_bg_1781458159506.png",
         duration: "3 Hours", includes: "Camel ride, Bedouin tea, guide"
       },
     ],
@@ -466,7 +466,7 @@ export const sampleTrips = {
         descriptionAr: "أشهر مطعم مأكولات بحرية في شرم الشيخ يقع في السوق القديم ويتميز بتقديم الشوربة البحرية الشهيرة والأسماك الطازجة المحضرة على الطريقة المصرية.",
         descriptionEn: "The most famous seafood restaurant in Sharm El Sheikh, located in the Old Market, renowned for its signature seafood soup and fresh local catch cooked in traditional Egyptian and Bedouin styles.",
         price: 35, currency: "€", rating: 4.8, reviews: 520,
-        image: "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=400&q=80",
+        image: "/egypt_bg.jpg",
         duration: "1-2 Hours", includes: "Fresh seafood meal, side dishes, service"
       },
       {
@@ -476,7 +476,7 @@ export const sampleTrips = {
         descriptionAr: "مطعم عائلي مميز في قلب ميدان سوهو يقدم تشكيلة رائعة من المأكولات العالمية والبيتزا الإيطالية والمأكولات البحرية والشرقية في أجواء نابضة بالحياة.",
         descriptionEn: "A vibrant family-friendly food court restaurant in SOHO Square offering a rich variety of international cuisines, Italian pizzas, seafood, and Egyptian grills in an elegant atmosphere.",
         price: 25, currency: "€", rating: 4.7, reviews: 310,
-        image: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=400&q=80",
+        image: "/tourism_bg_1781458159506.png",
         duration: "1.5 Hours", includes: "Main meal, soft drink, service"
       },
       {
@@ -486,7 +486,7 @@ export const sampleTrips = {
         descriptionAr: "يقدم تجربة الكباب والكفتة والمشويات المصرية الأصيلة بتوابلها الفريدة في السوق القديم بشرم الشيخ. أجواء شعبية متميزة وجودة عالية.",
         descriptionEn: "Provides an authentic Egyptian kebab, kofta, and grill experience with unique oriental spices in the Old Market. Renowned for traditional hospitality and high quality.",
         price: 20, currency: "€", rating: 4.6, reviews: 480,
-        image: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=400&q=80",
+        image: "/egypt_bg.jpg",
         duration: "1-2 Hours", includes: "Mixed grill plate, appetizers, bread"
       }
     ]
@@ -500,7 +500,7 @@ export const sampleTrips = {
         descriptionAr: "اكتشف جمال جزيرة الجفتون البكر على بُعد 40 دقيقة من الغردقة. يشمل سنوركل في شعاب مرجانية بديعة، شاطئ رملي رائع، وجبة غداء شهية، وقت حر وترانسفير من الفندق.",
         descriptionEn: "Discover the pristine beauty of Giftun Island, just 40 minutes from Hurghada. Includes snorkeling at spectacular coral reefs, stunning white sandy beach, delicious lunch buffet, free time, and hotel transfers. The #1 rated Hurghada day trip.",
         price: 25, currency: "€", rating: 4.8, reviews: 432,
-        image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80",
+        image: "/tourism_bg_1781458159506.png",
         duration: "Full Day", includes: "Snorkeling gear, lunch, transfers"
       },
       {
@@ -510,7 +510,7 @@ export const sampleTrips = {
         descriptionAr: "رحلة بحرية لمشاهدة الدلافين البرية في بيئتها الطبيعية في البحر الأحمر. فرصة ذهبية للسباحة مع الدلافين حول الجزر. تشمل وجبة غداء وترانسفير وفريق بحري متخصص.",
         descriptionEn: "Cruise the Red Sea to watch wild dolphins in their natural habitat. Golden opportunity to swim with dolphins around the islands. Includes lunch, hotel transfers, and an experienced marine crew. A magical Hurghada experience families will never forget.",
         price: 35, currency: "€", rating: 4.9, reviews: 356,
-        image: "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=400&q=80",
+        image: "/egypt_bg.jpg",
         duration: "Full Day", includes: "Lunch, guide, transfers"
       },
       {
@@ -520,7 +520,7 @@ export const sampleTrips = {
         descriptionAr: "استكشف الشعاب المرجانية الملونة والأسماك الاستوائية الرائعة في مياه الغردقة الصافية. مناسب للمبتدئين وذوي الخبرة. يشمل معدات السنوركل الكاملة ومرشداً متخصصاً.",
         descriptionEn: "Explore vibrant coral reefs and incredible tropical fish in Hurghada's crystal-clear waters. Suitable for beginners and experienced snorkelers alike. Includes full snorkeling equipment and a knowledgeable guide. Best value snorkeling in Hurghada.",
         price: 20, currency: "€", rating: 4.6, reviews: 289,
-        image: "https://images.unsplash.com/photo-1582967788606-a171c1080cb0?auto=format&fit=crop&w=400&q=80",
+        image: "/tourism_bg_1781458159506.png",
         duration: "Half Day", includes: "Snorkeling gear, guide"
       },
     ],
@@ -532,7 +532,7 @@ export const sampleTrips = {
         descriptionAr: "مطعم وستيك هاوس راقٍ يقع في مارينا الغردقة، يقدم أفضل شرائح اللحم البقري المشوية والمأكولات البحرية الطازجة مع عروض موسيقية حية وإطلالة ساحرة على اليخوت.",
         descriptionEn: "A premier steakhouse and grill located in Hurghada Marina, offering high-quality steaks and fresh seafood accompanied by live acoustic music and a stunning view of luxury yachts.",
         price: 40, currency: "€", rating: 4.8, reviews: 290,
-        image: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=400&q=80",
+        image: "/egypt_bg.jpg",
         duration: "2 Hours", includes: "Premium steak or seafood, appetizer, dessert"
       },
       {
@@ -542,7 +542,7 @@ export const sampleTrips = {
         descriptionAr: "يقدم تجربة طعام إيطالية كلاسيكية دافئة في الغردقة، يشتهر بالباستا المحضرة يدوياً والبيتزا المخبوزة في فرن الحطب والمقبلات الإيطالية الفاخرة.",
         descriptionEn: "An authentic Italian dining experience in Hurghada. Renowned for handmade pastas, wood-fired pizzas, and premium Italian antipasti in a cozy, elegant atmosphere.",
         price: 30, currency: "€", rating: 4.7, reviews: 185,
-        image: "https://images.unsplash.com/photo-1537047902294-62a40c20a6ae?auto=format&fit=crop&w=400&q=80",
+        image: "/tourism_bg_1781458159506.png",
         duration: "1.5 Hours", includes: "Italian main course, starter, beverage"
       },
       {
@@ -552,7 +552,7 @@ export const sampleTrips = {
         descriptionAr: "تجربة تذوق استثنائية لأشهى الأسماك الطازجة والمأكولات البحرية في الممشى السياحي، مع إعداد مبتكر على أيدي طهاة محترفين.",
         descriptionEn: "An exceptional culinary experience presenting the freshest catch and seafood dishes on the Touristic Promenade, prepared with gourmet creativity by master chefs.",
         price: 35, currency: "€", rating: 4.6, reviews: 142,
-        image: "https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=400&q=80",
+        image: "/egypt_bg.jpg",
         duration: "2 Hours", includes: "Seafood meal, welcome drink, desserts"
       }
     ]
@@ -567,7 +567,7 @@ export const sampleTrips = {
         descriptionAr: "يقدم مطعم سولتانا تجربة طعام فاخرة مع تشكيلة واسعة من المأكولات العالمية والشرقية المتميزة وإطلالة خلابة على البحر الأحمر الهادئ.",
         descriptionEn: "Sultana Restaurant offers a premium dining experience with a wide selection of international and oriental cuisines, with breathtaking views of the quiet Red Sea.",
         price: 35, currency: "€", rating: 4.8, reviews: 120,
-        image: "https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?auto=format&fit=crop&w=400&q=80",
+        image: "/tourism_bg_1781458159506.png",
         duration: "1.5 Hours", includes: "Main meal, soft drink, service"
       },
       {
@@ -577,7 +577,7 @@ export const sampleTrips = {
         descriptionAr: "أطباق إيطالية أصلية تحضر بمكونات طازجة ومستوردة في أجواء هادئة وأنيقة بمرسى علم. بيتزا وباستا وحلويات إيطالية كلاسيكية.",
         descriptionEn: "Authentic Italian dishes prepared with fresh, imported ingredients in a quiet and elegant Marsa Alam setting. Features classic pizzas, pastas, and desserts.",
         price: 30, currency: "€", rating: 4.7, reviews: 95,
-        image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=400&q=80",
+        image: "/egypt_bg.jpg",
         duration: "1.5 Hours", includes: "Pasta/pizza, starter, Italian dessert"
       },
       {
@@ -587,7 +587,7 @@ export const sampleTrips = {
         descriptionAr: "مزيج فريد من النكهات الآسيوية والسوشي والمأكولات التايلندية والهندية المحضرة ببراعة في أجواء شاطئية ساحرة.",
         descriptionEn: "A unique fusion of Asian flavors, sushi, Thai, and Indian dishes prepared with culinary artistry in a beautiful beachfront atmosphere.",
         price: 45, currency: "€", rating: 4.9, reviews: 78,
-        image: "https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=400&q=80",
+        image: "/tourism_bg_1781458159506.png",
         duration: "2 Hours", includes: "Asian set menu, welcome mocktail"
       }
     ]
@@ -601,7 +601,7 @@ export const sampleTrips = {
         descriptionAr: "استمتع بنصف يوم من الفخامة والاستجمام على متن يخت خاص في مياه سيدي عبد الرحمن الفيروزية الصافية، يشمل المشروبات والوجبات الخفيفة والسباحة.",
         descriptionEn: "Enjoy a half-day of pure luxury aboard a private yacht in the breathtaking turquoise waters of Sidi Abdel Rahman, including drinks, fresh snacks, and swimming.",
         price: 60, currency: "€", rating: 4.9, reviews: 74,
-        image: "https://images.unsplash.com/photo-1506929562872-bb421503ef21?auto=format&fit=crop&w=400&q=80",
+        image: "/egypt_bg.jpg",
         duration: "4 Hours", includes: "Private yacht access, snacks, soft drinks, safety gear"
       },
       {
@@ -611,7 +611,7 @@ export const sampleTrips = {
         descriptionAr: "جولة ممتعة بالقارب الكهربائي أو السريع عبر قنوات مارينا العلمين المائية الخلابة للاستمتاع بجمال المنتجعات من البحر والتقاط الصور التذكارية.",
         descriptionEn: "A fun boat ride through the scenic saltwater lagoons and channels of Marina El Alamein, enjoying the resort architecture and capturing memories from the water.",
         price: 30, currency: "€", rating: 4.7, reviews: 52,
-        image: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=400&q=80",
+        image: "/tourism_bg_1781458159506.png",
         duration: "2 Hours", includes: "Boat ride, guide, soft drinks"
       }
     ],
@@ -623,7 +623,7 @@ export const sampleTrips = {
         descriptionAr: "أحد أرقى مطاعم ممشى ديبلو بالساحل الشمالي، يقدم تجربة تذوق عصرية للأطباق المتوسطية والعالمية المبتكرة وشرائح اللحم الفاخرة.",
         descriptionEn: "One of the finest dining concepts at the Diplo Walkway, offering a modern culinary journey of Mediterranean and international gourmet dishes and prime cuts.",
         price: 50, currency: "€", rating: 4.9, reviews: 165,
-        image: "https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&w=400&q=80",
+        image: "/egypt_bg.jpg",
         duration: "2 Hours", includes: "Gourmet main course, starter, premium drink"
       },
       {
@@ -633,7 +633,7 @@ export const sampleTrips = {
         descriptionAr: "الاسم الأبرز لتناول المأكولات البحرية والأسماك الطازجة في الساحل الشمالي، تجربة محلية أصيلة بنكهات بحرية ممتازة وطرق طهي شرقية تقليدية.",
         descriptionEn: "The premier local name for fresh Mediterranean catch and seafood in Sahel, offering an authentic experience with excellent traditional spices and oriental cooking styles.",
         price: 35, currency: "€", rating: 4.7, reviews: 240,
-        image: "https://images.unsplash.com/photo-1534080391025-a77af3ec35df?auto=format&fit=crop&w=400&q=80",
+        image: "/tourism_bg_1781458159506.png",
         duration: "1.5 Hours", includes: "Fresh fish meal, rice, appetizers, bread"
       },
       {
@@ -643,7 +643,7 @@ export const sampleTrips = {
         descriptionAr: "يقدم أطباقاً عالمية مبتكرة وتجربة برانش فاخرة وحلويات فرنسية وإيطالية راقية في أجواء مراسي الساحرة والفاخرة.",
         descriptionEn: "Offers innovative international dishes, luxury brunch menus, and fine French and Italian desserts in the glamorous and upscale atmosphere of Marassi.",
         price: 45, currency: "€", rating: 4.8, reviews: 112,
-        image: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=400&q=80",
+        image: "/egypt_bg.jpg",
         duration: "2 Hours", includes: "Main meal, specialty coffee/mocktail, dessert"
       }
     ]

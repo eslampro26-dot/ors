@@ -8,7 +8,9 @@ export const dynamic = 'force-dynamic';
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
-    const pkgId = searchParams.get('pkgId');
+    // pkgId is the package TYPE (e.g. 'relaxation'), not a document id —
+    // 'type' is accepted as an explicit alias for the same filter.
+    const pkgId = searchParams.get('pkgId') || searchParams.get('type');
 
     if (pkgId) {
       const pkgs = await getPackages(pkgId);

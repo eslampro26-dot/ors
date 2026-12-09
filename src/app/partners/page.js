@@ -235,7 +235,7 @@ export default function PartnersPage() {
                 {/* Image & Badge */}
                 <div style={{ position: 'relative', width: '100%', height: '220px', overflow: 'hidden' }}>
                   <img
-                    src={partner.image || 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80'}
+                    src={partner.image || '/egypt_bg.jpg'}
                     alt={isAr ? partner.nameAr : partner.nameEn}
                     style={{
                       width: '100%',

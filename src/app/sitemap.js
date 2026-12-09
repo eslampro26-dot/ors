@@ -1,6 +1,5 @@
 import { cities, internalPackages } from '@/lib/data';
-import { db } from '@/lib/firebase';
-import { collection, getDocs } from 'firebase/firestore';
+import { getAdminDb } from '@/lib/firebaseAdmin';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -65,29 +64,36 @@ export default async function sitemap() {
 
   // 4. Dynamic Live Packages from Firestore
   try {
-    const packagesSnap = await getDocs(collection(db, 'packages'));
-    packagesSnap.forEach((docSnap) => {
-      const pkgData = docSnap.data();
-      const pkgId = pkgData.pkgId || pkgData.id || docSnap.id;
-      if (pkgId) {
-        addPage(`/packages/${pkgId}`, 0.9, pkgData.updatedAt ? new Date(pkgData.updatedAt) : new Date(), 'weekly');
-      }
-    });
+    const adminDb = getAdminDb();
+    if (adminDb) {
+      const packagesSnap = await adminDb.collection('packages').get();
+      packagesSnap.forEach((docSnap) => {
+        const pkgData = docSnap.data();
+        const pkgId = pkgData.pkgId || pkgData.id || docSnap.id;
+        if (pkgId && !pkgData.deleted) {
+          addPage(`/packages/${pkgId}`, 0.9, pkgData.updatedAt ? new Date(pkgData.updatedAt) : new Date(), 'weekly');
+        }
+      });
+    }
   } catch (err) {
     console.warn('[sitemap] Failed to fetch dynamic packages from Firestore:', err.message);
   }
 
   // 5. Dynamic Live Trips & Categories from Firestore
   try {
-    const tripsSnap = await getDocs(collection(db, 'trips'));
-    tripsSnap.forEach((docSnap) => {
-      const tripData = docSnap.data();
-      const slug = tripData.slug || tripData.citySlug || '';
-      const category = tripData.category || tripData.catId || '';
-      if (slug && category) {
-        addPage(`/city/${slug}/${category}`, 0.8, tripData.updatedAt ? new Date(tripData.updatedAt) : new Date(), 'weekly');
-      }
-    });
+    const adminDb = getAdminDb();
+    if (adminDb) {
+      const tripsSnap = await adminDb.collection('trips').get();
+      tripsSnap.forEach((docSnap) => {
+        const tripData = docSnap.data();
+        if (tripData.deleted || docSnap.id.startsWith('del_')) return;
+        const slug = tripData.slug || tripData.citySlug || '';
+        const category = tripData.category || tripData.catId || '';
+        if (slug && category) {
+          addPage(`/city/${slug}/${category}`, 0.8, tripData.updatedAt ? new Date(tripData.updatedAt) : new Date(), 'weekly');
+        }
+      });
+    }
   } catch (err) {
     console.warn('[sitemap] Failed to fetch dynamic trips from Firestore:', err.message);
   }

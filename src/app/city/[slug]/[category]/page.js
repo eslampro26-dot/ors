@@ -338,7 +338,7 @@ export default function CategoryPage({ params }) {
                     <div style={{
                       position: 'absolute',
                       inset: 0,
-                      backgroundImage: `url(${trip.image || 'https://images.unsplash.com/photo-1539650116574-8efeb43e2750?auto=format&fit=crop&w=800&q=80'})`,
+                      backgroundImage: `url(${trip.image || '/egypt_bg.jpg'})`,
                       backgroundSize: 'cover',
                       backgroundPosition: 'center center',
                       backgroundRepeat: 'no-repeat',
@@ -349,7 +349,7 @@ export default function CategoryPage({ params }) {
                     <div style={{
                       position: 'absolute',
                       inset: 0,
-                      backgroundImage: `url(${trip.image || 'https://images.unsplash.com/photo-1539650116574-8efeb43e2750?auto=format&fit=crop&w=800&q=80'})`,
+                      backgroundImage: `url(${trip.image || '/egypt_bg.jpg'})`,
                       backgroundSize: 'contain',
                       backgroundPosition: 'center center',
                       backgroundRepeat: 'no-repeat',
@@ -566,7 +566,7 @@ export default function CategoryPage({ params }) {
                             isOpen: true,
                             trip,
                             tier: activeTier,
-                            images: trip.images && trip.images.length > 0 ? trip.images : (trip.image ? [trip.image] : ['https://images.unsplash.com/photo-1539650116574-8efeb43e2750?auto=format&fit=crop&w=800&q=80']),
+                            images: trip.images && trip.images.length > 0 ? trip.images : (trip.image ? [trip.image] : ['/egypt_bg.jpg']),
                             videos: trip.videos && trip.videos.length > 0 ? trip.videos : (trip.videoUrl ? [trip.videoUrl] : [])
                           });
                         }}

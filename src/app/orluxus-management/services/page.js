@@ -650,7 +650,7 @@ export default function AdminServices() {
         businessAdditionalPersonPrice: useTierPrices ? (parseFloat(businessAdditionalPersonPrice) || 0) : 0,
         vipAdditionalPersonPrice: useTierPrices ? (parseFloat(vipAdditionalPersonPrice) || 0) : 0,
         duration,
-        image: image || 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=800&q=80',
+        image: image || '/egypt_bg.jpg',
         images: images || [],
         videos: formData.videos || [],
         locationUrl: locationUrl || '',

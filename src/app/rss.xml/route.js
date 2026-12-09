@@ -1,5 +1,4 @@
-import { collection, getDocs, orderBy, query, limit } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { getAdminDb } from '@/lib/firebaseAdmin';
 import { internalPackages } from '@/lib/data';
 
 export const dynamic = 'force-dynamic'; // Never statically generate — Firebase needs a live request
@@ -23,40 +22,48 @@ export async function GET() {
 
   // 2. Fetch packages from Firestore
   try {
-    const packagesSnap = await getDocs(collection(db, 'packages'));
-    packagesSnap.forEach((docSnap) => {
-      const pkgData = docSnap.data();
-      const pkgId = pkgData.pkgId || pkgData.id || docSnap.id;
-      items.push({
-        title: pkgData.nameEn || pkgData.nameAr || 'Egypt Luxury Package',
-        link: `${SITE_URL}/packages/${pkgId}`,
-        description: pkgData.descriptionEn || pkgData.descriptionAr || 'Premium tour packages in Egypt.',
-        pubDate: pkgData.updatedAt ? new Date(pkgData.updatedAt).toUTCString() : new Date().toUTCString(),
-        guid: `pkg-${pkgId}`
+    const adminDb = getAdminDb();
+    if (adminDb) {
+      const packagesSnap = await adminDb.collection('packages').get();
+      packagesSnap.forEach((docSnap) => {
+        const pkgData = docSnap.data();
+        if (pkgData.deleted) return;
+        const pkgId = pkgData.pkgId || pkgData.id || docSnap.id;
+        items.push({
+          title: pkgData.nameEn || pkgData.nameAr || 'Egypt Luxury Package',
+          link: `${SITE_URL}/packages/${pkgId}`,
+          description: pkgData.descriptionEn || pkgData.descriptionAr || 'Premium tour packages in Egypt.',
+          pubDate: pkgData.updatedAt ? new Date(pkgData.updatedAt).toUTCString() : new Date().toUTCString(),
+          guid: `pkg-${pkgId}`
+        });
       });
-    });
+    }
   } catch (err) {
     console.warn('[rss] Failed to load packages:', err.message);
   }
 
   // 3. Fetch trips from Firestore
   try {
-    const tripsSnap = await getDocs(collection(db, 'trips'));
-    tripsSnap.forEach((docSnap) => {
-      const tripData = docSnap.data();
-      const tripId = tripData.id || docSnap.id;
-      const slug = tripData.slug || '';
-      const category = tripData.category || '';
-      if (slug && category) {
-        items.push({
-          title: tripData.titleEn || tripData.titleAr || 'Egypt Tour Excursion',
-          link: `${SITE_URL}/city/${slug}/${category}`,
-          description: tripData.descriptionEn || tripData.descriptionAr || 'Exclusive marine tours, safaris and excursions.',
-          pubDate: tripData.updatedAt ? new Date(tripData.updatedAt).toUTCString() : new Date().toUTCString(),
-          guid: `trip-${tripId}`
-        });
-      }
-    });
+    const adminDb = getAdminDb();
+    if (adminDb) {
+      const tripsSnap = await adminDb.collection('trips').get();
+      tripsSnap.forEach((docSnap) => {
+        const tripData = docSnap.data();
+        if (tripData.deleted || docSnap.id.startsWith('del_')) return;
+        const tripId = tripData.id || docSnap.id;
+        const slug = tripData.slug || '';
+        const category = tripData.category || '';
+        if (slug && category) {
+          items.push({
+            title: tripData.titleEn || tripData.titleAr || 'Egypt Tour Excursion',
+            link: `${SITE_URL}/city/${slug}/${category}`,
+            description: tripData.descriptionEn || tripData.descriptionAr || 'Exclusive marine tours, safaris and excursions.',
+            pubDate: tripData.updatedAt ? new Date(tripData.updatedAt).toUTCString() : new Date().toUTCString(),
+            guid: `trip-${tripId}`
+          });
+        }
+      });
+    }
   } catch (err) {
     console.warn('[rss] Failed to load trips:', err.message);
   }
