@@ -56,7 +56,10 @@ export async function POST(request) {
     // Secrets are stripped here so they can never be written back into
     // the publicly readable settings document. They live in env vars.
     const result = await saveSettings(stripSecretSettings(body));
-    return NextResponse.json({ success: result });
+    if (!result) {
+      return NextResponse.json({ success: false, error: 'Failed to save settings to database' }, { status: 500 });
+    }
+    return NextResponse.json({ success: true });
   } catch (e) {
     console.error('API Error saving settings:', e);
     return NextResponse.json({ error: 'Failed to save settings' }, { status: 500 });

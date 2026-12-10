@@ -138,7 +138,15 @@ export async function POST(request) {
     // Never silently charge more than the customer saw: if the server-recomputed
     // total exceeds the client-displayed EUR total, reject and show the new price.
     const clientTotalEur = toNonNeg(body.clientTotalEur);
-    if (clientTotalEur > 0 && finalAmount > clientTotalEur + 0.02) {
+    // A zero/missing client total means the checkout could not price the item —
+    // never let it slip past the overcharge guard below.
+    if (clientTotalEur <= 0) {
+      return NextResponse.json({
+        error: 'Unable to verify the booking total. Please reload the item and try again.',
+        code: 'PRICE_CHANGED',
+      }, { status: 409 });
+    }
+    if (finalAmount > clientTotalEur + 0.02) {
       return NextResponse.json({
         error: `The price has changed to €${finalAmount.toFixed(2)}. Please review the new total and try again.`,
         code: 'PRICE_CHANGED',

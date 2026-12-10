@@ -377,6 +377,13 @@ function CheckoutContent() {
   // Posts directly so API errors (e.g. server-side price changes) reach the user
   // instead of being swallowed by the adapter's null-on-error contract.
   const submitBooking = async (data) => {
+    // Never allow a €0 (or negative) booking to reach the server — a missing
+    // or malformed ?price= param must not produce a submittable zero total.
+    if (!(totalAmount > 0)) {
+      const err = new Error('Unable to determine the booking total. Please go back and reselect the item.');
+      err.bookingResponse = { error: err.message };
+      throw err;
+    }
     const payload = { ...bookingItemFields, ...data };
     const res = await fetch('/api/bookings', {
       method: 'POST',

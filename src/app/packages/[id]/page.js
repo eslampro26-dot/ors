@@ -190,8 +190,8 @@ export default function PackagePage({ params }) {
         </div>
       </div>
 
-      {/* Hotel Interactive Search & Filter Bar (Booking.com style) */}
-      {isHotelMode && (
+      {/* Hotel Interactive Search & Filter Bar (Booking.com style) — hidden when the package has no items to search */}
+      {isHotelMode && !loadError && (isLoading || items.length > 0) && (
         <div className="container" style={{ marginTop: '-40px', position: 'relative', zIndex: 30 }}>
           <div className="glass-card" style={{
             padding: '1.25rem 1.5rem',

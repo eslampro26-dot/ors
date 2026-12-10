@@ -33,43 +33,25 @@ export default function AdminDestinations() {
     }));
   };
 
-  const handleImageUpload = (slug, e) => {
+  const [uploadError, setUploadError] = useState('');
+
+  const handleImageUpload = async (slug, e) => {
     const file = e.target.files[0];
     if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const MAX_WIDTH = 600;
-        const MAX_HEIGHT = 400;
-        let width = img.width;
-        let height = img.height;
-
-        if (width > height) {
-          if (width > MAX_WIDTH) {
-            height *= MAX_WIDTH / width;
-            width = MAX_WIDTH;
-          }
-        } else {
-          if (height > MAX_HEIGHT) {
-            width *= MAX_HEIGHT / height;
-            height = MAX_HEIGHT;
-          }
-        }
-
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.5);
-        handleInputChange(slug, 'image', dataUrl);
-      };
-      img.src = event.target.result;
-    };
-    reader.readAsDataURL(file);
+    setUploadError('');
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/upload-image', { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) {
+        setUploadError(`Image upload failed for ${slug}: ${data.error || `HTTP ${res.status}`}`);
+        return;
+      }
+      handleInputChange(slug, 'image', data.url);
+    } catch (err) {
+      setUploadError(`Image upload failed for ${slug}: ${err?.message || 'network error'}`);
+    }
   };
 
   const saveChanges = async () => {
@@ -142,16 +124,17 @@ export default function AdminDestinations() {
         },
         body: JSON.stringify({ destinations: translatedDestinations }),
       });
-      
-      if (res.ok) {
+
+      const resData = await res.json().catch(() => ({}));
+      if (res.ok && resData.success !== false) {
         setDestinations(translatedDestinations);
         alert('Changes saved and translated to all languages successfully!');
       } else {
-        alert('Error saving changes.');
+        alert(`Error saving changes: ${resData.error || `HTTP ${res.status}`}`);
       }
     } catch (err) {
       console.error('Error saving:', err);
-      alert('Error saving changes.');
+      alert(`Error saving changes: ${err?.message || 'network error'}`);
     }
     setIsSaving(false);
   };
@@ -176,6 +159,12 @@ export default function AdminDestinations() {
           {isSaving ? 'Saving...' : '💾 Save Changes'}
         </button>
       </div>
+
+      {uploadError && (
+        <div style={{ background: 'rgba(220,38,38,0.15)', border: '1px solid rgba(220,38,38,0.5)', color: '#fca5a5', padding: '0.75rem 1rem', borderRadius: '8px', marginBottom: '1.5rem' }}>
+          {uploadError}
+        </div>
+      )}
 
       <div style={{ display: 'grid', gap: '2rem' }}>
         {cities.map(city => {

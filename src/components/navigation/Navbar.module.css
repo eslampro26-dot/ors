@@ -366,6 +366,32 @@
 }
 
 /* ======================== RESPONSIVE ======================== */
+/* Laptops / small desktops: compress nav spacing so the language
+   switcher and actions never get pushed off-screen (fixes ~1280px overflow) */
+@media (max-width: 1366px) {
+  .navContainer {
+    gap: var(--space-sm);
+  }
+
+  .navLinks {
+    gap: 2px;
+  }
+
+  .navLink {
+    padding: 9px 10px;
+    font-size: 0.8rem;
+    gap: 4px;
+  }
+
+  .logoImage {
+    height: 32px;
+  }
+
+  .logoTextString {
+    font-size: 1.3rem;
+  }
+}
+
 @media (max-width: 1080px) {
   .navContainer {
     padding: 0 12px;

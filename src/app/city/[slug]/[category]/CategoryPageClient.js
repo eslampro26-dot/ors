@@ -442,14 +442,14 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                         </h3>
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        {tiers.length > 1 && (
+                        {(tiers.length > 1 || (trip.displayPrice && Number(trip.displayPrice) > 0)) && (
                           <span style={{ display: 'block', fontSize: '0.68rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '700' }}>
                             {t('common.from')}
                           </span>
                         )}
-                        <DualPrice 
-                          amount={activeTier.price} 
-                          baseCurrency={trip.currency || '€'} 
+                        <DualPrice
+                          amount={(trip.displayPrice && Number(trip.displayPrice) > 0) ? Number(trip.displayPrice) : activeTier.price}
+                          baseCurrency={trip.currency || '€'}
                           layout="stacked"
                           fontSize="1.35rem"
                           color="var(--gold-500)"
@@ -806,9 +806,9 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                   <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
                     <span>⏱️ {translateDuration(mdTrip, locale)}</span>
                     <span>⭐ {mdTrip.rating || '5.0'} ({mdTrip.reviews || '1'} {lbl('reviews')})</span>
-                    <DualPrice 
-                      amount={mdTier?.price || mdTrip.price} 
-                      baseCurrency={mdTrip.currency || '€'} 
+                    <DualPrice
+                      amount={(mdTrip.displayPrice && Number(mdTrip.displayPrice) > 0) ? Number(mdTrip.displayPrice) : (mdTier?.price || mdTrip.price)}
+                      baseCurrency={mdTrip.currency || '€'}
                       fontSize="1.15rem"
                     />
                   </div>

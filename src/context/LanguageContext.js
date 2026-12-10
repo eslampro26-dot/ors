@@ -16,10 +16,12 @@ function detectInitialLocale() {
 
   // 1. Check localStorage first (user's explicit previous choice - highest priority)
   const savedLocale = localStorage.getItem('orluxus_locale');
-  if (savedLocale === 'ar') {
-    localStorage.setItem('orluxus_locale', 'en');
-  } else if (savedLocale && SUPPORTED_LOCALES.includes(savedLocale)) {
+  if (savedLocale && SUPPORTED_LOCALES.includes(savedLocale)) {
     return savedLocale;
+  }
+  if (savedLocale) {
+    // Stored value is not a supported locale (e.g. legacy 'ar') — remove it
+    localStorage.removeItem('orluxus_locale');
   }
 
   // 2. Check NEXT_LOCALE cookie
