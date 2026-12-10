@@ -448,7 +448,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                           </span>
                         )}
                         <DualPrice
-                          amount={(trip.displayPrice && Number(trip.displayPrice) > 0) ? Number(trip.displayPrice) : activeTier.price}
+                          amount={tiers.length > 1 ? activeTier.price : ((trip.displayPrice && Number(trip.displayPrice) > 0) ? Number(trip.displayPrice) : activeTier.price)}
                           baseCurrency={trip.currency || '€'}
                           layout="stacked"
                           fontSize="1.35rem"
@@ -807,7 +807,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                     <span>⏱️ {translateDuration(mdTrip, locale)}</span>
                     <span>⭐ {mdTrip.rating || '5.0'} ({mdTrip.reviews || '1'} {lbl('reviews')})</span>
                     <DualPrice
-                      amount={(mdTrip.displayPrice && Number(mdTrip.displayPrice) > 0) ? Number(mdTrip.displayPrice) : (mdTier?.price || mdTrip.price)}
+                      amount={mdTiers.length > 1 ? (mdTier?.price || mdTrip.price) : ((mdTrip.displayPrice && Number(mdTrip.displayPrice) > 0) ? Number(mdTrip.displayPrice) : (mdTier?.price || mdTrip.price))}
                       baseCurrency={mdTrip.currency || '€'}
                       fontSize="1.15rem"
                     />

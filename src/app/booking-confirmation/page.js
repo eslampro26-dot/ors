@@ -99,15 +99,24 @@ function BookingConfirmationContent() {
     );
   }
 
-  const statusKey = (booking?.status || 'pending').toLowerCase();
+  // Stored statuses may be English keys or legacy Arabic strings — normalize
+  // at render time so no raw Arabic ever reaches the customer-facing card.
+  const normalizeStatus = (s) => {
+    const k = String(s || 'pending').toLowerCase().trim();
+    if (k === 'confirmed' || k === 'مؤكد') return 'confirmed';
+    if (k === 'cancelled' || k === 'canceled' || k === 'ملغي' || k === 'ملغى') return 'cancelled';
+    if (k === 'completed' || k === 'مكتمل') return 'completed';
+    return 'pending';
+  };
+
+  const statusKey = normalizeStatus(booking?.status);
   
   const getStatusLabel = (status) => {
-    const key = (status || 'pending').toLowerCase();
+    const key = normalizeStatus(status);
     if (key === 'confirmed') return t('booking.statusConfirmed');
     if (key === 'pending') return t('booking.statusPending');
     if (key === 'cancelled') return t('booking.statusCancelled');
-    if (key === 'completed') return t('booking.statusCompleted');
-    return status?.toUpperCase() || '';
+    return t('booking.statusCompleted');
   };
 
   const getPayMethodLabel = (type) => {

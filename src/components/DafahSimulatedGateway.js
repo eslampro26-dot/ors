@@ -10,6 +10,7 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
   const [cardHolder, setCardHolder] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   // Extract payment details from URL searchParams
   const txParam = searchParams.get('tx') || 'dafah-tx-default';
@@ -231,8 +232,13 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
     // Simulate gateway response delay
     setTimeout(async () => {
       try {
-        // Save booking to Database
-        await addBooking({
+        // Save booking to Database — POST directly so server rejections
+        // (e.g. PRICE_CHANGED) surface instead of silently succeeding.
+        const res = await fetch('/api/bookings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
           id: `BK-${txParam.replace('dafah-tx-', '').split('-')[0]}`,
           customer: customerName,
           email: email,
@@ -271,7 +277,14 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
             }
           },
           signatureTimestamp: new Date().toISOString()
+          })
         });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json || json.error) {
+          setIsProcessing(false);
+          setSubmitError(json?.error || (locale === 'ar' ? 'تعذر حفظ الحجز. يرجى المحاولة مرة أخرى.' : 'Could not save the booking. Please try again.'));
+          return;
+        }
 
         setPaymentSuccess(true);
         setIsProcessing(false);
@@ -284,7 +297,7 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
       } catch (err) {
         console.error('Error completing simulated Dafah payment:', err);
         setIsProcessing(false);
-        alert(locale === 'ar' ? 'حدث خطأ غير متوقع أثناء معالجة الدفع.' : 'An unexpected error occurred during payment processing.');
+        setSubmitError(locale === 'ar' ? 'حدث خطأ غير متوقع أثناء معالجة الدفع.' : 'An unexpected error occurred during payment processing.');
       }
     }, 2200);
   };
@@ -565,6 +578,20 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
               />
             </div>
           </div>
+
+          {submitError && (
+            <div style={{
+              padding: '0.8rem 1rem',
+              borderRadius: '8px',
+              background: 'rgba(239, 68, 68, 0.1)',
+              border: '1px solid rgba(239, 68, 68, 0.4)',
+              color: '#f87171',
+              fontSize: '0.9rem',
+              fontWeight: 600
+            }}>
+              ⚠️ {submitError}
+            </div>
+          )}
 
           {/* Pay Button */}
           <button

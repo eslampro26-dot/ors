@@ -23,6 +23,11 @@ export async function POST(request) {
 
     const formData = await request.formData();
     const file = formData.get('file');
+    // scope=trip routes catalog images under trips/<city>/ so they are served
+    // by the public /api/trip-image proxy; everything else stays under uploads/.
+    const scope = String(formData.get('scope') || '');
+    const city = String(formData.get('city') || 'general')
+      .toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'general';
 
     if (!file) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
@@ -44,6 +49,7 @@ export async function POST(request) {
     const timestamp = Date.now();
     const randomStr = Math.random().toString(36).substring(2, 8);
     const isVideo = VIDEO_TYPES.includes(file.type);
+    const isTripScope = scope === 'trip' && !isVideo;
 
     let body;
     let contentType;
@@ -66,15 +72,21 @@ export async function POST(request) {
       ext = 'webp';
     }
 
-    const pathname = `uploads/${timestamp}_${randomStr}.${ext}`;
+    const pathname = isTripScope
+      ? `trips/${city}/${timestamp}_${randomStr}.${ext}`
+      : `uploads/${timestamp}_${randomStr}.${ext}`;
     const blob = await put(pathname, body, {
       access: 'private',
       token: process.env.BLOB_READ_WRITE_TOKEN,
       contentType,
     });
 
-    // Private blob store — serve through the public /api/media proxy.
-    return NextResponse.json({ url: `/api/media?path=${encodeURIComponent(blob.pathname)}` });
+    // Private blob store — trip images go through /api/trip-image (trips/
+    // prefix only), everything else through the /api/media proxy.
+    const url = isTripScope
+      ? `/api/trip-image?path=${encodeURIComponent(pathname)}`
+      : `/api/media?path=${encodeURIComponent(blob.pathname)}`;
+    return NextResponse.json({ url, path: blob.pathname });
   } catch (err) {
     console.error('Image upload error:', err);
     return NextResponse.json({ error: `Upload failed: ${err?.message || 'unknown error'}` }, { status: 500 });

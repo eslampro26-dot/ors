@@ -87,6 +87,7 @@ export async function GET(request) {
 
     return noStoreJson({
       ref: (found.txId || found.id || '').toUpperCase(),
+      txId: found.txId || '',
       bookingRefCode: found.bookingRefCode || '',
       customerName: custName,
       email: found.email || found.customerEmail || '',
@@ -115,6 +116,10 @@ export async function GET(request) {
       pickupLocation: found.pickupLocation || found.pickup || '',
       extras: found.extras || '',
       extrasDetails: found.extrasDetails || [],
+      receiptUrl: found.receiptUrl || '',
+      receiptBankName: found.receiptBankName || found.bankName || '',
+      bankName: found.bankName || found.receiptBankName || '',
+      additionalPersonPrice: Number(found.additionalPersonPrice) || 0,
       specialRequests: found.specialRequests || found.comments || '',
       createdAt: found.createdAt || '',
       electronicSignature: found.electronicSignature || {

@@ -134,6 +134,7 @@ export default function AdminServices() {
   const [newVideoUrl, setNewVideoUrl] = useState('');
   const [uploadingImages, setUploadingImages] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
+  const [uploadError, setUploadError] = useState('');
 
   // Load data only for the selected city (lazy loading for performance)
   const loadCityData = async (cityId) => {
@@ -275,56 +276,39 @@ export default function AdminServices() {
     }
   }, [modalOpen, modalType, selectedCity, selectedPkgType]);
 
-  const uploadImageToStorage = async (file) => {
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const res = await fetch('/api/upload-image', { method: 'POST', body: fd });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.url) return data.url;
-      }
-    } catch (e) {
-      console.error('Cloud upload failed, falling back to base64:', e);
+  // Uploads trip images under trips/<city>/ (served by /api/trip-image) and
+  // everything else under uploads/ (served by /api/media). Never falls back to
+  // base64 — public APIs strip data: URIs, so a failed upload must surface.
+  const uploadImageToStorage = async (file, opts = {}) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    if (opts.trip) {
+      fd.append('scope', 'trip');
+      fd.append('city', opts.city || formData.city || selectedCity || 'general');
     }
-    return await compressImageToBase64(file);
+    const res = await fetch('/api/upload-image', { method: 'POST', body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.url) {
+      throw new Error(data.error || `Upload failed (HTTP ${res.status})`);
+    }
+    return data.url;
   };
-
-  const compressImageToBase64 = (file) => new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const MAX_DIM = 600;
-        let width = img.width;
-        let height = img.height;
-        if (width > height) {
-          if (width > MAX_DIM) { height = Math.round(height * MAX_DIM / width); width = MAX_DIM; }
-        } else {
-          if (height > MAX_DIM) { width = Math.round(width * MAX_DIM / height); height = MAX_DIM; }
-        }
-        canvas.width = width;
-        canvas.height = height;
-        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.6));
-      };
-      img.src = event.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
 
   const handleImageUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
     setUploadingImages(true);
+    setUploadError('');
     setUploadProgress('Uploading main image...');
     try {
-      const url = await uploadImageToStorage(file);
+      const url = await uploadImageToStorage(file, { trip: modalType === 'trip' });
       setFormData(prev => ({ ...prev, image: url }));
+    } catch (err) {
+      setUploadError(err.message || 'Image upload failed');
     } finally {
       setUploadingImages(false);
       setUploadProgress('');
+      e.target.value = '';
     }
   };
 
@@ -332,6 +316,7 @@ export default function AdminServices() {
     const file = e.target.files[0];
     if (!file) return;
     setUploadingImages(true);
+    setUploadError('');
     setUploadProgress(`Uploading room #${roomIdx + 1} image...`);
     try {
       const url = await uploadImageToStorage(file);
@@ -342,25 +327,36 @@ export default function AdminServices() {
         }
         return { ...prev, hotelRooms: newRooms };
       });
+    } catch (err) {
+      setUploadError(err.message || 'Image upload failed');
     } finally {
       setUploadingImages(false);
       setUploadProgress('');
+      e.target.value = '';
     }
   };
 
   const handleMultipleImagesUpload = async (e) => {
     const files = Array.from(e.target.files);
     if (files.length === 0) return;
-    
+
     // No limit on number of images - allow unlimited uploads
     setUploadingImages(true);
+    setUploadError('');
+    const errors = [];
     for (let i = 0; i < files.length; i++) {
       setUploadProgress(`Uploading image ${i + 1} of ${files.length}...`);
-      const url = await uploadImageToStorage(files[i]);
-      setFormData(prev => ({ ...prev, images: [...(prev.images || []), url] }));
+      try {
+        const url = await uploadImageToStorage(files[i], { trip: modalType === 'trip' });
+        setFormData(prev => ({ ...prev, images: [...(prev.images || []), url] }));
+      } catch (err) {
+        errors.push(`${files[i].name}: ${err.message || 'upload failed'}`);
+      }
     }
+    if (errors.length) setUploadError(errors.join(' · '));
     setUploadingImages(false);
     setUploadProgress('');
+    e.target.value = '';
   };
 
   const handleRemoveGalleryImage = (idxToRemove) => {
@@ -2557,6 +2553,11 @@ export default function AdminServices() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.6rem', color: 'var(--gold-400)', fontSize: '0.85rem', fontWeight: '600' }}>
                     <span style={{ display: 'inline-block', width: '14px', height: '14px', border: '2px solid var(--gold-400)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
                     {uploadProgress}
+                  </div>
+                )}
+                {uploadError && (
+                  <div style={{ marginBottom: '0.6rem', color: '#f87171', fontSize: '0.85rem', fontWeight: '600' }}>
+                    ⚠️ {uploadError}
                   </div>
                 )}
                 <input 

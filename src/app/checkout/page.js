@@ -10,6 +10,7 @@ import { createPaytabsPayment } from '@/lib/paytabs';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import { useSettings } from '@/hooks/useSettings';
+import { EUR_TO_EGP_RATE } from '@/lib/currency';
 import DafahSimulatedGateway from '@/components/DafahSimulatedGateway';
 import TranslatedText from '@/components/TranslatedText';
 import LegalPoliciesModal from '@/components/LegalPoliciesModal';
@@ -161,6 +162,10 @@ function CheckoutContent() {
   const [isSimulatingPayment, setIsSimulatingPayment] = useState(false);
   const [paymentTxId, setPaymentTxId] = useState('');
   const [paypalLoaded, setPaypalLoaded] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [priceOverride, setPriceOverride] = useState(null);
+  const [serverBooking, setServerBooking] = useState(null);
+  const [bookingRecordState, setBookingRecordState] = useState('idle'); // idle|loading|found|missing
 
   // Bank Transfer Custom Gateway State
   const [selectedBankId, setSelectedBankId] = useState('');
@@ -201,7 +206,44 @@ function CheckoutContent() {
     return () => { cancelled = true; };
   }, [tripId]);
 
+  // The success invoice is rendered ONLY from the server-side booking record.
+  // URL params are never trusted for amounts — they are just the lookup key.
+  useEffect(() => {
+    if (searchParams.get('status') !== 'success') {
+      setBookingRecordState('idle');
+      setServerBooking(null);
+      return;
+    }
+    const ref = (searchParams.get('bookingId') || searchParams.get('tx') || searchParams.get('refCode') || '').trim();
+    const contact = (searchParams.get('email') || searchParams.get('phone') || '').trim();
+    if (!ref) { setBookingRecordState('missing'); return; }
+    let cancelled = false;
+    setBookingRecordState('loading');
+    fetch(`/api/booking-lookup?ref=${encodeURIComponent(ref)}&contact=${encodeURIComponent(contact)}`, { credentials: 'include' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (cancelled) return;
+        if (data && Number(data.finalAmount || data.amount || 0) > 0) {
+          setServerBooking(data);
+          setBookingRecordState('found');
+        } else {
+          setBookingRecordState('missing');
+        }
+      })
+      .catch(() => { if (!cancelled) setBookingRecordState('missing'); });
+    return () => { cancelled = true; };
+  }, [searchParams]);
+
   const paypalEmail = settings?.paypalEmail || 'info@orluxus.com';
+
+  // checkoutAddons prices are stored in EGP — the catalog total is EUR, so
+  // every add-on is converted at the fixed site rate before it is added.
+  const isPerPersonAddon = (addon) => {
+    const isTransfer = addon.id === 'transfer' || addon.nameEn?.toLowerCase().includes('transfer') || addon.nameAr?.includes('انتقال');
+    return !isTransfer && (addon.unit === 'person' || addon.nameEn?.toLowerCase().includes('/ person') || addon.nameAr?.includes('للفرد') || addon.id === 'lunch');
+  };
+  const addonEgpTotal = (addon) => Number(addon.price || 0) * (isPerPersonAddon(addon) ? travelers : 1);
+  const addonEurTotal = (addon) => addonEgpTotal(addon) / EUR_TO_EGP_RATE;
 
   // Helpers to format selected extras
   const getSelectedExtrasList = () => {
@@ -209,11 +251,12 @@ function CheckoutContent() {
     const list = [];
     addons.forEach(addon => {
       if (selectedExtras[addon.id]) {
-        const isTransfer = addon.id === 'transfer' || addon.nameEn?.toLowerCase().includes('transfer') || addon.nameAr?.includes('انتقال');
-        const isPerPerson = !isTransfer && (addon.unit === 'person' || addon.nameEn?.toLowerCase().includes('/ person') || addon.nameAr?.includes('للفرد') || addon.id === 'lunch');
+        const isPerPerson = isPerPersonAddon(addon);
         const qty = isPerPerson ? travelers : 1;
-        const rate = Number(addon.price || 0);
-        const total = isPerPerson ? (rate * travelers) : rate;
+        const rateEgp = Number(addon.price || 0);
+        const rate = rateEgp / EUR_TO_EGP_RATE;
+        const total = rate * qty;
+        const totalEgp = rateEgp * qty;
         let name = locale === 'ar' ? (addon.nameAr || addon.nameEn) : locale === 'de' ? (addon.nameDe || addon.nameEn) : (addon.nameEn || addon.nameAr);
         if (!name) name = addon.nameEn || addon.nameAr || addon.id;
         list.push({
@@ -224,7 +267,9 @@ function CheckoutContent() {
           nameDe: addon.nameDe || addon.nameEn || addon.id,
           qty: qty,
           rate: rate,
-          total: total
+          total: total,
+          rateEgp: rateEgp,
+          totalEgp: totalEgp
         });
       }
     });
@@ -357,7 +402,11 @@ function CheckoutContent() {
   discountAmount = Math.min(originalTotal, discountAmount);
   const subtotalAfterDiscount = Math.max(0, originalTotal - discountAmount);
   const hotelTaxAmount = isHotelBooking ? Number((subtotalAfterDiscount * 0.14).toFixed(2)) : 0;
-  const totalAmount = Number((subtotalAfterDiscount + hotelTaxAmount).toFixed(2));
+  // priceOverride holds the server-corrected total after a PRICE_CHANGED
+  // rejection, so the displayed total and any re-submit match the record.
+  const totalAmount = priceOverride != null
+    ? Number(priceOverride)
+    : Number((subtotalAfterDiscount + hotelTaxAmount).toFixed(2));
 
   // Canonical item reference sent with every booking — the server recomputes
   // the price from the catalog document and ignores client-supplied amounts.
@@ -377,6 +426,7 @@ function CheckoutContent() {
   // Posts directly so API errors (e.g. server-side price changes) reach the user
   // instead of being swallowed by the adapter's null-on-error contract.
   const submitBooking = async (data) => {
+    setSubmitError('');
     // Never allow a €0 (or negative) booking to reach the server — a missing
     // or malformed ?price= param must not produce a submittable zero total.
     if (!(totalAmount > 0)) {
@@ -394,7 +444,12 @@ function CheckoutContent() {
     const json = await res.json().catch(() => null);
     if (!res.ok || !json || json.error) {
       if (json?.code === 'PRICE_CHANGED') {
-        alert(json.error || 'The price has changed. Please review and try again.');
+        // Stay on checkout: show the server-corrected total inline and let
+        // the customer re-submit. Never navigate to a success/invoice view.
+        setSubmitError(json.error || 'The price has changed. Please review and try again.');
+        if (Number(json.newTotal) > 0) setPriceOverride(Number(json.newTotal));
+      } else {
+        setSubmitError(json?.error || 'Booking could not be created. Please try again.');
       }
       const err = new Error(json?.error || 'Booking could not be created. Please try again.');
       err.bookingResponse = json;
@@ -1182,6 +1237,8 @@ function CheckoutContent() {
       });
     } catch (err) {
       console.error('Error saving booking on cash payment:', err);
+      // Stay on checkout — never render a success invoice for a failed save.
+      return;
     }
 
     const successUrl = `/checkout?status=success&tx=${txId}&tripId=${tripId}&amount=${totalAmount}&originalAmount=${originalTotal}&discountAmount=${discountAmount}&promoCode=${promoDetails ? promoDetails.code : ''}&agentId=${promoDetails ? promoDetails.agentId || '' : ''}&agentName=${encodeURIComponent(promoDetails ? promoDetails.agentName : translate('directAgent'))}&customerName=${encodeURIComponent(customerName)}&email=${encodeURIComponent(email)}&phone=${encodeURIComponent(phone)}&whatsapp=${encodeURIComponent(whatsapp || phone)}&date=${encodeURIComponent(bookingDate)}&travelers=${travelers}&children=${children}&infants=${infants}&basePrice=${basePrice}&additionalPersonPrice=${additionalPersonPrice}&childPrice=${childPrice}&infantPrice=${infantPrice}&title=${encodeURIComponent(titleEn || titleAr)}&paymentType=onsite&pickupLocation=${encodeURIComponent(pickupLocation)}&extras=${encodeURIComponent(getSelectedExtrasString())}&extrasList=${encodeURIComponent(JSON.stringify(getSelectedExtrasList()))}&specialRequests=${encodeURIComponent(specialRequests)}`;
@@ -1292,6 +1349,7 @@ function CheckoutContent() {
             });
           } catch (err) {
             console.error('Error saving booking on PayPal approval:', err);
+            return;
           }
 
           const successUrl = `/checkout?status=success&tx=${txId}&tripId=${tripId}&amount=${totalAmount}&originalAmount=${originalTotal}&discountAmount=${discountAmount}&promoCode=${promoDetails ? promoDetails.code : ''}&agentId=${promoDetails ? promoDetails.agentId || '' : ''}&agentName=${encodeURIComponent(promoDetails ? promoDetails.agentName : translate('directAgent'))}&customerName=${encodeURIComponent(customerName)}&email=${encodeURIComponent(email)}&phone=${encodeURIComponent(phone)}&whatsapp=${encodeURIComponent(whatsapp || phone)}&date=${encodeURIComponent(bookingDate)}&travelers=${travelers}&children=${children}&infants=${infants}&basePrice=${basePrice}&additionalPersonPrice=${additionalPersonPrice}&childPrice=${childPrice}&infantPrice=${infantPrice}&title=${encodeURIComponent(titleEn || titleAr)}&paymentType=paypal&pickupLocation=${encodeURIComponent(pickupLocation)}&extras=${encodeURIComponent(getSelectedExtrasString())}&extrasList=${encodeURIComponent(JSON.stringify(getSelectedExtrasList()))}&specialRequests=${encodeURIComponent(specialRequests)}`;
@@ -1352,8 +1410,71 @@ function CheckoutContent() {
   const childPriceParam = parseFloat(searchParams.get('childPrice') || '0');
   const infantPriceParam = parseFloat(searchParams.get('infantPrice') || '0');
 
-  // 1. PAYMENT SUCCESS SCREEN
+  // 1. PAYMENT SUCCESS SCREEN — invoice data comes ONLY from the server-side
+  // booking record fetched via /api/booking-lookup. URL params are just the
+  // lookup key; a crafted or stale URL can never render an invoice.
   if (statusParam === 'success' || checkoutStep === 'success') {
+    if (bookingRecordState === 'loading' || bookingRecordState === 'idle') {
+      return (
+        <main style={{ minHeight: '100vh', paddingBottom: '5rem', background: 'transparent' }}>
+          <Navbar />
+          <div className="container" style={{ paddingTop: 'calc(var(--nav-height) + 3rem)', maxWidth: '800px', textAlign: 'center', padding: '4rem 1rem' }}>
+            <div style={{ fontSize: '2rem', marginBottom: '1rem' }}>⏳</div>
+            <p style={{ color: 'var(--text-secondary)' }}>{locale === 'ar' ? 'جارٍ التحقق من الحجز...' : 'Verifying your booking...'}</p>
+          </div>
+        </main>
+      );
+    }
+    if (bookingRecordState !== 'found' || !serverBooking) {
+      return (
+        <main style={{ minHeight: '100vh', paddingBottom: '5rem', background: 'transparent' }}>
+          <Navbar />
+          <div className="container" style={{ paddingTop: 'calc(var(--nav-height) + 3rem)', maxWidth: '800px' }}>
+            <div className="glass-card" style={{ textAlign: 'center', padding: '3rem 2rem' }}>
+              <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>🔍</div>
+              <h1 style={{ color: 'var(--text-primary)', marginBottom: '0.8rem' }}>{locale === 'ar' ? 'تعذر العثور على الحجز' : 'Booking Not Found'}</h1>
+              <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
+                {locale === 'ar' ? 'لم نتمكن من العثور على سجل هذا الحجز. إذا أكملت الدفع للتو، تحقق من بريدك أو صفحة "حجزي".' : 'We could not find a record for this booking. If you just completed payment, check your email or the My Booking page.'}
+              </p>
+              <Link href="/" className="btn btn-primary">{locale === 'ar' ? 'العودة للرئيسية' : 'Back to Home'}</Link>
+            </div>
+          </div>
+        </main>
+      );
+    }
+
+    // Shadow the URL-param consts with the verified server record — every
+    // value rendered below comes from Firestore, not the query string.
+    const rec = serverBooking;
+    const txParam = String(rec.ref || rec.txId || '');
+    const nameParam = rec.customerName || '';
+    const emailParam = rec.email || '';
+    const phoneParam = rec.phone || '';
+    const whatsappParam = rec.whatsapp || rec.phone || '';
+    const dateParam = rec.date || '';
+    const travelersParam = Number(rec.travelers) || 1;
+    const amountParam = Number(rec.finalAmount ?? rec.amount) || 0;
+    const titleParam = rec.service || '';
+    const promoParam = rec.promoCode || '';
+    const discountParam = Number(rec.discountAmount) || 0;
+    const originalParam = Number(rec.originalAmount ?? rec.amount) || 0;
+    const agentNameParam = rec.agentName || '';
+    const paymentTypeParam = rec.paymentType || '';
+    const pickupParam = rec.pickupLocation || rec.pickup || '';
+    const extrasParam = rec.extras || '';
+    const receiptUrlParam = rec.receiptUrl || '';
+    const refCodeParam = rec.bookingRefCode || '';
+    const bankNameParam = rec.receiptBankName || rec.bankName || '';
+    const bookingIdParam = String(rec.ref || rec.bookingRefCode || txParam);
+    const extrasListParam = Array.isArray(rec.extrasDetails) ? rec.extrasDetails : null;
+    const specialRequestsParam = typeof rec.specialRequests === 'string' ? rec.specialRequests : '';
+    const childrenParam = Number(rec.children) || 0;
+    const infantsParam = Number(rec.infants) || 0;
+    const basePriceParam = Number(rec.adultPrice) || 0;
+    const additionalPersonPriceParam = Number(rec.additionalPersonPrice) || Number(rec.adultPrice) || 0;
+    const childPriceParam = Number(rec.childPrice) || 0;
+    const infantPriceParam = Number(rec.infantPrice) || 0;
+
     const isBank = paymentTypeParam === 'bank_transfer';
     const isOnsite = paymentTypeParam === 'onsite';
     
@@ -1960,6 +2081,20 @@ function CheckoutContent() {
         )}
 
         <div className="container" style={{ paddingTop: 'calc(var(--nav-height) + 3rem)' }}>
+          {submitError && (
+            <div style={{
+              marginBottom: '1.5rem',
+              padding: '1rem 1.2rem',
+              borderRadius: '10px',
+              background: 'rgba(239, 68, 68, 0.08)',
+              border: '1px solid rgba(239, 68, 68, 0.4)',
+              color: '#f87171',
+              fontWeight: 600,
+              fontSize: '0.95rem'
+            }}>
+              ⚠️ {submitError}
+            </div>
+          )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2xl)' }}>
             
             {/* Top: Order Summary */}
@@ -2039,7 +2174,7 @@ function CheckoutContent() {
                         }[addon.id] || addon.nameEn) : (locale === 'ar' ? (addon.nameAr || addon.nameEn) : (addon.nameEn || addon.nameAr))}
                       </span>
                       <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-en)' }}>
-                        +EGP {convert((addon.unit === 'person' || addon.nameEn?.toLowerCase().includes('/ person') || addon.id === 'lunch') ? (addon.price * travelers) : addon.price).toLocaleString()}
+                        +{addonEgpTotal(addon).toLocaleString()} EGP · ≈ €{addonEurTotal(addon).toFixed(2)}
                       </span>
                     </div>
                   ) : null
@@ -3057,7 +3192,7 @@ function CheckoutContent() {
                       }[addon.id] || addon.nameEn) : (locale === 'ar' ? (addon.nameAr || addon.nameEn) : (addon.nameEn || addon.nameAr))}
                     </span>
                     <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-en)' }}>
-                      +{currencyDetails?.symbol || 'EGP'} {convert((addon.unit === 'person' || addon.nameEn?.toLowerCase().includes('/ person') || addon.id === 'lunch') ? (addon.price * travelers) : addon.price).toLocaleString()}
+                      +{addonEgpTotal(addon).toLocaleString()} EGP · ≈ €{addonEurTotal(addon).toFixed(2)}
                     </span>
                   </div>
                 ) : null
@@ -3417,12 +3552,11 @@ function CheckoutContent() {
                               <TranslatedText text={name} />
                               {' '}
                               {(() => {
-                                const isPerPerson = addon.unit === 'person' || addon.nameEn?.toLowerCase().includes('/ person') || addon.nameAr?.includes('للفرد') || addon.id === 'lunch';
-                                const totalAddonCost = isPerPerson ? (addon.price * travelers) : addon.price;
-                                if (isPerPerson && travelers > 1) {
-                                  return `(+${convert(totalAddonCost).toLocaleString()} EGP = ${convert(addon.price).toLocaleString()} EGP × ${travelers})`;
+                                const egpTotal = addonEgpTotal(addon);
+                                if (isPerPersonAddon(addon) && travelers > 1) {
+                                  return `(+${egpTotal.toLocaleString()} EGP ≈ €${addonEurTotal(addon).toFixed(2)} = ${addon.price.toLocaleString()} EGP × ${travelers})`;
                                 }
-                                return `(+${convert(totalAddonCost).toLocaleString()} EGP)`;
+                                return `(+${egpTotal.toLocaleString()} EGP ≈ €${addonEurTotal(addon).toFixed(2)})`;
                               })()}
                             </span>
                           </label>
