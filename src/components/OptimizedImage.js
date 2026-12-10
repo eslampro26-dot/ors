@@ -50,6 +50,9 @@ export default function OptimizedImage({
     fill,
     sizes: sizes || '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw',
     priority,
+    // /api/* media are already-resized WebP served by our own proxy routes —
+    // the /_next/image optimizer rejects their query strings (400), so skip it.
+    unoptimized: typeof src === 'string' && src.startsWith('/api/'),
     quality: 85,
     placeholder: priority ? undefined : 'blur',
     blurDataURL: priority ? undefined : blurDataURL,
