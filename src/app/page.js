@@ -46,7 +46,7 @@ const CONTENT_FALLBACKS = {
 
 export default function Home() {
   const [siteName, setSiteName] = useState('ORLUXUS');
-  const [whatsapp, setWhatsapp] = useState('+20100000000');
+  const [whatsapp, setWhatsapp] = useState('+201038820019');
   const [reviews, setReviews] = useState([]);
   const [socialMedia, setSocialMedia] = useState({});
   const [destinationsOverride, setDestinationsOverride] = useState({});

@@ -168,7 +168,7 @@ const DEFAULT_SOCIAL = {
 
 const DEFAULT_SETTINGS = {
   siteName: 'ORLUXUS',
-  whatsapp: '+20100000000',
+  whatsapp: '+201038820019',
   paypalEmail: 'info@orluxus.com',
   smtpHost: 'smtp.gmail.com',
   smtpPort: '587',

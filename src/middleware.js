@@ -254,7 +254,12 @@ export async function middleware(request) {
   // s-maxage policy in the route handler.
   const isPublicCatalogGet =
     request.method === 'GET' &&
-    (pathname === '/api/trips' || pathname === '/api/packages');
+    (pathname === '/api/trips' ||
+      pathname === '/api/packages' ||
+      pathname === '/api/settings' ||
+      pathname === '/api/reviews' ||
+      pathname === '/api/events' ||
+      pathname === '/api/exchange-rates');
   if (pathname.startsWith('/api/') && !isPublicCatalogGet) {
     response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     response.headers.set('Vary', 'Cookie');

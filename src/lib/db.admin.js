@@ -164,11 +164,11 @@ const DEFAULT_BOOKINGS = [
   { id: 'BK-1005', date: '2026-05-19', customer: 'طارق حسن', phone: '01098765432', whatsapp: '01098765432', service: 'غوص للمبتدئين', city: 'مرسى علم', agentId: '1', agentName: 'أحمد محمود', originalAmount: 50, discountAmount: 5, finalAmount: 45, travelers: 1, status: 'ملغي', promoCode: 'AHMED10', paymentType: 'cash', txId: 'cash-tx-1005' },
 ];
 
-const DEFAULT_REVIEWS = [
-  { id: 'rev-1', name: 'Sophie L.', country: 'France', rating: 5, text: 'Absolutely spectacular yacht trip. The family atmosphere made us feel so safe and welcomed.', date: '2026-05-20', image: null },
-  { id: 'rev-2', name: 'Michael K.', country: 'Germany', rating: 5, text: 'Seamless reservation via PayPal, instant PDF invoice, and the private airport transfer was punctual.', date: '2026-05-18', image: null },
-  { id: 'rev-3', name: 'Ahmed A.', country: 'Egypt', rating: 5, text: 'Best safari in Sharm El Sheikh. Outstanding organization, and very respectful staff.', date: '2026-05-15', image: null }
-];
+// Demo reviews that initializeDB() used to write into Firestore. They are not
+// real customer reviews and must never appear on the site, so the public read
+// path filters them out and nothing seeds them any more.
+export const SEED_REVIEW_IDS = new Set(['rev-1', 'rev-2', 'rev-3']);
+const DEFAULT_REVIEWS = [];
 
 const DEFAULT_SOCIAL = {
   email: 'info@orluxus.com',
@@ -177,9 +177,17 @@ const DEFAULT_SOCIAL = {
   instagram: 'https://www.instagram.com/orluxus?igsh=N2lmbmg2eGJzNmVx'
 };
 
+// A placeholder phone number must never be served: a visitor who taps it gets
+// nothing. These are the real contact numbers, used when Firestore is
+// unreachable and when a stored document still carries the old placeholder.
+export const REAL_WHATSAPP = '+201038820019';
+export const REAL_EMERGENCY_PHONE = '+201038820014';
+const PLACEHOLDER_PHONES = new Set(['+20100000000', '+201000000000']);
+
 const DEFAULT_SETTINGS = {
   siteName: 'ORLUXUS',
-  whatsapp: '+20100000000',
+  whatsapp: REAL_WHATSAPP,
+  emergencyPhone: REAL_EMERGENCY_PHONE,
   paypalEmail: 'info@orluxus.com',
   smtpHost: 'smtp.gmail.com',
   smtpPort: '587',
@@ -240,11 +248,6 @@ export async function initializeDB() {
     // Seed bookings
     for (const booking of DEFAULT_BOOKINGS) {
       batch.set(doc(adb(), COL.BOOKINGS, booking.id), booking);
-    }
-
-    // Seed reviews
-    for (const review of DEFAULT_REVIEWS) {
-      batch.set(doc(adb(), COL.REVIEWS, review.id), review);
     }
 
     // Seed social media
@@ -421,31 +424,36 @@ export async function getTrips(slug, category) {
   }
 }
 
+export async function getAllTripsOrThrow() {
+
+  const snapshot = await safeGetDocs(collection(adb(), COL.TRIPS));
+  if (!snapshot || snapshot.empty) return [];
+
+  // Tombstones only suppress STATIC sample trips (see getTrips). A live
+  // Firestore doc must never be hidden by a stale del_* tombstone —
+  // re-saving a trip after deletion leaves both behind.
+  // addTrip dual-writes `doc(id)` + `doc(slug_cat_id)` — dedupe on the
+  // resolved trip id, preferring the canonical doc-id match.
+  const byId = new Map();
+  for (const d of snapshot.docs) {
+    const data = d.data();
+    if (!data) continue;
+    const t = { id: d.id, firestoreDocId: d.id, ...data };
+    if (!t || t.deleted === true) continue;
+    if (typeof t.id === 'string' && t.id.startsWith('del_')) continue;
+    if (!t.titleAr && !t.titleEn && !t.title) continue;
+    const key = String(t.id);
+    const prev = byId.get(key);
+    if (!prev || String(t.firestoreDocId) === key) byId.set(key, t);
+  }
+  return dedupeByContent([...byId.values()]);
+}
+
 export async function getAllTrips() {
   try {
-    const snapshot = await safeGetDocs(collection(adb(), COL.TRIPS));
-    if (!snapshot || snapshot.empty) return [];
-
-    // Tombstones only suppress STATIC sample trips (see getTrips). A live
-    // Firestore doc must never be hidden by a stale del_* tombstone —
-    // re-saving a trip after deletion leaves both behind.
-    // addTrip dual-writes `doc(id)` + `doc(slug_cat_id)` — dedupe on the
-    // resolved trip id, preferring the canonical doc-id match.
-    const byId = new Map();
-    for (const d of snapshot.docs) {
-      const data = d.data();
-      if (!data) continue;
-      const t = { id: d.id, firestoreDocId: d.id, ...data };
-      if (!t || t.deleted === true) continue;
-      if (typeof t.id === 'string' && t.id.startsWith('del_')) continue;
-      if (!t.titleAr && !t.titleEn && !t.title) continue;
-      const key = String(t.id);
-      const prev = byId.get(key);
-      if (!prev || String(t.firestoreDocId) === key) byId.set(key, t);
-    }
-    return dedupeByContent([...byId.values()]);
+    return await getAllTripsOrThrow();
   } catch (e) {
-    console.error('Error in getAllTrips:', e);
+    console.error('[db.admin] getAllTrips failed:', e);
     return [];
   }
 }
@@ -578,49 +586,59 @@ export async function deleteTrip(slug, category, tripId) {
 // PACKAGES CRUD
 // ==========================================
 
+export async function getPackagesOrThrow(pkgId) {
+
+  const snapshot = await getCachedPackagesSnapshot();
+  if (!snapshot || snapshot.empty) return [];
+
+  const allDocs = snapshot.docs.map(d => ({
+    id: d.data.id || d.id,
+    firestoreDocId: d.id,
+    ...d.data
+  }));
+
+  const deletedIds = new Set(
+    allDocs.filter(p => p.deleted).map(p => String(p.id))
+  );
+
+  const filtered = allDocs.filter(
+    p => String(p.pkgId) === String(pkgId) && !p.deleted && !deletedIds.has(String(p.id))
+  );
+
+  return filtered;
+}
+
 export async function getPackages(pkgId) {
   try {
-    const snapshot = await getCachedPackagesSnapshot();
-    if (!snapshot || snapshot.empty) return [];
-
-    const allDocs = snapshot.docs.map(d => ({
-      id: d.data.id || d.id,
-      firestoreDocId: d.id,
-      ...d.data
-    }));
-
-    const deletedIds = new Set(
-      allDocs.filter(p => p.deleted).map(p => String(p.id))
-    );
-
-    const filtered = allDocs.filter(
-      p => String(p.pkgId) === String(pkgId) && !p.deleted && !deletedIds.has(String(p.id))
-    );
-
-    return filtered;
+    return await getPackagesOrThrow(pkgId);
   } catch (e) {
-    console.error('Error fetching packages:', e);
+    console.error('[db.admin] getPackages failed:', e);
     return [];
   }
 }
 
+export async function getAllPackagesOrThrow() {
+
+  const snapshot = await getCachedPackagesSnapshot();
+  if (!snapshot || snapshot.empty) return [];
+
+  const deletedIds = new Set(
+    snapshot.docs
+      .map(d => d.data)
+      .filter(p => p && p.deleted)
+      .map(p => String(p.id))
+  );
+
+  return snapshot.docs
+    .map(d => ({ id: d.data.id || d.id, firestoreDocId: d.id, ...d.data }))
+    .filter(p => p && p.deleted !== true && !deletedIds.has(String(p.id)));
+}
+
 export async function getAllPackages() {
   try {
-    const snapshot = await getCachedPackagesSnapshot();
-    if (!snapshot || snapshot.empty) return [];
-
-    const deletedIds = new Set(
-      snapshot.docs
-        .map(d => d.data)
-        .filter(p => p && p.deleted)
-        .map(p => String(p.id))
-    );
-
-    return snapshot.docs
-      .map(d => ({ id: d.data.id || d.id, firestoreDocId: d.id, ...d.data }))
-      .filter(p => p && p.deleted !== true && !deletedIds.has(String(p.id)));
+    return await getAllPackagesOrThrow();
   } catch (e) {
-    console.error('Error in getAllPackages:', e);
+    console.error('[db.admin] getAllPackages failed:', e);
     return [];
   }
 }
@@ -1316,13 +1334,18 @@ export async function consumePromoCode(codeStr) {
 // REVIEWS CRUD
 // ==========================================
 
+export async function getReviewsOrThrow() {
+
+  const q = query(collection(adb(), COL.REVIEWS), orderBy('date', 'desc'));
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
 export async function getReviews() {
   try {
-    const q = query(collection(adb(), COL.REVIEWS), orderBy('date', 'desc'));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    return await getReviewsOrThrow();
   } catch (e) {
-    // Silently fallback
+    console.error('[db.admin] getReviews failed:', e);
     return DEFAULT_REVIEWS;
   }
 }
@@ -1446,12 +1469,17 @@ export async function getUserServiceReview(serviceId, userId) {
 // SOCIAL MEDIA & SETTINGS
 // ==========================================
 
+export async function getSocialMediaOrThrow() {
+
+  const snap = await safeGetDoc(doc(adb(), COL.SOCIAL, 'main'));
+  return snap.exists() ? snap.data() : DEFAULT_SOCIAL;
+}
+
 export async function getSocialMedia() {
   try {
-    const snap = await safeGetDoc(doc(adb(), COL.SOCIAL, 'main'));
-    return snap.exists() ? snap.data() : DEFAULT_SOCIAL;
+    return await getSocialMediaOrThrow();
   } catch (e) {
-    // Silently fallback
+    console.error('[db.admin] getSocialMedia failed:', e);
     return DEFAULT_SOCIAL;
   }
 }
@@ -1466,12 +1494,23 @@ export async function saveSocialMedia(socialData) {
   }
 }
 
+export async function getSettingsOrThrow() {
+
+  const snap = await getDoc(doc(adb(), COL.SETTINGS, 'main'));
+  const data = snap.exists() ? snap.data() : DEFAULT_SETTINGS;
+  // The seeded document (and every fallback) carries a placeholder number that
+  // never connects. Swap it for the real one instead of shipping a dead link.
+  if (!data || PLACEHOLDER_PHONES.has(String(data.whatsapp || '').trim())) {
+    return { ...DEFAULT_SETTINGS, ...(data || {}), whatsapp: REAL_WHATSAPP };
+  }
+  return data;
+}
+
 export async function getSettings() {
   try {
-    const snap = await getDoc(doc(adb(), COL.SETTINGS, 'main'));
-    return snap.exists() ? snap.data() : DEFAULT_SETTINGS;
+    return await getSettingsOrThrow();
   } catch (e) {
-    console.error('Error loading settings:', e);
+    console.error('[db.admin] getSettings failed:', e);
     return DEFAULT_SETTINGS;
   }
 }

@@ -38,8 +38,12 @@ const nextConfig = {
         ],
       },
       {
-        // HTML pages: short cache with revalidation
-        source: '/(.*)',
+        // HTML pages: short cache with revalidation.
+        // /api/* is excluded on purpose: this catch-all overrides whatever a
+        // route handler sets, which turned a 503 "unavailable" response into a
+        // publicly cacheable one for an hour. API routes and the middleware own
+        // their own cache policy.
+        source: '/((?!api/).*)',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate, s-maxage=3600' },
           { key: 'X-Content-Language', value: 'en, ar' },

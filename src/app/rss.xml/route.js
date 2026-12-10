@@ -1,5 +1,5 @@
-import { getAdminDb } from '@/lib/firebaseAdmin';
 import { internalPackages } from '@/lib/data';
+import { getTripsCached, getPackagesCached } from '@/lib/data-cache';
 
 export const dynamic = 'force-dynamic'; // Never statically generate — Firebase needs a live request
 export const revalidate = 0; // Always fresh at request time
@@ -22,13 +22,13 @@ export async function GET() {
 
   // 2. Fetch packages from Firestore
   try {
-    const adminDb = getAdminDb();
-    if (adminDb) {
-      const packagesSnap = await adminDb.collection('packages').get();
-      packagesSnap.forEach((docSnap) => {
-        const pkgData = docSnap.data();
-        if (pkgData.deleted) return;
-        const pkgId = pkgData.pkgId || pkgData.id || docSnap.id;
+    {
+      // Served from the data cache: this route used to read the whole packages
+      // collection on every feed request.
+      const packages = await getPackagesCached();
+      packages.forEach((pkgData) => {
+        if (!pkgData || pkgData.deleted) return;
+        const pkgId = pkgData.pkgId || pkgData.id;
         items.push({
           title: pkgData.nameEn || pkgData.nameAr || 'Egypt Luxury Package',
           link: `${SITE_URL}/packages/${pkgId}`,
@@ -44,13 +44,11 @@ export async function GET() {
 
   // 3. Fetch trips from Firestore
   try {
-    const adminDb = getAdminDb();
-    if (adminDb) {
-      const tripsSnap = await adminDb.collection('trips').get();
-      tripsSnap.forEach((docSnap) => {
-        const tripData = docSnap.data();
-        if (tripData.deleted || docSnap.id.startsWith('del_')) return;
-        const tripId = tripData.id || docSnap.id;
+    {
+      const trips = await getTripsCached();
+      trips.forEach((tripData) => {
+        if (!tripData || tripData.deleted) return;
+        const tripId = tripData.id || tripData.firestoreDocId;
         const slug = tripData.slug || '';
         const category = tripData.category || '';
         if (slug && category) {

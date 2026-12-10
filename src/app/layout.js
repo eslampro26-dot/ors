@@ -1,5 +1,6 @@
 import "./globals.css";
 import SplashScreen from "@/components/SplashScreen";
+import DataUnavailableNotice from "@/components/DataUnavailableNotice";
 import LocaleProvider from "@/components/LocaleProvider";
 import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -86,7 +87,7 @@ export default async function RootLayout({ children, params }) {
               "description": locale === 'ar' 
                 ? "أورلوكسوس - اكتشف الرحلات البحرية الفاخرة والسفاري الصحراوية وجولات مصر الاستثنائية بروح عائلية."
                 : "ORLUXUS - Discover premium marine trips, desert safaris, and unforgettable Egypt tours with a family-first experience.",
-              "telephone": "+20100000000",
+              "telephone": "+201038820019",
               "email": "info@orluxus.com",
               "address": {
                 "@type": "PostalAddress",
@@ -114,6 +115,7 @@ export default async function RootLayout({ children, params }) {
             <LocaleProvider />
             <ServiceWorkerRegistrar />
             <ErrorBoundary>
+              <DataUnavailableNotice />
               {children}
             </ErrorBoundary>
             <WhatsAppFloatingButton />
