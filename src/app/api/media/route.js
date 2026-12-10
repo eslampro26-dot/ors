@@ -4,17 +4,17 @@ import { get } from '@vercel/blob';
 export const dynamic = 'force-dynamic';
 
 /**
- * GET /api/media?path=uploads/<file>
+ * GET /api/media?path=uploads/<file> or settings/<file>
  * Public read-only proxy for admin-uploaded media stored as PRIVATE Vercel
  * Blobs (settings images, partner images, trip gallery uploads). Only the
- * `uploads/` prefix is servable — receipts/ stays admin-gated via
- * /api/receipt-file.
+ * `uploads/` and `settings/` prefixes are servable — receipts/ stays
+ * admin-gated via /api/receipt-file.
  */
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const path = searchParams.get('path') || '';
 
-  if (!path.startsWith('uploads/') || path.includes('..')) {
+  if ((!path.startsWith('uploads/') && !path.startsWith('settings/')) || path.includes('..')) {
     return NextResponse.json({ error: 'Invalid path' }, { status: 400 });
   }
 
