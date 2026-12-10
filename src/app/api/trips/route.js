@@ -18,7 +18,7 @@ const LIST_FIELDS = [
   'economyChildPrice', 'economyInfantPrice', 'economyAdditionalPersonPrice',
   'businessChildPrice', 'businessInfantPrice', 'businessAdditionalPersonPrice',
   'vipChildPrice', 'vipInfantPrice', 'vipAdditionalPersonPrice',
-  'enableTiers',
+  'enableTiers', 'displayPrice',
   'image', 'images', 'duration', 'locationUrl', 'rating', 'reviews',
   'deleted'
 ];

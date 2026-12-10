@@ -289,8 +289,10 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
         setPaymentSuccess(true);
         setIsProcessing(false);
 
-        // Redirect to success view
-        const successUrl = `/checkout?status=success&tx=${txParam}&tripId=${tripId}&amount=${amount}&originalAmount=${originalAmount}&discountAmount=${discountAmount}&promoCode=${promoCode}&agentId=${agentId || ''}&agentName=${encodeURIComponent(agentName)}&customerName=${encodeURIComponent(customerName)}&email=${encodeURIComponent(email)}&phone=${encodeURIComponent(phone)}&whatsapp=${encodeURIComponent(whatsapp || phone)}&date=${encodeURIComponent(date)}&travelers=${travelers}&title=${encodeURIComponent(title)}&paymentType=card&pickupLocation=${encodeURIComponent(pickupLocation)}&extras=${encodeURIComponent(extras)}&specialRequests=${encodeURIComponent(specialRequests)}`;
+        // Redirect to success view — opaque ref+token only, no PII in the URL.
+        const savedId = json?.id || txParam;
+        const viewToken = json?.viewToken || '';
+        const successUrl = `/checkout?status=success&ref=${encodeURIComponent(savedId)}&token=${encodeURIComponent(viewToken)}`;
         
         router.push(successUrl);
 

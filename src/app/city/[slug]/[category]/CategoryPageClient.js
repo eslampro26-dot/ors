@@ -24,6 +24,9 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
   const catInfo = city.categories.find(c => c.id === category);
   if (!catInfo) notFound();
 
+  // Localized city name stored on the booking — never the raw slug.
+  const locCityName = getLocalizedCity(city, locale)?.name || city.nameEn || city.nameAr;
+
   const [trips, setTrips] = useState(initialTrips || []);
   const [isLoading, setIsLoading] = useState(!initialTrips);
   const [selectedTiersInit, setSelectedTiersInit] = useState(false);
@@ -305,11 +308,18 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
               const currentTierId = selectedTiers[trip.id] || 'economy';
               const tiers = getTripTiers(trip);
               const activeTier = tiers.find(t => t.id === currentTierId) || tiers[0];
+              // Offer price: displayPrice below the real price is the promo
+              // price the customer pays — shown big with the real price struck.
+              // Tiered trips always charge the selected tier (no offer override).
+              const offerPrice = tiers.length <= 1 && Number(trip.displayPrice) > 0 && Number(trip.displayPrice) < Number(activeTier.price)
+                ? Number(trip.displayPrice)
+                : null;
+              const chargePrice = offerPrice ?? activeTier.price;
               
               return (
                 <Link
                   key={trip.id}
-                  href={`/checkout?tripId=${trip.id}&price=${activeTier.price}&titleAr=${encodeURIComponent(tiers.length > 1 ? (trip.titleAr + ' - ' + activeTier.names.ar) : trip.titleAr)}&titleEn=${encodeURIComponent(tiers.length > 1 ? ((trip.titleEn || trip.titleAr) + ' - ' + activeTier.names.en) : (trip.titleEn || trip.titleAr))}&type=trip&city=${encodeURIComponent(city.nameAr)}&category=${category}&tier=${activeTier.id}&tierDesc=${encodeURIComponent(activeTier.descriptions[locale] || activeTier.descriptions.en || activeTier.descriptions.ar || '')}&childPrice=${activeTier.childPrice ?? trip.childPrice ?? 0}&childPrice2=${activeTier.childPrice2 ?? trip.childPrice2 ?? ''}&infantPrice=${activeTier.infantPrice ?? trip.infantPrice ?? 0}&additionalPersonPrice=${activeTier.additionalPersonPrice ?? trip.additionalPersonPrice ?? 0}&extraPersonTiers=${encodeURIComponent(JSON.stringify(trip.extraPersonTiers || []))}&allowedRequests=${encodeURIComponent(JSON.stringify(trip.specialRequests || []))}&policy=${encodeURIComponent(trip.customCancellationPolicy || '')}`}
+                  href={`/checkout?tripId=${trip.id}&price=${chargePrice}&originalPrice=${activeTier.price}&titleAr=${encodeURIComponent(tiers.length > 1 ? (trip.titleAr + ' - ' + activeTier.names.ar) : trip.titleAr)}&titleEn=${encodeURIComponent(tiers.length > 1 ? ((trip.titleEn || trip.titleAr) + ' - ' + activeTier.names.en) : (trip.titleEn || trip.titleAr))}&type=trip&city=${encodeURIComponent(locCityName)}&category=${category}&tier=${activeTier.id}&tierDesc=${encodeURIComponent(activeTier.descriptions[locale] || activeTier.descriptions.en || activeTier.descriptions.ar || '')}&childPrice=${activeTier.childPrice ?? trip.childPrice ?? 0}&childPrice2=${activeTier.childPrice2 ?? trip.childPrice2 ?? ''}&infantPrice=${activeTier.infantPrice ?? trip.infantPrice ?? 0}&additionalPersonPrice=${activeTier.additionalPersonPrice ?? trip.additionalPersonPrice ?? 0}&extraPersonTiers=${encodeURIComponent(JSON.stringify(trip.extraPersonTiers || []))}&allowedRequests=${encodeURIComponent(JSON.stringify(trip.specialRequests || []))}&policy=${encodeURIComponent(trip.customCancellationPolicy || '')}`}
                   className="glass-card stagger-children"
                   style={{ padding: 0, overflow: 'hidden', animationDelay: `${idx * 0.1}s`, display: 'flex', flexDirection: 'column', textDecoration: 'none', color: 'inherit' }}
                   onClick={(e) => {
@@ -442,18 +452,31 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                         </h3>
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        {(tiers.length > 1 || (trip.displayPrice && Number(trip.displayPrice) > 0)) && (
+                        {!offerPrice && (tiers.length > 1 || (trip.displayPrice && Number(trip.displayPrice) > 0)) && (
                           <span style={{ display: 'block', fontSize: '0.68rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '700' }}>
                             {t('common.from')}
                           </span>
                         )}
-                        <DualPrice
-                          amount={tiers.length > 1 ? activeTier.price : ((trip.displayPrice && Number(trip.displayPrice) > 0) ? Number(trip.displayPrice) : activeTier.price)}
-                          baseCurrency={trip.currency || '€'}
-                          layout="stacked"
-                          fontSize="1.35rem"
-                          color="var(--gold-500)"
-                        />
+                        {offerPrice ? (
+                          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', justifyContent: 'flex-end' }}>
+                            <DualPrice
+                              amount={offerPrice}
+                              baseCurrency={trip.currency || '€'}
+                              layout="stacked"
+                              fontSize="1.35rem"
+                              color="var(--gold-500)"
+                            />
+                            <s style={{ color: 'var(--text-tertiary)', fontSize: '0.95rem', fontFamily: 'var(--font-en)' }}>€{Number(activeTier.price).toFixed(2)}</s>
+                          </div>
+                        ) : (
+                          <DualPrice
+                            amount={activeTier.price}
+                            baseCurrency={trip.currency || '€'}
+                            layout="stacked"
+                            fontSize="1.35rem"
+                            color="var(--gold-500)"
+                          />
+                        )}
                       </div>
                     </div>
 
@@ -647,6 +670,11 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
         const allImages = modalConfig.images;
         const allVideos = modalConfig.videos;
         const mdTiers = getTripTiers(mdTrip, locale);
+        const mdActivePrice = mdTier?.price || mdTrip.price;
+        const mdOfferPrice = mdTiers.length <= 1 && Number(mdTrip.displayPrice) > 0 && Number(mdTrip.displayPrice) < Number(mdActivePrice)
+          ? Number(mdTrip.displayPrice)
+          : null;
+        const mdChargePrice = mdOfferPrice ?? mdActivePrice;
         const capLocale = locale ? locale.charAt(0).toUpperCase() + locale.slice(1) : 'En';
         const tripTitle = mdTrip[`title${capLocale}`] || mdTrip.titleEn || mdTrip.titleAr || '';
         const tierLabel = mdTier ? (mdTier.names?.[locale] || mdTier.names?.en || '') : '';
@@ -806,11 +834,22 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                   <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
                     <span>⏱️ {translateDuration(mdTrip, locale)}</span>
                     <span>⭐ {mdTrip.rating || '5.0'} ({mdTrip.reviews || '1'} {lbl('reviews')})</span>
-                    <DualPrice
-                      amount={mdTiers.length > 1 ? (mdTier?.price || mdTrip.price) : ((mdTrip.displayPrice && Number(mdTrip.displayPrice) > 0) ? Number(mdTrip.displayPrice) : (mdTier?.price || mdTrip.price))}
-                      baseCurrency={mdTrip.currency || '€'}
-                      fontSize="1.15rem"
-                    />
+                    {mdOfferPrice ? (
+                      <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: '8px' }}>
+                        <DualPrice
+                          amount={mdOfferPrice}
+                          baseCurrency={mdTrip.currency || '€'}
+                          fontSize="1.15rem"
+                        />
+                        <s style={{ color: 'var(--text-tertiary)', fontSize: '0.9rem', fontFamily: 'var(--font-en)' }}>€{Number(mdActivePrice).toFixed(2)}</s>
+                      </span>
+                    ) : (
+                      <DualPrice
+                        amount={mdActivePrice}
+                        baseCurrency={mdTrip.currency || '€'}
+                        fontSize="1.15rem"
+                      />
+                    )}
                   </div>
                 </div>
 
@@ -912,7 +951,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
 
                 {/* Book Now */}
                 <a
-                  href={`/checkout?tripId=${mdTrip.id}&price=${mdTier?.price || mdTrip.price}&titleAr=${encodeURIComponent(mdTiers.length > 1 ? (mdTrip.titleAr + ' - ' + (mdTier?.names?.ar || '')) : mdTrip.titleAr)}&titleEn=${encodeURIComponent(mdTiers.length > 1 ? ((mdTrip.titleEn || mdTrip.titleAr) + ' - ' + (mdTier?.names?.en || '')) : (mdTrip.titleEn || mdTrip.titleAr))}&type=trip&city=${encodeURIComponent(city.nameAr)}&category=${category}&tier=${mdTier?.id || 'economy'}&tierDesc=${encodeURIComponent(mdTier?.descriptions?.[locale] || mdTier?.descriptions?.en || mdTier?.descriptions?.ar || '')}&childPrice=${mdTier?.childPrice ?? mdTrip.childPrice ?? 0}&childPrice2=${mdTier?.childPrice2 ?? mdTrip.childPrice2 ?? ''}&infantPrice=${mdTier?.infantPrice ?? mdTrip.infantPrice ?? 0}&additionalPersonPrice=${mdTier?.additionalPersonPrice ?? mdTrip.additionalPersonPrice ?? 0}&extraPersonTiers=${encodeURIComponent(JSON.stringify(mdTrip.extraPersonTiers || []))}&allowedRequests=${encodeURIComponent(JSON.stringify(mdTrip.specialRequests || []))}&policy=${encodeURIComponent(mdTrip.customCancellationPolicy || '')}`}
+                  href={`/checkout?tripId=${mdTrip.id}&price=${mdChargePrice}&originalPrice=${mdActivePrice}&titleAr=${encodeURIComponent(mdTiers.length > 1 ? (mdTrip.titleAr + ' - ' + (mdTier?.names?.ar || '')) : mdTrip.titleAr)}&titleEn=${encodeURIComponent(mdTiers.length > 1 ? ((mdTrip.titleEn || mdTrip.titleAr) + ' - ' + (mdTier?.names?.en || '')) : (mdTrip.titleEn || mdTrip.titleAr))}&type=trip&city=${encodeURIComponent(locCityName)}&category=${category}&tier=${mdTier?.id || 'economy'}&tierDesc=${encodeURIComponent(mdTier?.descriptions?.[locale] || mdTier?.descriptions?.en || mdTier?.descriptions?.ar || '')}&childPrice=${mdTier?.childPrice ?? mdTrip.childPrice ?? 0}&childPrice2=${mdTier?.childPrice2 ?? mdTrip.childPrice2 ?? ''}&infantPrice=${mdTier?.infantPrice ?? mdTrip.infantPrice ?? 0}&additionalPersonPrice=${mdTier?.additionalPersonPrice ?? mdTrip.additionalPersonPrice ?? 0}&extraPersonTiers=${encodeURIComponent(JSON.stringify(mdTrip.extraPersonTiers || []))}&allowedRequests=${encodeURIComponent(JSON.stringify(mdTrip.specialRequests || []))}&policy=${encodeURIComponent(mdTrip.customCancellationPolicy || '')}`}
                   className="btn btn-primary"
                   style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.6rem', padding: '15px', fontSize: '1.05rem', fontWeight: '800', borderRadius: '12px', boxShadow: '0 4px 20px rgba(201,162,39,0.3)', textDecoration: 'none' }}
                 >

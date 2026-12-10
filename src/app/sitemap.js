@@ -32,6 +32,28 @@ export default async function sitemap() {
   addPage('/privacy', 0.6, new Date(), 'monthly');
   addPage('/service-delivery', 0.6, new Date(), 'monthly');
 
+  // Fetch live trips first so empty city/category tabs are not advertised.
+  const availableCats = new Set();
+  const tripEntries = [];
+  try {
+    const adminDb = getAdminDb();
+    if (adminDb) {
+      const tripsSnap = await adminDb.collection('trips').get();
+      tripsSnap.forEach((docSnap) => {
+        const tripData = docSnap.data();
+        if (tripData.deleted || docSnap.id.startsWith('del_')) return;
+        const slug = tripData.slug || tripData.citySlug || '';
+        const category = tripData.category || tripData.catId || '';
+        if (slug && category) {
+          availableCats.add(`${slug}|${category}`);
+          tripEntries.push({ slug, category, updatedAt: tripData.updatedAt });
+        }
+      });
+    }
+  } catch (err) {
+    console.warn('[sitemap] Failed to fetch trips from Firestore:', err.message);
+  }
+
   // 2. City Destination Pages, Tours, Guides, and Categories
   cities.forEach((city) => {
     addPage(`/city/${city.slug}`, 0.9, new Date(), 'weekly');
@@ -44,7 +66,10 @@ export default async function sitemap() {
     
     if (city.categories && Array.isArray(city.categories)) {
       city.categories.forEach((cat) => {
-        addPage(`/city/${city.slug}/${cat.id}`, 0.8, new Date(), 'weekly');
+        // Only advertise tabs that actually have offers.
+        if (availableCats.size === 0 || availableCats.has(`${city.slug}|${cat.id}`)) {
+          addPage(`/city/${city.slug}/${cat.id}`, 0.8, new Date(), 'weekly');
+        }
       });
     }
   });
@@ -79,24 +104,10 @@ export default async function sitemap() {
     console.warn('[sitemap] Failed to fetch dynamic packages from Firestore:', err.message);
   }
 
-  // 5. Dynamic Live Trips & Categories from Firestore
-  try {
-    const adminDb = getAdminDb();
-    if (adminDb) {
-      const tripsSnap = await adminDb.collection('trips').get();
-      tripsSnap.forEach((docSnap) => {
-        const tripData = docSnap.data();
-        if (tripData.deleted || docSnap.id.startsWith('del_')) return;
-        const slug = tripData.slug || tripData.citySlug || '';
-        const category = tripData.category || tripData.catId || '';
-        if (slug && category) {
-          addPage(`/city/${slug}/${category}`, 0.8, tripData.updatedAt ? new Date(tripData.updatedAt) : new Date(), 'weekly');
-        }
-      });
-    }
-  } catch (err) {
-    console.warn('[sitemap] Failed to fetch dynamic trips from Firestore:', err.message);
-  }
+  // 5. Dynamic Live Trips & Categories from Firestore (collected above)
+  tripEntries.forEach((t) => {
+    addPage(`/city/${t.slug}/${t.category}`, 0.8, t.updatedAt ? new Date(t.updatedAt) : new Date(), 'weekly');
+  });
 
   return Array.from(urlMap.values());
 }

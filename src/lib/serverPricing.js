@@ -171,6 +171,13 @@ export async function computeBookingQuote(input = {}) {
   } else {
     // ---- Trip / package item: tiered per-person pricing ----
     basePrice = toNum(activeTier?.price ?? item.price);
+    // Offer price: a promotional displayPrice below the real price becomes the
+    // chargeable base for single-price items only. Tiered trips always charge
+    // the selected tier — the offer never overrides tier pricing.
+    const offerPrice = toNum(item.displayPrice);
+    if (tiers.length <= 1 && offerPrice > 0 && offerPrice < basePrice) {
+      basePrice = offerPrice;
+    }
     if (basePrice <= 0) {
       return { ok: false, error: 'Item has no configured price.' };
     }

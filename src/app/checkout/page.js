@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/navigation/Navbar';
@@ -108,6 +108,9 @@ function CheckoutContent() {
   const tripId = searchParams.get('tripId') || searchParams.get('itemId') || '';
   const itemTierParam = searchParams.get('itemTier') || '';
   const basePrice = parseFloat(searchParams.get('price') || '0');
+  // Real (pre-offer) price carried alongside an offer price — shown struck.
+  const originalPriceParam = parseFloat(searchParams.get('originalPrice') || '0');
+  const hasOfferPrice = originalPriceParam > basePrice && basePrice > 0;
   const titleAr = searchParams.get('titleAr') || '';
   const titleEn = searchParams.get('titleEn') || '';
   const type = searchParams.get('type') || 'trip';
@@ -166,6 +169,9 @@ function CheckoutContent() {
   const [priceOverride, setPriceOverride] = useState(null);
   const [serverBooking, setServerBooking] = useState(null);
   const [bookingRecordState, setBookingRecordState] = useState('idle'); // idle|loading|found|missing
+  // Holds the server-created booking so success redirects can carry only an
+  // opaque ref+token — never customer PII in the URL.
+  const lastBookingRef = useRef(null);
 
   // Bank Transfer Custom Gateway State
   const [selectedBankId, setSelectedBankId] = useState('');
@@ -214,12 +220,16 @@ function CheckoutContent() {
       setServerBooking(null);
       return;
     }
-    const ref = (searchParams.get('bookingId') || searchParams.get('tx') || searchParams.get('refCode') || '').trim();
+    const ref = (searchParams.get('ref') || searchParams.get('bookingId') || searchParams.get('tx') || searchParams.get('refCode') || '').trim();
     const contact = (searchParams.get('email') || searchParams.get('phone') || '').trim();
+    const viewToken = (searchParams.get('token') || '').trim();
     if (!ref) { setBookingRecordState('missing'); return; }
     let cancelled = false;
     setBookingRecordState('loading');
-    fetch(`/api/booking-lookup?ref=${encodeURIComponent(ref)}&contact=${encodeURIComponent(contact)}`, { credentials: 'include' })
+    const lookupUrl = viewToken
+      ? `/api/booking-lookup?ref=${encodeURIComponent(ref)}&token=${encodeURIComponent(viewToken)}`
+      : `/api/booking-lookup?ref=${encodeURIComponent(ref)}&contact=${encodeURIComponent(contact)}`;
+    fetch(lookupUrl, { credentials: 'include' })
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
         if (cancelled) return;
@@ -455,7 +465,17 @@ function CheckoutContent() {
       err.bookingResponse = json;
       throw err;
     }
+    lastBookingRef.current = json;
     return json;
+  };
+
+  // Success URLs carry only the opaque booking ref + view token. The success
+  // screen re-fetches the record server-side; nothing personal is in the URL.
+  const buildSuccessUrl = (txId) => {
+    const b = lastBookingRef.current || {};
+    const ref = b.id || b.txId || txId || '';
+    const token = b.viewToken || '';
+    return `/checkout?status=success&ref=${encodeURIComponent(ref)}&token=${encodeURIComponent(token)}`;
   };
 
   // Multi-Currency & EGP Settlement Calculations
@@ -609,7 +629,7 @@ function CheckoutContent() {
       });
 
       setIsSimulatingPayment(false);
-      const successUrl = `/checkout?status=success&tx=${txId}&bookingId=${bookingId}&tripId=${tripId}&amount=${totalAmount}&originalAmount=${originalTotal}&discountAmount=${discountAmount}&promoCode=${promoDetails ? promoDetails.code : ''}&agentId=${promoDetails ? promoDetails.agentId || '' : ''}&agentName=${encodeURIComponent(promoDetails ? promoDetails.agentName : translate('directAgent'))}&customerName=${encodeURIComponent(customerName)}&email=${encodeURIComponent(email)}&phone=${encodeURIComponent(phone)}&whatsapp=${encodeURIComponent(whatsapp || phone)}&date=${encodeURIComponent(bookingDate)}&travelers=${travelers}&children=${children}&infants=${infants}&basePrice=${basePrice}&additionalPersonPrice=${additionalPersonPrice}&childPrice=${childPrice}&infantPrice=${infantPrice}&title=${encodeURIComponent(titleEn || titleAr)}&paymentType=card&pickupLocation=${encodeURIComponent(pickupLocation)}&extras=${encodeURIComponent(getSelectedExtrasString())}&extrasList=${encodeURIComponent(JSON.stringify(getSelectedExtrasList()))}&specialRequests=${encodeURIComponent(specialRequests)}&refCode=${encodeURIComponent(bookingRefCode)}`;
+      const successUrl = buildSuccessUrl(txId);
       router.push(successUrl);
     } catch (err) {
       console.error('Error saving card booking:', err);
@@ -678,7 +698,7 @@ function CheckoutContent() {
       });
 
       setIsSimulatingPayment(false);
-      const successUrl = `/checkout?status=success&tx=${txId}&bookingId=${bookingId}&tripId=${tripId}&amount=${totalAmount}&originalAmount=${originalTotal}&discountAmount=${discountAmount}&promoCode=${promoDetails ? promoDetails.code : ''}&agentId=${promoDetails ? promoDetails.agentId || '' : ''}&agentName=${encodeURIComponent(promoDetails ? promoDetails.agentName : translate('directAgent'))}&customerName=${encodeURIComponent(customerName)}&email=${encodeURIComponent(email)}&phone=${encodeURIComponent(phone)}&whatsapp=${encodeURIComponent(whatsapp || phone)}&date=${encodeURIComponent(bookingDate)}&travelers=${travelers}&children=${children}&infants=${infants}&basePrice=${basePrice}&additionalPersonPrice=${additionalPersonPrice}&childPrice=${childPrice}&infantPrice=${infantPrice}&title=${encodeURIComponent(titleEn || titleAr)}&paymentType=google_pay&pickupLocation=${encodeURIComponent(pickupLocation)}&extras=${encodeURIComponent(getSelectedExtrasString())}&extrasList=${encodeURIComponent(JSON.stringify(getSelectedExtrasList()))}&specialRequests=${encodeURIComponent(specialRequests)}&refCode=${encodeURIComponent(bookingRefCode)}`;
+      const successUrl = buildSuccessUrl(txId);
       router.push(successUrl);
     } catch (err) {
       console.error('Error saving Google Pay booking:', err);
@@ -932,7 +952,7 @@ function CheckoutContent() {
         });
         
         setIsSimulatingPayment(false);
-        const successUrl = `/checkout?status=success&tx=${txId}&tripId=${tripId}&amount=${totalAmount}&originalAmount=${originalTotal}&discountAmount=${discountAmount}&promoCode=${promoDetails ? promoDetails.code : ''}&agentId=${promoDetails ? promoDetails.agentId || '' : ''}&agentName=${encodeURIComponent(promoDetails ? promoDetails.agentName : 'مباشر (بدون وكيل)')}&customerName=${encodeURIComponent(customerName)}&email=${encodeURIComponent(email)}&phone=${encodeURIComponent(phone)}&whatsapp=${encodeURIComponent(whatsapp || phone)}&date=${encodeURIComponent(bookingDate)}&travelers=${travelers}&children=${children}&infants=${infants}&basePrice=${basePrice}&additionalPersonPrice=${additionalPersonPrice}&childPrice=${childPrice}&infantPrice=${infantPrice}&title=${encodeURIComponent(titleEn || titleAr)}&paymentType=${walletName}&pickupLocation=${encodeURIComponent(pickupLocation)}&extras=${encodeURIComponent(getSelectedExtrasString())}&extrasList=${encodeURIComponent(JSON.stringify(getSelectedExtrasList()))}&specialRequests=${encodeURIComponent(specialRequests)}`;
+        const successUrl = buildSuccessUrl(txId);
         router.push(successUrl);
       } catch (err) {
         console.error(`Error saving booking on ${walletName} payment:`, err);
@@ -1071,7 +1091,7 @@ function CheckoutContent() {
       });
 
       setIsUploadingReceipt(false);
-      const successUrl = `/checkout?status=success&tx=${txId}&bookingId=${bookingId}&tripId=${tripId}&amount=${totalAmount}&originalAmount=${originalTotal}&discountAmount=${discountAmount}&promoCode=${promoDetails ? promoDetails.code : ''}&agentId=${promoDetails ? promoDetails.agentId || '' : ''}&agentName=${encodeURIComponent(promoDetails ? promoDetails.agentName : translate('directAgent'))}&customerName=${encodeURIComponent(customerName)}&email=${encodeURIComponent(email)}&phone=${encodeURIComponent(phone)}&whatsapp=${encodeURIComponent(whatsapp || phone)}&date=${encodeURIComponent(bookingDate)}&travelers=${travelers}&children=${children}&infants=${infants}&basePrice=${basePrice}&additionalPersonPrice=${additionalPersonPrice}&childPrice=${childPrice}&infantPrice=${infantPrice}&title=${encodeURIComponent(titleEn || titleAr)}&paymentType=bank_transfer&pickupLocation=${encodeURIComponent(pickupLocation)}&extras=${encodeURIComponent(getSelectedExtrasString())}&extrasList=${encodeURIComponent(JSON.stringify(getSelectedExtrasList()))}&specialRequests=${encodeURIComponent(specialRequests)}&receiptUrl=${encodeURIComponent(receiptUrl)}&bankName=${encodeURIComponent(selectedBank.bankName || '')}&refCode=${encodeURIComponent(bookingRefCode)}`;
+      const successUrl = buildSuccessUrl(txId);
       router.push(successUrl);
     } catch (err) {
       console.error('Error saving bank transfer booking:', err);
@@ -1170,7 +1190,7 @@ function CheckoutContent() {
       });
 
       setIsUploadingReceipt(false);
-      const successUrl = `/checkout?status=success&tx=${txId}&bookingId=${bookingId}&tripId=${tripId}&amount=${totalAmount}&originalAmount=${originalTotal}&discountAmount=${discountAmount}&promoCode=${promoDetails ? promoDetails.code : ''}&agentId=${promoDetails ? promoDetails.agentId || '' : ''}&agentName=${encodeURIComponent(promoDetails ? promoDetails.agentName : translate('directAgent'))}&customerName=${encodeURIComponent(customerName)}&email=${encodeURIComponent(email)}&phone=${encodeURIComponent(phone)}&whatsapp=${encodeURIComponent(whatsapp || phone)}&date=${encodeURIComponent(bookingDate)}&travelers=${travelers}&children=${children}&infants=${infants}&basePrice=${basePrice}&additionalPersonPrice=${additionalPersonPrice}&childPrice=${childPrice}&infantPrice=${infantPrice}&title=${encodeURIComponent(titleEn || titleAr)}&paymentType=paypal&pickupLocation=${encodeURIComponent(pickupLocation)}&extras=${encodeURIComponent(getSelectedExtrasString())}&extrasList=${encodeURIComponent(JSON.stringify(getSelectedExtrasList()))}&specialRequests=${encodeURIComponent(specialRequests)}&receiptUrl=${encodeURIComponent(receiptUrl)}&bankName=${encodeURIComponent('PayPal')}&refCode=${encodeURIComponent(bookingRefCode)}`;
+      const successUrl = buildSuccessUrl(txId);
       router.push(successUrl);
     } catch (err) {
       console.error('Error saving paypal booking:', err);
@@ -1241,7 +1261,7 @@ function CheckoutContent() {
       return;
     }
 
-    const successUrl = `/checkout?status=success&tx=${txId}&tripId=${tripId}&amount=${totalAmount}&originalAmount=${originalTotal}&discountAmount=${discountAmount}&promoCode=${promoDetails ? promoDetails.code : ''}&agentId=${promoDetails ? promoDetails.agentId || '' : ''}&agentName=${encodeURIComponent(promoDetails ? promoDetails.agentName : translate('directAgent'))}&customerName=${encodeURIComponent(customerName)}&email=${encodeURIComponent(email)}&phone=${encodeURIComponent(phone)}&whatsapp=${encodeURIComponent(whatsapp || phone)}&date=${encodeURIComponent(bookingDate)}&travelers=${travelers}&children=${children}&infants=${infants}&basePrice=${basePrice}&additionalPersonPrice=${additionalPersonPrice}&childPrice=${childPrice}&infantPrice=${infantPrice}&title=${encodeURIComponent(titleEn || titleAr)}&paymentType=onsite&pickupLocation=${encodeURIComponent(pickupLocation)}&extras=${encodeURIComponent(getSelectedExtrasString())}&extrasList=${encodeURIComponent(JSON.stringify(getSelectedExtrasList()))}&specialRequests=${encodeURIComponent(specialRequests)}`;
+    const successUrl = buildSuccessUrl(txId);
     router.push(successUrl);
   };
 
@@ -1352,7 +1372,7 @@ function CheckoutContent() {
             return;
           }
 
-          const successUrl = `/checkout?status=success&tx=${txId}&tripId=${tripId}&amount=${totalAmount}&originalAmount=${originalTotal}&discountAmount=${discountAmount}&promoCode=${promoDetails ? promoDetails.code : ''}&agentId=${promoDetails ? promoDetails.agentId || '' : ''}&agentName=${encodeURIComponent(promoDetails ? promoDetails.agentName : translate('directAgent'))}&customerName=${encodeURIComponent(customerName)}&email=${encodeURIComponent(email)}&phone=${encodeURIComponent(phone)}&whatsapp=${encodeURIComponent(whatsapp || phone)}&date=${encodeURIComponent(bookingDate)}&travelers=${travelers}&children=${children}&infants=${infants}&basePrice=${basePrice}&additionalPersonPrice=${additionalPersonPrice}&childPrice=${childPrice}&infantPrice=${infantPrice}&title=${encodeURIComponent(titleEn || titleAr)}&paymentType=paypal&pickupLocation=${encodeURIComponent(pickupLocation)}&extras=${encodeURIComponent(getSelectedExtrasString())}&extrasList=${encodeURIComponent(JSON.stringify(getSelectedExtrasList()))}&specialRequests=${encodeURIComponent(specialRequests)}`;
+          const successUrl = buildSuccessUrl(txId);
           router.push(successUrl);
         });
       },
@@ -2132,7 +2152,10 @@ function CheckoutContent() {
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: '1rem' }}>
                   <span style={{ color: 'var(--text-secondary)' }}>{translate('basePrice')}</span>
-                  <span style={{ fontWeight: 'bold', color: 'var(--text-primary)', fontFamily: 'var(--font-en)' }}>€{basePrice}</span>
+                  <span style={{ fontWeight: 'bold', color: 'var(--text-primary)', fontFamily: 'var(--font-en)' }}>
+                    €{basePrice}
+                    {hasOfferPrice && <s style={{ color: 'var(--text-tertiary)', fontWeight: 400, marginLeft: '8px' }}>€{originalPriceParam.toFixed(2)}</s>}
+                  </span>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -3135,6 +3158,9 @@ function CheckoutContent() {
                 <div style={{ textAlign: 'right' }}>
                   <span style={{ fontWeight: 'bold', color: 'var(--text-primary)', fontFamily: 'var(--font-en)', display: 'block' }}>
                     {currency === 'EGP' ? `€${basePrice.toFixed(2)}` : `${currencyDetails?.symbol || '€'}${convert(basePrice).toLocaleString()}`}
+                    {!isHotelBooking && hasOfferPrice && (
+                      <s style={{ color: 'var(--text-tertiary)', fontWeight: 400, marginLeft: '8px', fontSize: '0.85em' }}>€{originalPriceParam.toFixed(2)}</s>
+                    )}
                   </span>
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
                     approx. {getEgpSettlement(convert(basePrice), currency).egpAmount.toLocaleString()} EGP
@@ -3252,8 +3278,9 @@ function CheckoutContent() {
               
               {/* Full Name */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <label style={{ fontWeight: '600', color: 'var(--text-primary)', fontSize: '0.9rem' }}>{translate('nameLabel')}</label>
+                <label htmlFor="checkout-full-name" style={{ fontWeight: '600', color: 'var(--text-primary)', fontSize: '0.9rem' }}>{translate('nameLabel')}</label>
                 <input 
+                  id="checkout-full-name"
                   type="text" 
                   value={customerName}
                   onChange={(e) => { setCustomerName(e.target.value); setFormErrors(p => ({ ...p, name: undefined })); }}

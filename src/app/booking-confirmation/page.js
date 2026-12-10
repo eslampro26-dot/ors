@@ -5,6 +5,7 @@ import Navbar from '@/components/navigation/Navbar';
 import Link from 'next/link';
 import { useLanguage } from '@/context/LanguageContext';
 import { useSettings } from '@/hooks/useSettings';
+import { cities, getLocalizedCity } from '@/lib/data';
 import { useSearchParams } from 'next/navigation';
 
 const STATUS_COLORS = {
@@ -126,6 +127,20 @@ function BookingConfirmationContent() {
     return type?.toUpperCase() || '—';
   };
 
+  // City may be stored as a slug ('hurghada'), a localized name, or free text —
+  // always render a proper display value, never a raw lowercase slug.
+  const formatCity = (raw) => {
+    const v = String(raw || '').trim();
+    if (!v) return '—';
+    const slug = v.toLowerCase();
+    const match = cities.find(c => c.slug === slug || c.id === slug);
+    if (match) return getLocalizedCity(match, locale)?.name || match.nameEn || v;
+    if (/^[a-z0-9]+(-[a-z0-9]+)*$/.test(v)) {
+      return v.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    }
+    return v;
+  };
+
   const statusLabel = getStatusLabel(booking?.status);
   const payLabel = getPayMethodLabel(booking?.paymentType);
 
@@ -157,18 +172,22 @@ function BookingConfirmationContent() {
   const numInfants = Number(booking?.infants || 0);
 
   const totalTravelers = numAdults + numChildren + numInfants;
-  const travelersDisplay = totalTravelers > numAdults
-    ? (locale === 'ar' 
-        ? `${totalTravelers} أشخاص (${numAdults} كبار${numChildren > 0 ? `، ${numChildren} أطفال` : ''}${numInfants > 0 ? `، ${numInfants} رضع` : ''})`
-        : locale === 'de'
-        ? `${totalTravelers} Personen (${numAdults} Erwachsene${numChildren > 0 ? `, ${numChildren} Kinder` : ''}${numInfants > 0 ? `, ${numInfants} Kleinkinder` : ''})`
-        : `${totalTravelers} Persons (${numAdults} Adults${numChildren > 0 ? `, ${numChildren} Child(ren)` : ''}${numInfants > 0 ? `, ${numInfants} Infant(s)` : ''})`)
-    : `${numAdults} ${t('booking.persons')}`;
+  const travelersDisplay = (() => {
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    if (totalTravelers <= numAdults) return plural(numAdults, 'Person', 'Persons');
+    const parts = [plural(numAdults, 'Adult', 'Adults')];
+    if (numChildren > 0) parts.push(plural(numChildren, 'Child', 'Children'));
+    if (numInfants > 0) parts.push(plural(numInfants, 'Infant', 'Infants'));
+    const joined = parts.join(locale === 'ar' ? '، ' : ', ');
+    if (locale === 'ar') return `${totalTravelers} أشخاص (${joined})`;
+    if (locale === 'de') return `${totalTravelers} Personen (${joined})`;
+    return `${totalTravelers} Persons (${joined})`;
+  })();
 
   const rows = booking ? [
     { label: t('booking.customer') || 'Customer Name', value: booking.customerName || booking.customer || '—' },
     { label: t('booking.service') || 'Service', value: booking.service || '—' },
-    { label: isAr ? 'المدينة / الوجهة' : 'City / Destination', value: booking.city || '—' },
+    { label: isAr ? 'المدينة / الوجهة' : 'City / Destination', value: formatCity(booking.city) },
     { label: t('booking.date') || 'Scheduled Date', value: booking.date || '—' },
     { label: t('booking.travelers') || 'Travelers', value: travelersDisplay },
     { label: t('booking.amount') || 'Total Amount', value: formatCurrency(finalAmt) },

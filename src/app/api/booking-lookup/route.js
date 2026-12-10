@@ -46,11 +46,14 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const ref = (searchParams.get('ref') || '').trim().replace(/^#/, '').toUpperCase();
     const contact = (searchParams.get('contact') || searchParams.get('email') || searchParams.get('phone') || '').trim();
+    // Opaque view token issued at booking creation — proves ownership of the
+    // just-completed checkout without exposing email/phone in the URL.
+    const viewToken = (searchParams.get('token') || '').trim();
 
     if (!ref || ref.length < 6) {
       return noStoreJson({ error: 'Please provide a valid booking reference.' }, { status: 400 });
     }
-    if (!contact && !isAdminRequest(request)) {
+    if (!contact && !viewToken && !isAdminRequest(request)) {
       return noStoreJson({ error: 'Please enter the email or phone number used for this booking.' }, { status: 400 });
     }
 
@@ -77,7 +80,8 @@ export async function GET(request) {
       return noStoreJson({ error: 'No booking found with this reference number.' }, { status: 404 });
     }
 
-    if (!isAdminRequest(request) && !contactMatches(found, contact)) {
+    const tokenOk = viewToken && String(found.viewToken || '') === viewToken;
+    if (!isAdminRequest(request) && !tokenOk && !contactMatches(found, contact)) {
       return noStoreJson({ error: 'The email or phone does not match this booking.' }, { status: 403 });
     }
 

@@ -7,6 +7,8 @@ import styles from './Navbar.module.css';
 import LanguageSwitcher from './LanguageSwitcher';
 import CurrencySwitcher from './CurrencySwitcher';
 import { useLanguage } from '@/context/LanguageContext';
+import { useCategoryAvailability, isCategoryAvailable } from '@/lib/useCategoryAvailability';
+import { useEventsAvailability } from '@/lib/useEventsAvailability';
 
 // Official Site Logo — Orluxus Marketing and Branding Tourism LLC (Text Only)
 function Logo() {
@@ -23,6 +25,8 @@ export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const navRef = useRef(null);
   const { locale, t, isReady } = useLanguage();
+  const availableCategories = useCategoryAvailability();
+  const hasEvents = useEventsAvailability();
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 20);
@@ -130,7 +134,7 @@ export default function Navbar() {
                     </div>
                   </div>
                   <div className={styles.megaGrid}>
-                    {city.categories.map((cat) => (
+                    {city.categories.filter(cat => isCategoryAvailable(availableCategories, city.slug, cat.id)).map((cat) => (
                       <Link
                         key={cat.id}
                         href={`/city/${city.slug}/${cat.id}`}
@@ -149,10 +153,12 @@ export default function Navbar() {
           })}
 
 
-          {/* 6. Entertainment */}
-          <Link href="/entertainment" className={styles.navLink} onClick={() => setMobileOpen(false)}>
-            {t('nav.entertainment')}
-          </Link>
+          {/* 6. Entertainment — hidden until the events feed has real entries */}
+          {hasEvents !== false && (
+            <Link href="/entertainment" className={styles.navLink} onClick={() => setMobileOpen(false)}>
+              {t('nav.entertainment')}
+            </Link>
+          )}
 
           {/* 7. Booking Confirmation */}
           <Link href="/booking-confirmation" className={styles.navLink} onClick={() => setMobileOpen(false)}>

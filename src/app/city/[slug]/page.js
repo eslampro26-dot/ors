@@ -10,6 +10,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import TranslatedText from '@/components/TranslatedText';
 
 import { useSettings } from '@/hooks/useSettings';
+import { useCategoryAvailability, isCategoryAvailable } from '@/lib/useCategoryAvailability';
 
 export default function CityPage() {
   const { slug } = useParams();
@@ -17,6 +18,7 @@ export default function CityPage() {
   const { locale, t, isReady } = useLanguage();
   const { settings } = useSettings();
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const availableCategories = useCategoryAvailability();
 
   if (!city) {
     notFound();
@@ -255,7 +257,7 @@ export default function CityPage() {
           gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
           gap: 'var(--space-lg)'
         }}>
-          {city.categories.map((cat, idx) => {
+          {city.categories.filter(cat => isCategoryAvailable(availableCategories, city.slug, cat.id)).map((cat, idx) => {
             const categoryName = getCategoryName(cat.id, locale);
             
             return (

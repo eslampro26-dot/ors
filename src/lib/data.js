@@ -186,9 +186,9 @@ export const internalPackages = [
   {
     id: "relaxation",
     names: {
-      en: "Hotels & Resorts", ar: "فنادق", de: "Hotels & Resorts", fr: "Hôtels & Resorts",
-      es: "Hoteles y Resorts", it: "Hotel e Resort", ru: "Отели и курорты", tr: "Oteller ve Tatil Köyleri",
-      zh: "酒店与度假村", ja: "ホテル＆リゾート"
+      en: "Relaxation Packages", ar: "باقات الاسترخاء", de: "Entspannungspakete", fr: "Formules Détente",
+      es: "Paquetes de Relajación", it: "Pacchetti Relax", ru: "Пакеты для отдыха", tr: "Dinlenme Paketleri",
+      zh: "休闲度假套餐", ja: "リラクゼーションパック"
     },
     descriptions: {
       en: "Luxury hotel bookings, room categories, and bespoke stays across Egypt",

@@ -212,6 +212,13 @@ export async function POST(request) {
     clean.category = body.category ? String(body.category) : '';
     clean.priceBreakdown = quote.breakdown || null;
 
+    // Opaque single-use-style view token: the success page resolves the
+    // booking by ref+token so customer PII never travels in the URL.
+    clean.viewToken = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID().replace(/-/g, '')
+      : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 18)}`;
+    clean.createdAt = clean.createdAt || new Date().toISOString();
+
     // Reject client-chosen IDs that would overwrite an existing booking
     if (clean.id) {
       const existing = await getBookings().catch(() => []);
