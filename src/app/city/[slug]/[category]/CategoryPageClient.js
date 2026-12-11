@@ -13,6 +13,7 @@ import TranslatedTextWithFallback from '@/components/TranslatedTextWithFallback'
 import ServiceReviews from '@/components/ServiceReviews';
 import DualPrice from '@/components/DualPrice';
 import { buildGoogleMapsEmbedUrl } from '@/lib/googleMaps';
+import { tripPath } from '@/lib/trip-url';
 
 
 export default function CategoryPageClient({ slug, category, initialTrips }) {
@@ -319,7 +320,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
               return (
                 <Link
                   key={trip.id}
-                  href={`/checkout?tripId=${trip.id}&price=${chargePrice}&originalPrice=${activeTier.price}&titleAr=${encodeURIComponent(tiers.length > 1 ? (trip.titleAr + ' - ' + activeTier.names.ar) : trip.titleAr)}&titleEn=${encodeURIComponent(tiers.length > 1 ? ((trip.titleEn || trip.titleAr) + ' - ' + activeTier.names.en) : (trip.titleEn || trip.titleAr))}&type=trip&city=${encodeURIComponent(locCityName)}&category=${category}&tier=${activeTier.id}&tierDesc=${encodeURIComponent(activeTier.descriptions[locale] || activeTier.descriptions.en || activeTier.descriptions.ar || '')}&childPrice=${activeTier.childPrice ?? trip.childPrice ?? 0}&childPrice2=${activeTier.childPrice2 ?? trip.childPrice2 ?? ''}&infantPrice=${activeTier.infantPrice ?? trip.infantPrice ?? 0}&additionalPersonPrice=${activeTier.additionalPersonPrice ?? trip.additionalPersonPrice ?? 0}&extraPersonTiers=${encodeURIComponent(JSON.stringify(trip.extraPersonTiers || []))}&allowedRequests=${encodeURIComponent(JSON.stringify(trip.specialRequests || []))}&policy=${encodeURIComponent(trip.customCancellationPolicy || '')}`}
+                  href={tripPath(trip)}
                   className="glass-card stagger-children"
                   style={{ padding: 0, overflow: 'hidden', animationDelay: `${idx * 0.1}s`, display: 'flex', flexDirection: 'column', textDecoration: 'none', color: 'inherit' }}
                   onClick={(e) => {

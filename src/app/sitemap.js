@@ -1,5 +1,6 @@
 import { cities, internalPackages } from '@/lib/data';
 import { getTripsCached, getPackagesCached } from '@/lib/data-cache';
+import { tripPath } from '@/lib/trip-url';
 
 export const dynamic = 'force-dynamic';
 
@@ -113,6 +114,14 @@ export default async function sitemap() {
   // even when the city config does not list it as a tab.
   tripEntries.forEach((t) => {
     addPage(`/city/${t.slug}/${t.category}`, 0.8, t.updatedAt ? new Date(t.updatedAt) : null, 'weekly');
+  });
+
+  // 7. One URL per live trip. Deleted tombstones never reach the sitemap.
+  trips.forEach((t) => {
+    if (!t || t.deleted) return;
+    if (!t.slug && !t.citySlug) return;
+    if (!t.category && !t.catId) return;
+    addPage(tripPath(t), 0.7);
   });
 
   return Array.from(urlMap.values());
