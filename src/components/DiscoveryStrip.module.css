@@ -106,7 +106,7 @@
   outline: none;
 }
 
-/* The scroller: exactly N whole cards fit the content column */
+/* The frame: content-column width and page gutters */
 .viewport {
   --strip-visible: 4;
   --strip-gap: 20px;
@@ -115,18 +115,22 @@
   max-width: var(--container-max);
   margin: 0 auto;
   padding: 4px var(--strip-pad) 16px;
+  container-type: inline-size;
+}
+
+/* The scroller clips at the gutter, so no card bleeds into the page margin */
+.scroller {
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
-  scroll-padding-inline: var(--strip-pad);
+  scroll-padding-inline: 0;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   -ms-overflow-style: none;
-  container-type: inline-size;
 }
 
-.viewport::-webkit-scrollbar {
+.scroller::-webkit-scrollbar {
   display: none;
 }
 

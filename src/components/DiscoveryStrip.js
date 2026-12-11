@@ -82,30 +82,32 @@ function StripRow({ group, isAr }) {
         </div>
       </div>
 
-      <div className={styles.viewport} ref={scrollerRef}>
-        <div className={styles.track}>
-          {group.items.map((item) => (
-            <Link key={item.id} href={item.url} className={styles.card}>
-              <div className={styles.imgWrap}>
-                <OptimizedImage
-                  src={item.image}
-                  alt={item.title}
-                  fill
-                  sizes="(max-width: 768px) 46vw, (max-width: 1024px) 32vw, 24vw"
-                  style={{ objectFit: 'cover' }}
-                />
-              </div>
-              <div className={styles.info}>
-                {item.type ? <span className={styles.kicker}>{item.type}</span> : null}
-                <span className={styles.name}>{item.title}</span>
-                {item.price ? (
-                  <span className={styles.price}>€{item.price}</span>
-                ) : (
-                  <span className={styles.meta}>{item.meta || '\u00A0'}</span>
-                )}
-              </div>
-            </Link>
-          ))}
+      <div className={styles.viewport}>
+        <div className={styles.scroller} ref={scrollerRef}>
+          <div className={styles.track}>
+            {group.items.map((item) => (
+              <Link key={item.id} href={item.url} className={styles.card}>
+                <div className={styles.imgWrap}>
+                  <OptimizedImage
+                    src={item.image}
+                    alt={item.title}
+                    fill
+                    sizes="(max-width: 768px) 46vw, (max-width: 1024px) 32vw, 24vw"
+                    style={{ objectFit: 'cover' }}
+                  />
+                </div>
+                <div className={styles.info}>
+                  {item.type ? <span className={styles.kicker}>{item.type}</span> : null}
+                  <span className={styles.name}>{item.title}</span>
+                  {item.price ? (
+                    <span className={styles.price}>€{item.price}</span>
+                  ) : item.meta ? (
+                    <span className={styles.meta}>{item.meta}</span>
+                  ) : null}
+                </div>
+              </Link>
+            ))}
+          </div>
         </div>
       </div>
     </div>
