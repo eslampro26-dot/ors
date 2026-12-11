@@ -1,4 +1,6 @@
 import { cities } from '@/lib/data';
+import { cityArticles } from '@/lib/cityArticles';
+import { notFound } from 'next/navigation';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 
@@ -9,6 +11,8 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const city = cities.find((c) => c.slug === slug);
+  if (!city) notFound();
+  if (!cityArticles[slug]?.en) notFound();
   const cityName = city?.nameEn || slug.replace(/-/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
 
   const canonical = `${SITE_URL}/city/${slug}/guide`;

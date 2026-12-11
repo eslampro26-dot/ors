@@ -1,6 +1,7 @@
 import { cities, internalPackages } from '@/lib/data';
 import { getTripsCached, getPackagesCached } from '@/lib/data-cache';
 import { tripPath } from '@/lib/trip-url';
+import { BLOG_ARTICLES } from '@/lib/blog-articles';
 
 export const dynamic = 'force-dynamic';
 
@@ -122,6 +123,12 @@ export default async function sitemap() {
     if (!t.slug && !t.citySlug) return;
     if (!t.category && !t.catId) return;
     addPage(tripPath(t), 0.7);
+  });
+
+  // 8. Blog articles
+  addPage('/blog', 0.7);
+  BLOG_ARTICLES.forEach((a) => {
+    addPage(`/blog/${a.slug}`, 0.7, a.updatedAt ? new Date(a.updatedAt) : null, 'monthly');
   });
 
   return Array.from(urlMap.values());

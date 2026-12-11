@@ -1,13 +1,15 @@
 import { cities } from '@/lib/data';
 import { getCategorySeoMetadata } from '@/lib/seo-city';
 import { headers } from 'next/headers';
+import { notFound } from 'next/navigation';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 
 export async function generateMetadata({ params }) {
   const { slug, category } = await params;
   const city = cities.find(c => c.slug === slug);
-  if (!city) return {};
+  if (!city) notFound();
+  if (!city.categories?.some((c) => c.id === category)) notFound();
 
   const locale = 'en';
 
