@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cities } from '@/lib/data';
 import { cityArticles } from '@/lib/cityArticles';
+import { BLOG_ARTICLES } from '@/lib/blog-articles';
 import Navbar from '@/components/navigation/Navbar';
 import MainFooter from '@/components/MainFooter';
 
@@ -26,6 +27,13 @@ export default async function CityGuidePage({ params }) {
 
   const article = cityArticles[slug]?.en;
   if (!article) notFound();
+
+  // Articles written for this city, linked from the guide so the two families
+  // of pages point at each other.
+  const cityNameLower = (city.nameEn || '').toLowerCase();
+  const blogForCity = BLOG_ARTICLES.filter(
+    (a) => (a.breadcrumb[1] || '').toLowerCase() === cityNameLower
+  );
 
   return (
     <main style={{ minHeight: '100vh', background: '#0B0B0B', color: '#FFFFFF', paddingBottom: '4rem' }}>
@@ -86,6 +94,22 @@ export default async function CityGuidePage({ params }) {
             <ul style={{ lineHeight: 1.8, paddingLeft: '1.2rem' }}>
               {article.sources.map((s, i) => (
                 <li key={i}>{typeof s === 'string' ? s : (s?.title || s?.name || '')}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {blogForCity.length > 0 && (
+          <section style={{ marginTop: '2.5rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '1.5rem' }}>
+            <h2 style={{ fontFamily: 'var(--font-title)', color: 'var(--gold-400)', fontSize: '1.35rem', marginBottom: '0.8rem' }}>
+              Practical guides for {city.nameEn}
+            </h2>
+            <ul style={{ lineHeight: 2 }}>
+              {blogForCity.map((a) => (
+                <li key={a.slug}>
+                  <Link href={`/blog/${a.slug}`}>{a.h1}</Link>
+                  <div style={{ opacity: 0.75, fontSize: '0.9rem' }}>{a.description}</div>
+                </li>
               ))}
             </ul>
           </section>

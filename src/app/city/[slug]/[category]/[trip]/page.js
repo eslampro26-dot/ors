@@ -8,8 +8,6 @@ import MainFooter from '@/components/MainFooter';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 
-export const dynamic = 'force-dynamic';
-
 async function loadTrip(slug, category, tripSlugParam) {
   let trips = [];
   try {
@@ -35,7 +33,9 @@ export async function generateMetadata({ params }) {
   const { slug, category, trip: tripSlugParam } = await params;
   const city = cities.find((c) => c.slug === slug);
   const { trip } = await loadTrip(slug, category, tripSlugParam);
-  if (!trip) return { title: 'Trip not found | ORLUXUS', robots: { index: false, follow: true } };
+  // 404 from here, not from the component: the status has to be decided before
+  // the response starts streaming, or an unknown trip answers 200 with a soft 404.
+  if (!trip) notFound();
 
   const cityName = city?.nameEn || slug;
   const title = trip.titleEn || trip.title || 'Trip';

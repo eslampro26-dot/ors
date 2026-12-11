@@ -1,4 +1,18 @@
 import { NextResponse } from 'next/server';
+import { cities } from '@/lib/data';
+
+// Slugs of the published /blog articles. Update when an article is added.
+const BLOG_SLUGS = new Set([
+  'hurghada-excursion-prices',
+  'giftun-island-orange-bay',
+  'luxor-day-trip-from-hurghada',
+  'hurghada-desert-safari-quad-or-jeep',
+]);
+
+// Next answers a soft 404 (status 200) for notFound() inside these dynamic
+// routes, because the response has already started streaming. Rewriting to a
+// path the router does not match produces a real 404 with the branded page.
+const NOT_FOUND_PATH = '/__orluxus_not_found';
 
 /**
  * ORLUXUS Next.js Edge Middleware
@@ -222,6 +236,24 @@ export async function middleware(request) {
         { status: 401, headers: { 'Cache-Control': 'no-store', 'Vary': 'Cookie' } }
       );
     }
+  }
+
+  // ─── 1b. Real 404s for slugs that cannot exist ───
+  if (pathname === NOT_FOUND_PATH) {
+    return NextResponse.next();
+  }
+  const cityMatch = pathname.match(/^\/city\/([^/]+)(?:\/([^/]+))?\/?$/);
+  if (cityMatch) {
+    const [, citySlug, second] = cityMatch;
+    const city = cities.find((c) => c.slug === citySlug);
+    const isKnown = Boolean(city) && (!second || second === 'guide' || (city.categories || []).some((c) => c.id === second));
+    if (!isKnown) {
+      return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
+    }
+  }
+  const blogMatch = pathname.match(/^\/blog\/([^/]+)\/?$/);
+  if (blogMatch && !BLOG_SLUGS.has(blogMatch[1])) {
+    return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
   }
 
   // ─── 2. Nonce Generation & Strict Security Headers ───
