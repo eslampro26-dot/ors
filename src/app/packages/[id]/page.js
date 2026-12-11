@@ -28,9 +28,12 @@ function durationOf(trip) {
 }
 
 async function loadPackageItems(id) {
-  const [packageItems, liveTrips] = await Promise.all([getPackages(id), getAllTrips()]);
+  const [liveItems, liveTrips] = await Promise.all([getPackages(id), getAllTrips()]);
   // A quota outage must not empty these pages: fall back to the catalogue
   // snapshot that ships with the deployment.
+  const packageItems = (liveItems && liveItems.length > 0)
+    ? liveItems
+    : (catalogueSnapshot.packages || []).filter((p) => String(p.pkgId || '') === String(id));
   const trips = (liveTrips && liveTrips.length > 0) ? liveTrips : (catalogueSnapshot.trips || []);
   const byId = new Map();
   trips.forEach((t) => { if (t && t.id) byId.set(String(t.id), t); });
