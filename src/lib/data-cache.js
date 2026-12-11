@@ -47,8 +47,12 @@ export const CACHE_TAGS = {
 // one full refresh of every dataset is 157 reads. At a 5 minute window that is
 // 288 refreshes a day, 45,216 reads, which is 90% of the 50,000 daily free
 // quota before a single admin action. At 30 minutes it is 48 refreshes,
-// 7,536 reads, 15% of the quota.
-const REVALIDATE_SECONDS = 1800;
+// 7,536 reads, 15% of the quota. It is now 60 minutes, 24 refreshes, about
+// 3,768 reads a day, because the free quota was still exhausted on 11 December
+// with a 30 minute window: the remaining burn is admin traffic and the full
+// catalogue re-read that every admin save triggers. An admin write still
+// invalidates the tag, so his own edits appear immediately.
+const REVALIDATE_SECONDS = 3600;
 
 export const getTripsCached = unstable_cache(
   async () => getAllTripsOrThrow(),
