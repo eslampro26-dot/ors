@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { cities, internalPackages, getLocalizedCity, getLocalizedPackage, getCategoryName } from '@/lib/data';
 import styles from './Navbar.module.css';
 import CurrencySwitcher from './CurrencySwitcher';
@@ -22,10 +23,32 @@ export default function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  // The Install App button used to be a dead click on desktop: no prompt, no
+  // dialog, no message. It only renders when the browser has offered an install
+  // prompt, or on a device where the guided install instructions apply.
+  const [canInstall, setCanInstall] = useState(false);
   const navRef = useRef(null);
+  const pathname = usePathname();
   const { locale, t, isReady } = useLanguage();
   const availableCategories = useCategoryAvailability();
   const hasEvents = useEventsAvailability();
+  // Only the homepage has a dark hero behind the bar. Everywhere else the page
+  // starts on a light background, where white text is unreadable.
+  const isHomePage = pathname === '/';
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const mobileDevice = /android|iphone|ipad|ipod|mobile/i.test(window.navigator.userAgent || '');
+    if (mobileDevice || window.__deferredPwaPrompt) setCanInstall(true);
+    const onPrompt = () => setCanInstall(true);
+    const onInstalled = () => setCanInstall(false);
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 20);
@@ -60,7 +83,10 @@ export default function Navbar() {
   }
 
   return (
-    <nav ref={navRef} className={`${styles.navbar} ${isScrolled ? styles.scrolled : styles.transparent}`}>
+    <nav
+      ref={navRef}
+      className={`${styles.navbar} ${isScrolled || !isHomePage || mobileOpen ? styles.scrolled : styles.transparent}`}
+    >
       <div className={styles.navContainer}>
         {/* Logo */}
         <Link href="/" className={styles.logo}>
@@ -164,7 +190,8 @@ export default function Navbar() {
             {t('nav.myBooking')}
           </Link>
 
-          {/* 9. Install App PWA Trigger */}
+          {/* 9. Install App PWA Trigger — hidden when the browser has no prompt */}
+          {canInstall && (
           <button
             type="button"
             onClick={() => {
@@ -178,6 +205,7 @@ export default function Navbar() {
             <span>📲</span>
             <span>{locale === 'ar' ? 'تثبيت التطبيق' : 'Install App'}</span>
           </button>
+          )}
         </div>
 
         {/* Right Header Actions: Language & Mobile Toggle */}

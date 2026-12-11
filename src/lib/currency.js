@@ -86,7 +86,7 @@ export function calculateEgpSettlement(amount, fromCurrency = 'EUR', rates = DEF
   const directEgpRate = fromCurrency === 'EGP' ? 1.0 : (egpAmount / num);
 
   return {
-    egpAmount,
+    egpAmount: roundMoney(egpAmount),
     appliedRate: Number(directEgpRate.toFixed(3)),
     amountInEur: Number(amountInEur.toFixed(2))
   };
@@ -101,15 +101,19 @@ export function formatDualPrice(amountEur, targetCurrency = 'EUR', rates = DEFAU
   const converted = convertFromEur(numEur, targetCurrency, rates);
   const { egpAmount } = calculateEgpSettlement(numEur, 'EUR', rates);
 
-  const primaryFormatted = `${targetCurr.symbol}${converted.toLocaleString()}`;
-  const egpFormatted = `${egpAmount.toLocaleString()} ${isAr ? 'ج.م' : 'EGP'}`;
+  // Money is rounded to two decimals before display: floating-point arithmetic
+  // was reaching customers as EUR52.650000000000006.
+  const roundMoney = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+  const fmt = (n) => roundMoney(n).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const primaryFormatted = `${targetCurr.symbol}${fmt(converted)}`;
+  const egpFormatted = `${fmt(egpAmount)} ${isAr ? 'ج.م' : 'EGP'}`;
 
   return {
     primaryFormatted,
-    convertedAmount: converted,
+    convertedAmount: roundMoney(converted),
     targetCurrency: targetCurr.code,
     symbol: targetCurr.symbol,
-    egpAmount,
+    egpAmount: roundMoney(egpAmount),
     egpFormatted,
     dualText: targetCurr.code === 'EGP' ? egpFormatted : `${primaryFormatted} (${isAr ? 'تقريباً' : 'approx.'} ${egpFormatted})`
   };

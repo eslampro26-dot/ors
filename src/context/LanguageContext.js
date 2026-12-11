@@ -12,40 +12,9 @@ const LanguageContext = createContext(null);
  * Modified to prioritize user's explicit choice over automatic detection
  */
 function detectInitialLocale() {
-  if (typeof window === 'undefined') return 'en';
-
-  // 1. Check localStorage first (user's explicit previous choice - highest priority)
-  const savedLocale = localStorage.getItem('orluxus_locale');
-  if (savedLocale && SUPPORTED_LOCALES.includes(savedLocale)) {
-    return savedLocale;
-  }
-  if (savedLocale) {
-    // Stored value is not a supported locale (e.g. legacy 'ar') — remove it
-    localStorage.removeItem('orluxus_locale');
-  }
-
-  // 2. Check NEXT_LOCALE cookie
-  const cookieMatch = document.cookie.match(/NEXT_LOCALE=([^;]*)/);
-  if (cookieMatch && SUPPORTED_LOCALES.includes(cookieMatch[1])) {
-    return cookieMatch[1];
-  }
-
-  // 3. Check URL path segment (e.g., /ar/packages → 'ar')
-  const segments = window.location.pathname.split('/').filter(Boolean);
-  if (segments.length > 0 && SUPPORTED_LOCALES.includes(segments[0])) {
-    return segments[0];
-  }
-
-  // 4. Detect browser/device language (important for mobile users) - only if no explicit choice
-  const browserLangs = navigator.languages || [navigator.language || 'en'];
-  for (const lang of browserLangs) {
-    const base = lang.split('-')[0].toLowerCase(); // e.g., "ar-EG" → "ar"
-    if (SUPPORTED_LOCALES.includes(base)) {
-      return base;
-    }
-  }
-
-  // 5. Default to English
+  // English only on the web. The site used to follow localStorage, a NEXT_LOCALE
+  // cookie, the URL or the browser language, so an Arabic browser landed on an
+  // Arabic site with no way back except a legal page.
   return 'en';
 }
 
@@ -69,23 +38,14 @@ export function LanguageProvider({ children }) {
   }, []);
 
   const setLocale = (newLocale) => {
-    if (!SUPPORTED_LOCALES.includes(newLocale)) return;
-    
-    setLocaleState(newLocale);
-    
-    // Persist the user's explicit choice
-    localStorage.setItem('orluxus_locale', newLocale);
-    document.cookie = `NEXT_LOCALE=${newLocale}; path=/; max-age=31536000; SameSite=Lax`;
-
-    // Update HTML attributes
-    const direction = ['ar'].includes(newLocale) ? 'rtl' : 'ltr';
-    document.documentElement.lang = newLocale;
-    document.documentElement.dir = direction;
-    document.documentElement.dataset.locale = newLocale;
-
-    const fontFamily = ['ar'].includes(newLocale) ? 'var(--font-ar)' : 'var(--font-en)';
-    document.body.style.fontFamily = fontFamily;
-    document.body.style.direction = direction;
+    // English only: nothing else is applied, and nothing is persisted.
+    if (newLocale !== 'en') return;
+    setLocaleState('en');
+    document.documentElement.lang = 'en';
+    document.documentElement.dir = 'ltr';
+    document.documentElement.dataset.locale = 'en';
+    document.body.style.fontFamily = 'var(--font-en)';
+    document.body.style.direction = 'ltr';
   };
 
   const msgs = getMessages(locale);
