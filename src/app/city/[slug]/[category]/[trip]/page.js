@@ -6,6 +6,9 @@ import { findTripBySlug, tripPath } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
 import { cleanTitle } from '@/lib/text';
 
+// Places, not products: no price, no offer, no booking handoff.
+const VENUE_CATEGORIES = new Set(['restaurants', 'cafes']);
+
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 
 async function loadTrip(slug, category, tripSlugParam) {
@@ -39,6 +42,9 @@ export async function generateMetadata({ params }) {
 
   const cityName = city?.nameEn || slug;
   const title = cleanTitle(trip.titleEn || trip.title || 'Trip');
+  // Restaurants and cafes are places, not products: the stored 1 is a
+  // placeholder, not a price, so it never appears in a title or description.
+  const isVenue = VENUE_CATEGORIES.has(String(category || '').toLowerCase());
   const tiers = getTripTiers(trip);
   const tierPrices = tiers.map((t) => Number(t.price) || 0).filter(Boolean);
   const promo = tiers.length <= 1 && Number(trip.displayPrice) > 0 && Number(trip.displayPrice) < Math.min(...tierPrices)
@@ -47,7 +53,7 @@ export async function generateMetadata({ params }) {
   const fromPrice = promo ?? Math.min(...tierPrices);
   const canonical = `${SITE_URL}/city/${slug}/${category}/${tripSlugParam}`;
   const description = (trip.tripDescriptionEn || `Book ${title} in ${cityName} with ORLUXUS.`).slice(0, 158);
-  const pageTitle = Number.isFinite(fromPrice) && fromPrice > 0
+  const pageTitle = !isVenue && Number.isFinite(fromPrice) && fromPrice > 0
     ? `${title} in ${cityName} from €${fromPrice} | ORLUXUS`
     : `${title} in ${cityName} | ORLUXUS`;
 
@@ -83,6 +89,7 @@ export default async function TripPage({ params }) {
   const cityName = city.nameEn;
   const categoryName = getCategoryName(category, 'en');
   const title = cleanTitle(trip.titleEn || trip.title || 'Trip');
+  const isVenue = VENUE_CATEGORIES.has(String(category || '').toLowerCase());
   const tiers = getTripTiers(trip);
   const tier = tiers[0];
   // Same offer logic as the category cards: a displayPrice below the tier price
@@ -91,7 +98,8 @@ export default async function TripPage({ params }) {
   const offerPrice = tiers.length <= 1 && Number(trip.displayPrice) > 0 && Number(trip.displayPrice) < tierPrice
     ? Number(trip.displayPrice)
     : null;
-  const price = offerPrice ?? tierPrice;
+  // A venue has no price to show: the stored 1 is a placeholder.
+  const price = isVenue ? 0 : (offerPrice ?? tierPrice);
   const duration = trip.duration || '';
   const description = trip.tripDescriptionEn || '';
   const meetingPoint = trip.locationUrl || '';
@@ -195,16 +203,16 @@ export default async function TripPage({ params }) {
 
         {description && (
           <section style={{ marginBottom: '1.75rem', maxWidth: '820px' }}>
-            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>About this trip</h2>
+            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{isVenue ? 'About this place' : 'About this trip'}</h2>
             <p style={{ lineHeight: 1.8 }}>{description}</p>
           </section>
         )}
 
         <section style={{ marginBottom: '1.75rem', maxWidth: '820px' }}>
-          <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>Price and what you get</h2>
+          <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{isVenue ? 'Good to know' : 'Price and what you get'}</h2>
           <ul style={{ lineHeight: 1.9, paddingLeft: '1.2rem' }}>
             {price > 0 && <li>Standard price: €{price} per person</li>}
-            {duration && <li>Duration: {duration}</li>}
+            {duration && <li>{isVenue ? 'Opening hours' : 'Duration'}: {duration}</li>}
             {tier?.childPrice > 0 && <li>Child price: €{tier.childPrice}</li>}
             {tier?.infantPrice > 0 && <li>Infant price: €{tier.infantPrice}</li>}
             {extras.length > 0 && <li>Optional extras can be requested during checkout</li>}
@@ -222,7 +230,8 @@ export default async function TripPage({ params }) {
         )}
 
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '2.5rem' }}>
-          <Link href={checkoutHref} className="btn btn-primary">Book this trip</Link>
+          {/* A venue has no price to charge, so it has no checkout handoff. */}
+          {!isVenue && <Link href={checkoutHref} className="btn btn-primary">Book this trip</Link>}
           <Link href={`/city/${slug}/${category}`} className="btn btn-secondary">See all {categoryName.toLowerCase()} in {cityName}</Link>
         </div>
 
