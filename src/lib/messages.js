@@ -10,7 +10,7 @@ export const messages = {
       reviews: 'Reviews',
       cities: 'Cities',
       egyptPackages: 'Egypt Packages',
-      egyptPackagesDesc: 'Complete vacation packages including hotel accommodations, flights, and private transfers.',
+      egyptPackagesDesc: 'Curated sets of trips, grouped by theme.',
       myBooking: '🔑 My Booking',
       partners: 'Partners',
       aboutUs: 'Our Story',
