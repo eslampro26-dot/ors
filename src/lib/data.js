@@ -233,7 +233,7 @@ export const internalPackages = [
       zh: "休闲度假套餐", ja: "リラクゼーションパック"
     },
     descriptions: {
-      en: "Luxury hotel bookings, room categories, and bespoke stays across Egypt",
+      en: "A curated set of relaxed, easy-going trips and days out across Egypt",
       ar: "حجز أفخم الفنادق والمنتجعات المصرية مع مختلف تصنيفات الغرف وتأكيد فوري",
       de: "Luxushotels und maßgeschneiderte Aufenthalte in ganz Ägypten",
       fr: "Réservations d'hôtels de luxe et séjours sur mesure en Égypte",
