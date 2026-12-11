@@ -39,9 +39,15 @@ export const CACHE_TAGS = {
 };
 
 // Catalogue data changes rarely, and admin writes invalidate the tag, so a
-// 5 minute window costs nothing in freshness and collapses Firestore reads to
-// about one full read per dataset per 5 minutes per deployment.
-const REVALIDATE_SECONDS = 300;
+// 30 minute window costs nothing in freshness and collapses Firestore reads to
+// about one full read per dataset per 30 minutes per deployment.
+//
+// Measured on 11 December 2026: trips is 109 documents and packages is 45, so
+// one full refresh of every dataset is 157 reads. At a 5 minute window that is
+// 288 refreshes a day, 45,216 reads, which is 90% of the 50,000 daily free
+// quota before a single admin action. At 30 minutes it is 48 refreshes,
+// 7,536 reads, 15% of the quota.
+const REVALIDATE_SECONDS = 1800;
 
 export const getTripsCached = unstable_cache(
   async () => getAllTripsOrThrow(),
