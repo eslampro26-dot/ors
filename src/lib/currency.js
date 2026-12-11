@@ -92,6 +92,9 @@ export function calculateEgpSettlement(amount, fromCurrency = 'EUR', rates = DEF
   };
 }
 
+/** Rounds a money value to two decimals for display and arithmetic. */
+export const roundMoney = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+
 /**
  * Formats a dual price display (e.g. €500 (approx. 26,750 EGP))
  */
@@ -103,7 +106,6 @@ export function formatDualPrice(amountEur, targetCurrency = 'EUR', rates = DEFAU
 
   // Money is rounded to two decimals before display: floating-point arithmetic
   // was reaching customers as EUR52.650000000000006.
-  const roundMoney = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
   const fmt = (n) => roundMoney(n).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   const primaryFormatted = `${targetCurr.symbol}${fmt(converted)}`;
   const egpFormatted = `${fmt(egpAmount)} ${isAr ? 'ج.م' : 'EGP'}`;
