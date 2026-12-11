@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BLOG_ARTICLES, getArticle } from '@/lib/blog-articles';
 import Navbar from '@/components/navigation/Navbar';
-import MainFooter from '@/components/MainFooter';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 
@@ -138,7 +137,6 @@ export default async function BlogArticlePage({ params }) {
         </section>
       </article>
 
-      <MainFooter />
     </main>
   );
 }
