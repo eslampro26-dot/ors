@@ -7,6 +7,10 @@ const BLOG_SLUGS = new Set([
   'giftun-island-orange-bay',
   'luxor-day-trip-from-hurghada',
   'hurghada-desert-safari-quad-or-jeep',
+  'best-time-to-visit-hurghada',
+  'hurghada-or-sharm-el-sheikh',
+  'diving-for-beginners-hurghada',
+  'three-days-in-hurghada',
 ]);
 
 // Next answers a soft 404 (status 200) for notFound() inside these dynamic
