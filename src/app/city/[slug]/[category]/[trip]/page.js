@@ -4,7 +4,6 @@ import { cities, getCategoryName, getTripTiers } from '@/lib/data';
 import { getTripsCached } from '@/lib/data-cache';
 import { findTripBySlug, tripPath } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
-import MainFooter from '@/components/MainFooter';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 
@@ -251,7 +250,6 @@ export default async function TripPage({ params }) {
           </section>
         )}
       </div>
-      <MainFooter />
     </main>
   );
 }

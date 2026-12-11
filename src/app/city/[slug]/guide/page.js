@@ -4,7 +4,6 @@ import { cities } from '@/lib/data';
 import { cityArticles } from '@/lib/cityArticles';
 import { BLOG_ARTICLES } from '@/lib/blog-articles';
 import Navbar from '@/components/navigation/Navbar';
-import MainFooter from '@/components/MainFooter';
 
 export const dynamic = 'force-dynamic';
 
@@ -121,7 +120,6 @@ export default async function CityGuidePage({ params }) {
         </div>
       </article>
 
-      <MainFooter />
     </main>
   );
 }
