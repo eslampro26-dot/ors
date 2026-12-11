@@ -326,6 +326,11 @@ export const internalPackages = [
 ];
 
 export const categoryTranslations = {
+  "restaurants-cafes": {
+    en: "Restaurants & Caf\u00e9s", ar: "\u0645\u0637\u0627\u0639\u0645 \u0648\u0645\u0642\u0627\u0647\u064a", de: "Restaurants & Caf\u00e9s", fr: "Restaurants & Caf\u00e9s",
+    es: "Restaurantes y Cafeter\u00edas", it: "Ristoranti e Caff\u00e8", ru: "\u0420\u0435\u0441\u0442\u043e\u0440\u0430\u043d\u044b \u0438 \u043a\u0430\u0444\u0435", tr: "Restoranlar ve Kafeler",
+    zh: "\u9910\u5385\u4e0e\u5496\u5561\u9986", ja: "\u30ec\u30b9\u30c8\u30e9\u30f3\u3068\u30ab\u30d5\u30a7"
+  },
   "sea-trips": {
     en: "Sea Trips", ar: "رحلات بحرية", de: "Seekreuzfahrten", fr: "Croisières Maritimes",
     es: "Cruceros Marítimos", it: "Crociere in Barca", ru: "Морские круизы", tr: "Deniz Turları",

@@ -11,12 +11,21 @@ export default async function CategoryPage({ params }) {
   const city = cities.find(c => c.slug === slug);
   if (!city) notFound();
 
-  const catInfo = city.categories?.find(c => c.id === category);
+  // Restaurants and cafes are one section on the site; the data keeps them as
+  // two separate categories.
+  const MERGED_SECTION = 'restaurants-cafes';
+  const mergedFrom = category === MERGED_SECTION ? ['restaurants', 'cafes'] : null;
+
+  const catInfo = mergedFrom
+    ? city.categories?.find(c => mergedFrom.includes(c.id))
+    : city.categories?.find(c => c.id === category);
   if (!catInfo) notFound();
 
   let initialTrips = null;
   try {
-    const trips = await getTrips(slug, category);
+    const trips = mergedFrom
+      ? (await Promise.all(mergedFrom.map(cat => getTrips(slug, cat)))).flat()
+      : await getTrips(slug, category);
     // Never ship base64 data: URIs through the RSC payload — same rule as /api/trips.
     initialTrips = (trips || []).map(t => {
       const out = { ...t };

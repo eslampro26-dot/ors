@@ -107,7 +107,11 @@ function CheckoutContent() {
   // Parse query parameters
   const tripId = searchParams.get('tripId') || searchParams.get('itemId') || '';
   const itemTierParam = searchParams.get('itemTier') || '';
-  const basePrice = parseFloat(searchParams.get('price') || '0');
+  const paramBasePrice = parseFloat(searchParams.get('price') || '0');
+  // The URL price is only a hint. The catalogue price is fetched from the server
+  // below and replaces it, so the customer never sees a number the server will
+  // not charge.
+  const [basePrice, setBasePrice] = useState(paramBasePrice);
   // Real (pre-offer) price carried alongside an offer price — shown struck.
   const originalPriceParam = parseFloat(searchParams.get('originalPrice') || '0');
   const hasOfferPrice = originalPriceParam > basePrice && basePrice > 0;
@@ -140,6 +144,45 @@ function CheckoutContent() {
   const [bookingDate, setBookingDate] = useState(isHotelBooking && hotelCheckIn ? hotelCheckIn : '');
   const [pickupLocation, setPickupLocation] = useState('');
   const [selectedExtras, setSelectedExtras] = useState({});
+
+  // Server price: replaces the ?price= hint with the catalogue price for the
+  // selected tier, travellers and add-ons. Read-only; the booking API recomputes
+  // the same quote again when the booking is created.
+  useEffect(() => {
+    const itemId = tripId || searchParams.get('itemId') || '';
+    if (!itemId) return undefined;
+    let cancelled = false;
+    const extrasDetails = Object.keys(selectedExtras || {})
+      .filter((id) => selectedExtras[id])
+      .map((id) => ({ id }));
+    fetch('/api/booking-quote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        itemId,
+        itemType: type,
+        tier,
+        itemTier: itemTierParam,
+        category,
+        occupancy: hotelOccupancy,
+        nights: hotelNights,
+        travelers,
+        children,
+        infants,
+        extrasDetails,
+      }),
+    })
+      .then((r) => r.json())
+      .then((q) => {
+        if (cancelled || !q || !q.ok) return;
+        const serverBase = Number(q.basePrice);
+        if (Number.isFinite(serverBase) && serverBase > 0) {
+          setBasePrice((prev) => (Math.abs(prev - serverBase) > 0.009 ? serverBase : prev));
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [tripId, searchParams, type, tier, itemTierParam, category, hotelOccupancy, hotelNights, travelers, children, infants, selectedExtras]);
   const [specialRequests, setSpecialRequests] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [cancellationAccepted, setCancellationAccepted] = useState(false);

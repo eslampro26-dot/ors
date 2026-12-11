@@ -24,6 +24,24 @@ export default function CityPage() {
     notFound();
   }
 
+  // Restaurants and cafes are one section on the city page; the data keeps them
+  // as two categories. The merged tile appears when either has trips, and keeps
+  // the position of the first one.
+  const displayCategories = (() => {
+    const shown = (city.categories || []).filter(cat => isCategoryAvailable(availableCategories, city.slug, cat.id));
+    const hasMerged = shown.some(c => c.id === 'restaurants' || c.id === 'cafes');
+    const out = [];
+    let pushed = false;
+    shown.forEach((cat) => {
+      if (cat.id === 'restaurants' || cat.id === 'cafes') {
+        if (hasMerged && !pushed) { out.push({ id: 'restaurants-cafes' }); pushed = true; }
+        return;
+      }
+      out.push(cat);
+    });
+    return out;
+  })();
+
   const customDest = settings?.destinations?.[slug];
   const dynamicCity = {
     ...city,
@@ -257,7 +275,7 @@ export default function CityPage() {
           gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
           gap: 'var(--space-lg)'
         }}>
-          {city.categories.filter(cat => isCategoryAvailable(availableCategories, city.slug, cat.id)).map((cat, idx) => {
+          {displayCategories.map((cat, idx) => {
             const categoryName = getCategoryName(cat.id, locale);
             
             return (
