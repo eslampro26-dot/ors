@@ -246,7 +246,10 @@ export async function middleware(request) {
   if (cityMatch) {
     const [, citySlug, second] = cityMatch;
     const city = cities.find((c) => c.slug === citySlug);
-    const isKnown = Boolean(city) && (!second || second === 'guide' || (city.categories || []).some((c) => c.id === second));
+    // 'tours' and 'guide' are real sub-routes for every city even though neither
+    // is a category id, so they must not be caught by the unknown-slug guard.
+    const alwaysAllowed = new Set(['guide', 'tours']);
+    const isKnown = Boolean(city) && (!second || alwaysAllowed.has(second) || (city.categories || []).some((c) => c.id === second));
     if (!isKnown) {
       return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
     }
