@@ -77,6 +77,21 @@
   flex-shrink: 0;
 }
 
+.seeAll {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: var(--gold-600);
+  text-decoration: none;
+  white-space: nowrap;
+  padding: 6px 2px;
+  margin-inline-end: 4px;
+}
+
+.seeAll:hover {
+  text-decoration: underline;
+}
+
 .arrow {
   width: 34px;
   height: 34px;
@@ -213,7 +228,7 @@
   font-weight: 700;
   color: var(--text-primary);
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -260,8 +275,12 @@
     --strip-pad: var(--space-sm);
   }
 
-  .controls {
+  .arrow {
     display: none;
+  }
+
+  .seeAll {
+    font-size: 0.8rem;
   }
 
   .group {

@@ -245,15 +245,6 @@ export default function Home() {
     // --- Row per internal package (real DB items) ---
     const packageGroups = (internalPackages || []).map((pkg) => {
       const locPkg = getLocalizedPackage(pkg, locale);
-      const overviewCard = {
-        id: `pkg-${pkg.id}`,
-        title: locPkg.name || pkg.id,
-        type: stripType.package,
-        url: `/packages/${pkg.id}`,
-        image: PACKAGE_IMAGES[pkg.id] || FALLBACK_IMG,
-        price: null,
-        meta: locPkg.icon || '',
-      };
       const itemCards = (packageItemsMap[pkg.id] || [])
         .filter(it => {
           if (!it || it.deleted) return false;
@@ -280,19 +271,21 @@ export default function Home() {
         id: `row-${pkg.id}`,
         title: locPkg.name || pkg.id,
         icon: locPkg.icon || '',
-        items: [overviewCard, ...itemCards].slice(0, 15),
+        seeAll: `/packages/${pkg.id}`,
+        items: itemCards.slice(0, 15),
       };
-    }).filter(g => g.items.length > 1); // Only show if has real items (not just overview)
+    }).filter(g => g.items.length > 1); // Only show rows with real items
 
     // --- Destinations row ---
     const cityItems = (cities || []).map(c => {
       const locCity = getLocalizedCity(c, locale);
+      const uploaded = destinationsOverride?.[c.slug]?.image;
       return {
         id: `city-${c.slug}`,
         title: locCity.name || c.slug,
         type: stripType.destination,
         url: `/city/${c.slug}`,
-        image: c.heroImage || c.image || FALLBACK_IMG,
+        image: uploaded || c.heroImage || c.image || FALLBACK_IMG,
         price: null,
         meta: '',
       };
@@ -375,7 +368,7 @@ export default function Home() {
     }
 
     return [...packageGroups, ...destinationGroup, ...tripGroups];
-  }, [allTripsList, cities, internalPackages, packageItemsMap, locale]);
+  }, [allTripsList, cities, internalPackages, packageItemsMap, destinationsOverride, locale]);
 
   const handleReviewImageUpload = (e) => {
     const file = e.target.files?.[0];
