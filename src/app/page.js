@@ -5,9 +5,9 @@ import Link from 'next/link';
 import Navbar from '@/components/navigation/Navbar';
 import OptimizedImage from '@/components/OptimizedImage';
 import LazySection, { SectionSkeleton } from '@/components/LazySection';
-import { cities, internalPackages, getLocalizedCity, getLocalizedPackage, getCategoryName } from '@/lib/data';
+import { cities, getLocalizedCity, getCategoryName } from '@/lib/data';
 import DiscoveryStrip from '@/components/DiscoveryStrip';
-import { getReviews, addReview, getSocialMedia, getPackages } from '@/lib/db';
+import { getReviews, addReview, getSocialMedia } from '@/lib/db';
 import { useLanguage } from '@/context/LanguageContext';
 import { getMessages, messages } from '@/lib/messages';
 import { useSettings, getPolicyText } from '@/hooks/useSettings';
@@ -102,7 +102,6 @@ export default function Home() {
   // Live Global Search State
   const [searchQuery, setSearchQuery] = useState('');
   const [allTripsList, setAllTripsList] = useState([]);
-  const [packageItemsMap, setPackageItemsMap] = useState({});
 
   useEffect(() => {
     import('@/lib/db').then(db => {
@@ -114,25 +113,6 @@ export default function Home() {
         }).catch(() => {});
       }
     }).catch(() => {});
-  }, []);
-
-  // Load real items for every internal package (hotels, cruises, diving...)
-  useEffect(() => {
-    const mountedRef = { isMounted: true };
-    if (typeof window === 'undefined') return;
-    Promise.all(
-      (internalPackages || []).map(pkg =>
-        getPackages(pkg.id).then(items => ({ pkgId: pkg.id, items })).catch(() => ({ pkgId: pkg.id, items: [] }))
-      )
-    ).then(results => {
-      if (!mountedRef.isMounted) return;
-      const map = {};
-      results.forEach(({ pkgId, items }) => {
-        map[pkgId] = Array.isArray(items) ? items : [];
-      });
-      setPackageItemsMap(map);
-    }).catch(() => {});
-    return () => { mountedRef.isMounted = false; };
   }, []);
 
   const searchResults = useMemo(() => {
@@ -242,40 +222,6 @@ export default function Home() {
     };
     const FALLBACK_IMG = '/egypt_bg.jpg';
 
-    // --- Row per internal package (real DB items) ---
-    const packageGroups = (internalPackages || []).map((pkg) => {
-      const locPkg = getLocalizedPackage(pkg, locale);
-      const itemCards = (packageItemsMap[pkg.id] || [])
-        .filter(it => {
-          if (!it || it.deleted) return false;
-          // Must have real image (not placeholder)
-          const hasRealImage = it.image && !it.image.includes('glass-boat') && !it.image.includes('/images/trips/glass-boat');
-          const hasImagesArray = Array.isArray(it.images) && it.images.length > 0 && it.images[0] && !it.images[0].includes('glass-boat');
-          if (!hasRealImage && !hasImagesArray) return false;
-          // Must have real title (not test names)
-          const title = locale === 'ar' ? (it.titleAr || it.titleEn) : (it.titleEn || it.titleAr);
-          if (!title || title.length < 3 || title.toUpperCase().includes('TEST')) return false;
-          return true;
-        })
-        .slice(0, 14)
-        .map(it => ({
-          id: `pkgitem-${pkg.id}-${it.id}`,
-          title: (locale === 'ar' ? (it.titleAr || it.titleEn) : (it.titleEn || it.titleAr)) || '',
-          type: stripType.package,
-          url: `/checkout?pkgId=${pkg.id}&itemId=${it.id}&price=${it.price || 199}&type=${pkg.id === 'relaxation' ? 'hotel' : 'trip'}&category=${pkg.id === 'relaxation' ? 'hotels' : ''}&titleAr=${encodeURIComponent(it.titleAr || '')}&titleEn=${encodeURIComponent(it.titleEn || '')}`,
-          image: it.image || (Array.isArray(it.images) && it.images[0]) || PACKAGE_IMAGES[pkg.id] || FALLBACK_IMG,
-          price: it.price || null,
-          meta: it.hotelRating ? `★ ${it.hotelRating}` : (it.hotelCity || ''),
-        }));
-      return {
-        id: `row-${pkg.id}`,
-        title: locPkg.name || pkg.id,
-        icon: locPkg.icon || '',
-        seeAll: `/packages/${pkg.id}`,
-        items: itemCards.slice(0, 15),
-      };
-    }).filter(g => g.items.length > 1); // Only show rows with real items
-
     // --- Destinations row ---
     const cityItems = (cities || []).map(c => {
       const locCity = getLocalizedCity(c, locale);
@@ -296,6 +242,8 @@ export default function Home() {
 
     // --- Trip rows grouped by category ---
     const capLocale = locale ? locale.charAt(0).toUpperCase() + locale.slice(1) : 'En';
+    // Cafes, restaurants and transfers are not trips and must not sit in these rows
+    const NON_TRIP_CATEGORIES = new Set(['cafes', 'restaurants', 'transfers']);
     const validTrips = (allTripsList || []).filter(t => {
       if (!t || t.deleted || (typeof t.id === 'string' && t.id.startsWith('del_'))) return false;
       // Must have a real image (not placeholder)
@@ -306,7 +254,8 @@ export default function Home() {
       const capLocale = locale ? locale.charAt(0).toUpperCase() + locale.slice(1) : 'En';
       const title = t[`title${capLocale}`] || t.titles?.[locale] || (locale === 'ar' ? (t.titleAr || t.titleEn) : (t.titleEn || t.titleAr)) || t.title;
       if (!title || title.length < 3) return false;
-      if (!t.city || !t.category) return false;
+      if (!t.category) return false;
+      if (NON_TRIP_CATEGORIES.has(String(t.category).toLowerCase())) return false;
       return true;
     });
     const tripCard = (t) => {
@@ -319,46 +268,35 @@ export default function Home() {
         url: `/checkout?tripId=${t.id}&price=${t.price || 50}&titleAr=${encodeURIComponent(t.titleAr || '')}&titleEn=${encodeURIComponent(t.titleEn || '')}`,
         image: t.image || (Array.isArray(t.images) && t.images[0]) || FALLBACK_IMG,
         price: t.price || null,
-        meta: t.city || '',
+        meta: '',
       };
     };
 
-    const CATEGORY_ORDER = ['sea-trips', 'desert-trips', 'city-tours', 'internal-packages', 'entertainment', 'packages'];
+    // Rows are headed by the trip's own category, so the heading always matches
+    // the cards. Sea first, then desert, then city tours; any other real trip
+    // category falls into one More Trips row.
+    const ROW_ORDER = ['sea-trips', 'desert-trips', 'city-tours'];
     const tripsByCat = {};
     validTrips.forEach(t => {
-      const cat = t.category || 'other';
+      const cat = String(t.category || 'other').toLowerCase();
       if (!tripsByCat[cat]) tripsByCat[cat] = [];
       tripsByCat[cat].push(t);
     });
 
-    const catEntries = Object.entries(tripsByCat);
-    const mainCats = catEntries.filter(([, list]) => list.length >= 2);
-    const minorCats = catEntries.filter(([, list]) => list.length < 2);
+    const tripGroups = ROW_ORDER
+      .filter(cat => (tripsByCat[cat] || []).length >= 2)
+      .map(cat => ({
+        id: `row-cat-${cat}`,
+        title: getCategoryName(cat, locale) || cat,
+        icon: '',
+        items: tripsByCat[cat].slice(0, 14).map(tripCard),
+      }));
 
-    // Sort by category priority, then by trip count (largest first)
-    mainCats.sort(([a, listA], [b, listB]) => {
-      const ia = CATEGORY_ORDER.indexOf(a);
-      const ib = CATEGORY_ORDER.indexOf(b);
-      const pa = ia === -1 ? 99 : ia;
-      const pb = ib === -1 ? 99 : ib;
-      if (pa !== pb) return pa - pb;
-      return listB.length - listA.length;
-    });
+    const overflowTrips = Object.entries(tripsByCat)
+      .filter(([cat]) => !ROW_ORDER.includes(cat))
+      .flatMap(([, list]) => list);
 
-    // Keep at most 3 trip rows: top categories + one merged "More Trips" row
-    const MAX_TRIP_ROWS = 3;
-    const namedCats = mainCats.slice(0, MAX_TRIP_ROWS - 1);
-    const overflowCats = mainCats.slice(MAX_TRIP_ROWS - 1);
-    const overflowTrips = [...overflowCats.flatMap(([, list]) => list), ...minorCats.flatMap(([, list]) => list)];
-
-    const tripGroups = namedCats.map(([cat, list]) => ({
-      id: `row-cat-${cat}`,
-      title: getCategoryName(cat, locale) || cat,
-      icon: '',
-      items: list.slice(0, 14).map(tripCard),
-    }));
-
-    if (overflowTrips.length > 0) {
+    if (overflowTrips.length >= 2) {
       tripGroups.push({
         id: 'row-cat-more',
         title: isAr ? 'المزيد من الرحلات' : 'More Trips',
@@ -367,8 +305,8 @@ export default function Home() {
       });
     }
 
-    return [...packageGroups, ...destinationGroup, ...tripGroups];
-  }, [allTripsList, cities, internalPackages, packageItemsMap, destinationsOverride, locale]);
+    return [...tripGroups, ...destinationGroup];
+  }, [allTripsList, cities, destinationsOverride, locale]);
 
   const handleReviewImageUpload = (e) => {
     const file = e.target.files?.[0];
