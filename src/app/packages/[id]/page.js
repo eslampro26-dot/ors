@@ -53,7 +53,6 @@ export async function generateMetadata({ params }) {
   const locPkg = getLocalizedPackage(pkg, 'en');
   const trips = await loadPackageItems(id);
   const name = cleanTitle(locPkg.name || id);
-  const isEmpty = trips.length === 0;
   const cityName = cleanTitle(cities.find((c) => c.slug === (trips[0]?.slug || ''))?.nameEn || 'Hurghada');
   const isEmptyMeta = trips.length === 0;
   const title = isEmptyMeta
@@ -84,6 +83,7 @@ export default async function PackagePage({ params }) {
   const locPkg = getLocalizedPackage(pkg, 'en');
   const name = cleanTitle(locPkg.name || id);
   const cityName = cleanTitle(cities.find((c) => c.slug === (trips[0]?.slug || ''))?.nameEn || 'Hurghada');
+  const isEmpty = trips.length === 0;
 
   return (
     <main style={{ minHeight: '100vh', background: 'var(--bg-primary)', paddingBottom: '4rem' }}>
