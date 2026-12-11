@@ -4,10 +4,24 @@ import { headers } from 'next/headers';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 
+// The static catalogue stores localized fields as names.en / descriptions.en,
+// which the metadata below never read, so every package page fell back to the
+// generic "Luxury Package" title. Normalise both shapes here.
+function normalizePkg(pkg) {
+  if (!pkg) return null;
+  const nameEn = pkg.nameEn || pkg.names?.en || '';
+  const descriptionEn = pkg.descriptionEn || pkg.descriptions?.en || '';
+  return {
+    ...pkg,
+    nameEn,
+    descriptionEn: descriptionEn || pkg.descriptionEn || '',
+  };
+}
+
 async function fetchPackage(id) {
   // 1. Check static data first
   const staticPkg = internalPackages.find(p => String(p.id) === String(id));
-  if (staticPkg) return staticPkg;
+  if (staticPkg) return normalizePkg(staticPkg);
 
   // 2. Check Firestore via Admin SDK (server-side only)
   try {
@@ -15,7 +29,7 @@ async function fetchPackage(id) {
     if (adminDb) {
       const snap = await adminDb.collection('packages').doc(String(id)).get();
       if (snap.exists) {
-        return { id: snap.id, ...snap.data() };
+        return normalizePkg({ id: snap.id, ...snap.data() });
       }
     }
   } catch (e) {
@@ -37,7 +51,7 @@ export async function generateMetadata({ params }) {
   }
 
   const title = `${pkg.nameEn || pkg.nameAr || 'Luxury Package'} | ORLUXUS Egypt Tours`;
-  const description = (pkg.descriptionEn || pkg.descriptionAr || `Explore ${pkg.nameEn || 'Egypt'} with ORLUXUS. All-inclusive luxury package with VIP transfers, guided tours, and premium experiences.`).slice(0, 160);
+  const description = (pkg.descriptionEn || pkg.descriptionAr || `Book ${pkg.nameEn || 'your Egypt package'} with ORLUXUS. VIP transfers, guided tours and premium experiences.`).slice(0, 160);
   const image = pkg.image || `${SITE_URL}/og-image.jpg`;
   const canonical = `${SITE_URL}/packages/${id}`;
 
