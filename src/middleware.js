@@ -253,7 +253,10 @@ export async function middleware(request) {
     // 'tours' and 'guide' are real sub-routes for every city even though neither
     // is a category id, so they must not be caught by the unknown-slug guard.
     const alwaysAllowed = new Set(['guide', 'tours']);
-    const isKnown = Boolean(city) && (!second || alwaysAllowed.has(second) || (city.categories || []).some((c) => c.id === second));
+    const cityCats = (city?.categories || []).map((c) => c.id);
+    const mergedSectionAllowed = second === 'restaurants-cafes'
+      && (cityCats.includes('restaurants') || cityCats.includes('cafes'));
+    const isKnown = Boolean(city) && (!second || alwaysAllowed.has(second) || mergedSectionAllowed || cityCats.includes(second));
     if (!isKnown) {
       return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
     }
