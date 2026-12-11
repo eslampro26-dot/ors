@@ -53,11 +53,15 @@ export default async function sitemap() {
   }
 
   const availableCats = new Set();
+  const tripEntries = [];
   trips.forEach((trip) => {
     if (!trip || trip.deleted) return;
     const slug = trip.slug || trip.citySlug || '';
     const category = trip.category || trip.catId || '';
-    if (slug && category) availableCats.add(`${slug}|${category}`);
+    if (slug && category) {
+      availableCats.add(`${slug}|${category}`);
+      tripEntries.push({ slug, category, updatedAt: trip.updatedAt });
+    }
   });
 
   // 3. City destination pages, tours, guides and category tabs
@@ -103,6 +107,12 @@ export default async function sitemap() {
     const slug = t.slug || t.citySlug;
     const category = t.category || t.catId;
     if (slug && category) addPage(`/city/${slug}/${category}`, 0.8, t.updatedAt);
+  });
+
+  // 6. One URL per live trip category, so a category with offers is reachable
+  // even when the city config does not list it as a tab.
+  tripEntries.forEach((t) => {
+    addPage(`/city/${t.slug}/${t.category}`, 0.8, t.updatedAt ? new Date(t.updatedAt) : null, 'weekly');
   });
 
   return Array.from(urlMap.values());
