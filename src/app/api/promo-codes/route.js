@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { getPromoCodes, addPromoCode, deletePromoCode, validatePromoCode, consumePromoCode, savePromoCodes } from '@/lib/db.admin';
 import { getCookieFromRequest, verifyAgentToken, verifyAdminToken } from '@/lib/auth'
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
+import { revalidateTag } from 'next/cache';
+import { getPromoCodesCached, ADMIN_TAGS } from '@/lib/admin-cache';
 
 function isAdmin(request) {
   const adminToken = getCookieFromRequest(request, 'admin_session');
@@ -39,7 +41,8 @@ export async function GET(request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const codes = await getPromoCodes();
+    // Cached for 30 seconds; every write below invalidates it.
+    const codes = await getPromoCodesCached();
     return NextResponse.json(codes);
   } catch (e) {
     console.error('API Error fetching promo codes:', e);
@@ -154,6 +157,7 @@ export async function PUT(request) {
       return NextResponse.json({ error: 'Invalid data format' }, { status: 400 });
     }
     const result = await savePromoCodes(codes);
+    if (result) revalidateTag(ADMIN_TAGS.promos);
     return NextResponse.json({ success: result });
   } catch (e) {
     console.error('API Error updating promo codes:', e);

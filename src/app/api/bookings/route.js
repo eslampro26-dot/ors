@@ -6,6 +6,8 @@ import { sendBookingEmailServer } from '@/lib/serverEmail';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 import { computeBookingQuote, computeEgpSettlement } from '@/lib/serverPricing';
 import { noStoreJson } from '@/lib/apiHeaders';
+import { revalidateTag } from 'next/cache';
+import { getBookingsCached, ADMIN_TAGS } from '@/lib/admin-cache';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +16,9 @@ export async function GET(request) {
     if (!isAdminRequest(request)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    const bookings = await getBookings();
+    // Cached for 30 seconds: opening the dashboard twice must not be two full
+    // collection reads. Every write below invalidates this tag.
+    const bookings = await getBookingsCached();
     return noStoreJson(bookings);
   } catch (e) {
     return NextResponse.json([], { status: 500 });
@@ -231,6 +235,7 @@ export async function POST(request) {
     if (!result) {
       return NextResponse.json({ error: 'Failed to add booking' }, { status: 500 });
     }
+    revalidateTag(ADMIN_TAGS.bookings);
     return NextResponse.json(result, { status: 201 });
   } catch (e) {
     console.error('API Error adding booking:', e);
@@ -249,6 +254,7 @@ export async function PUT(request) {
     if (commissionPayoutStatus !== undefined) {
       const payoutRes = await updateBookingCommissionPayout(id, commissionPayoutStatus);
       if (!status) {
+        if (payoutRes) revalidateTag(ADMIN_TAGS.bookings);
         return NextResponse.json({ success: !!payoutRes });
       }
     }
@@ -277,6 +283,7 @@ export async function PUT(request) {
       }
     }
 
+    if (result) revalidateTag(ADMIN_TAGS.bookings);
     return NextResponse.json({ success: !!result });
   } catch (e) {
     return NextResponse.json({ error: 'Failed to update booking' }, { status: 500 });
@@ -291,6 +298,7 @@ export async function DELETE(request) {
     const { id } = await request.json();
     if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
     const result = await deleteBooking(id);
+    if (result) revalidateTag(ADMIN_TAGS.bookings);
     return NextResponse.json({ success: !!result });
   } catch (e) {
     return NextResponse.json({ error: 'Failed to delete booking' }, { status: 500 });
