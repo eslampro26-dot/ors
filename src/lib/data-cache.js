@@ -107,6 +107,12 @@ const lastGood = (globalThis.__orluxusLastGood ||= new Map());
 const snapshotFor = {
   trips: () => catalogueSnapshot.trips || [],
   packages: () => catalogueSnapshot.packages || [],
+  // Settings are never invented: the snapshot carries only the public values
+  // captured before the outage, and an empty object lets the app use its own
+  // defaults instead of showing an error banner.
+  settings: () => ({ settings: catalogueSnapshot.settings || {}, social: catalogueSnapshot.social || {} }),
+  reviews: () => [],
+  events: () => [],
 };
 
 // Best-effort flag so the UI can say prices may be a little out of date.
@@ -139,7 +145,8 @@ export async function withFallback(key, load) {
     const snap = snapshotFor[key];
     if (snap) {
       const data = snap();
-      if (Array.isArray(data) && data.length > 0) {
+      const usable = Array.isArray(data) ? data.length > 0 || key === 'reviews' || key === 'events' : Boolean(data);
+      if (usable) {
         console.warn(`[data-cache] ${key} refresh failed and no cached value; serving the deployment snapshot:`, error?.message);
         markStale(key);
         return { data, stale: true, ageMs: null, source: 'snapshot' };
