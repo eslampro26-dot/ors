@@ -555,19 +555,7 @@ export default function PrivacyPage() {
             {data.badge}
           </span>
         </div>
-        {/* Language Switcher — يغير لغة الموقع كله */}
-        <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-          {LANG_OPTIONS.map((l) => (
-            <button
-              key={l.code}
-              onClick={() => setLocale(l.code)}
-              title={l.name}
-              style={{ padding: '4px 9px', borderRadius: '6px', border: locale === l.code ? '1.5px solid #c9a227' : '1px solid #e5e7eb', background: locale === l.code ? '#fef9ec' : '#fff', color: locale === l.code ? '#8c6a12' : '#6b7280', fontWeight: locale === l.code ? '700' : '400', fontSize: '0.78rem', cursor: 'pointer' }}
-            >
-              {l.flag} {l.name}
-            </button>
-          ))}
-        </div>
+        {/* The language switcher was removed: the web is English only. */}
       </nav>
 
       {/* Main Content */}

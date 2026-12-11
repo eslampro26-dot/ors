@@ -5,7 +5,6 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager
 } from 'firebase/firestore';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || 'AIzaSyA3Q9bwzj9Xr05ha_gMIMrg-pOTIhSeCTI',
@@ -58,11 +57,10 @@ try {
   }
 }
 
-// Firebase Auth — used for verified Google sign-in on reviews
-const auth = getAuth(app);
-const googleProvider = new GoogleAuthProvider();
-googleProvider.addScope('profile');
-googleProvider.addScope('email');
+// Firebase Auth is deliberately not initialised: the admin login is a signed
+// cookie issued by /api/auth/admin-login, and nothing imported auth, so loading
+// ~600 KB of firebase/auth on every page was dead weight (and it fired an
+// identitytoolkit request that always failed with CONFIGURATION_NOT_FOUND).
 
-export { db, auth, googleProvider };
+export { db };
 export default app;

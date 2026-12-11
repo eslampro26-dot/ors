@@ -10,7 +10,7 @@ import {
 } from '@/lib/legalPoliciesData';
 
 export default function TermsAndCancellationPage() {
-  const [currentLang, setCurrentLang] = useState('ar');
+  const [currentLang, setCurrentLang] = useState('en');
   const [activeTab, setActiveTab] = useState('both'); // 'both' | 'terms' | 'cancellation'
   const [activeCategory, setActiveCategory] = useState('all'); // 'all' | 'hotels' | 'restaurants' | 'yachts' | 'tours'
 
@@ -169,60 +169,8 @@ export default function TermsAndCancellationPage() {
       </nav>
 
       {/* Language Selector Bar (10 Languages with Flags) */}
-      <div className="hide-print" style={{
-        background: 'rgba(255, 255, 255, 0.88)',
-        borderBottom: '1px solid rgba(201, 162, 39, 0.25)',
-        padding: '10px 20px',
-        backdropFilter: 'blur(8px)'
-      }}>
-        <div style={{
-          maxWidth: '1400px',
-          margin: '0 auto',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '8px',
-          flexWrap: 'wrap'
-        }}>
-          <span style={{ 
-            fontSize: '0.85rem', 
-            fontWeight: '700', 
-            color: '#8c6a12',
-            marginRight: isRtl ? '0' : '6px',
-            marginLeft: isRtl ? '6px' : '0'
-          }}>
-            🌐 {ui.selectLanguage}
-          </span>
-          {SUPPORTED_LEGAL_LANGUAGES.map((lang) => {
-            const isActive = currentLang === lang.code;
-            return (
-              <button
-                key={lang.code}
-                onClick={() => setCurrentLang(lang.code)}
-                style={{
-                  background: isActive ? 'linear-gradient(135deg, #c9a227, #aa841a)' : '#ffffff',
-                  color: isActive ? '#ffffff' : '#374151',
-                  border: isActive ? '1px solid #aa841a' : '1px solid #e5e7eb',
-                  borderRadius: '20px',
-                  padding: '5px 12px',
-                  fontSize: '0.82rem',
-                  fontWeight: isActive ? '700' : '500',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  boxShadow: isActive ? '0 2px 8px rgba(201, 162, 39, 0.3)' : '0 1px 3px rgba(0,0,0,0.04)',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                <span>{lang.flag}</span>
-                <span>{lang.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
+      {/* The language switcher was removed: the web is English only, and the
+          three pages that carried it were the only way to change the locale. */}
       {/* Main Container */}
       <main style={{ maxWidth: '1400px', margin: '0 auto', padding: '30px 20px 60px 20px' }}>
         
