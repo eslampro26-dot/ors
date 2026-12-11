@@ -21,6 +21,7 @@
 //     rethrows when there is nothing to serve.
 
 import { unstable_cache } from 'next/cache';
+import catalogueSnapshot from './catalogue-snapshot.json';
 import { getAdminDb } from './firebaseAdmin';
 import {
   getAllTripsOrThrow,
@@ -99,6 +100,27 @@ export const getEventsCached = unstable_cache(
 // renders the previous catalogue instead of an empty page.
 const lastGood = (globalThis.__orluxusLastGood ||= new Map());
 
+// Third line of defence, and the only one that survives a cold start or a new
+// deployment: a snapshot of the public catalogue committed to the deployment.
+// It is refreshed by scripts/snapshot-catalogue.mjs during the build whenever
+// Firestore can be read, so it is never older than the last successful deploy.
+const snapshotFor = {
+  trips: () => catalogueSnapshot.trips || [],
+  packages: () => catalogueSnapshot.packages || [],
+};
+
+// Best-effort flag so the UI can say prices may be a little out of date.
+function markStale(key) {
+  const state = (globalThis.__orluxusCatalogueStale ||= {});
+  state[key] = Date.now();
+}
+
+export function catalogueStaleInfo() {
+  const state = globalThis.__orluxusCatalogueStale || {};
+  const newest = Object.values(state).sort((a, b) => b - a)[0] || null;
+  return { stale: Boolean(newest), since: newest };
+}
+
 export async function withFallback(key, load) {
   try {
     const data = await load();
@@ -111,7 +133,17 @@ export async function withFallback(key, load) {
         `[data-cache] ${key} refresh failed, serving last good value (${Date.now() - prev.at}ms old):`,
         error?.message
       );
+      markStale(key);
       return { data: prev.data, stale: true, ageMs: Date.now() - prev.at };
+    }
+    const snap = snapshotFor[key];
+    if (snap) {
+      const data = snap();
+      if (Array.isArray(data) && data.length > 0) {
+        console.warn(`[data-cache] ${key} refresh failed and no cached value; serving the deployment snapshot:`, error?.message);
+        markStale(key);
+        return { data, stale: true, ageMs: null, source: 'snapshot' };
+      }
     }
     throw error;
   }
