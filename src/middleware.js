@@ -252,7 +252,14 @@ export async function middleware(request) {
     const city = cities.find((c) => c.slug === citySlug);
     // 'tours' and 'guide' are real sub-routes for every city even though neither
     // is a category id, so they must not be caught by the unknown-slug guard.
-    const alwaysAllowed = new Set(['guide', 'tours']);
+    // 'tours' only exists as a page for four cities and 'guide' only for the
+    // cities that have a written guide; anything else must 404, not render the
+    // not-found body with a 200.
+    const TOURS_CITIES = new Set(['hurghada', 'sharm-el-sheikh', 'cairo', 'luxor']);
+    const GUIDE_CITIES = new Set(['hurghada', 'sharm-el-sheikh', 'marsa-alam', 'north-coast']);
+    const alwaysAllowed = new Set();
+    if (second === 'tours' && TOURS_CITIES.has(citySlug)) alwaysAllowed.add('tours');
+    if (second === 'guide' && GUIDE_CITIES.has(citySlug)) alwaysAllowed.add('guide');
     const cityCats = (city?.categories || []).map((c) => c.id);
     const mergedSectionAllowed = second === 'restaurants-cafes'
       && (cityCats.includes('restaurants') || cityCats.includes('cafes'));

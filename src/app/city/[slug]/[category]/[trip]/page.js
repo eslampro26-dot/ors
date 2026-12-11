@@ -4,6 +4,7 @@ import { cities, getCategoryName, getTripTiers } from '@/lib/data';
 import { getTripsCached } from '@/lib/data-cache';
 import { findTripBySlug, tripPath } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
+import { cleanTitle } from '@/lib/text';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 
@@ -37,7 +38,7 @@ export async function generateMetadata({ params }) {
   if (!trip) notFound();
 
   const cityName = city?.nameEn || slug;
-  const title = trip.titleEn || trip.title || 'Trip';
+  const title = cleanTitle(trip.titleEn || trip.title || 'Trip');
   const tiers = getTripTiers(trip);
   const tierPrices = tiers.map((t) => Number(t.price) || 0).filter(Boolean);
   const promo = tiers.length <= 1 && Number(trip.displayPrice) > 0 && Number(trip.displayPrice) < Math.min(...tierPrices)
@@ -81,7 +82,7 @@ export default async function TripPage({ params }) {
 
   const cityName = city.nameEn;
   const categoryName = getCategoryName(category, 'en');
-  const title = trip.titleEn || trip.title || 'Trip';
+  const title = cleanTitle(trip.titleEn || trip.title || 'Trip');
   const tiers = getTripTiers(trip);
   const tier = tiers[0];
   // Same offer logic as the category cards: a displayPrice below the tier price
