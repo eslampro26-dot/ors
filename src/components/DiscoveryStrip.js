@@ -57,6 +57,11 @@ function StripRow({ group, isAr }) {
           {group.title}
         </h3>
         <div className={styles.controls}>
+          {group.seeAll ? (
+            <Link href={group.seeAll} className={styles.seeAll}>
+              {isAr ? 'عرض الكل' : 'See all'}
+            </Link>
+          ) : null}
           <button
             type="button"
             className={styles.arrow}
