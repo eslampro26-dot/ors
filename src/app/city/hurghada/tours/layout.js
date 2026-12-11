@@ -1,12 +1,31 @@
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
+const canonical = `${SITE_URL}/city/hurghada/tours`;
+
+// This page is a static route, so without its own canonical it inherited the
+// homepage canonical and Google treated it as a duplicate of the home page.
 export const metadata = {
   title: 'Hurghada Tours: Complete Guide to Activities & Excursions | Orluxus',
   description: 'Discover the best Hurghada tours, excursions, and activities. Island tours, dolphin watching, submarine, desert safaris, and city tours. Book your adventure today.',
-  keywords: 'Hurghada tours, Hurghada excursions, things to do in Hurghada, Hurghada activities, Hurghada island tours, dolphin watching Hurghada',
+  keywords: 'ORLUXUS tours, Egypt excursions, guided day trips, Egypt activities',
+  metadataBase: new URL(SITE_URL),
+  alternates: {
+    canonical,
+    languages: { en: canonical, 'x-default': canonical },
+  },
   openGraph: {
     title: 'Hurghada Tours: Complete Guide to Activities & Excursions | Orluxus',
     description: 'Discover the best Hurghada tours, excursions, and activities. Island tours, dolphin watching, submarine, desert safaris, and city tours.',
+    url: canonical,
+    siteName: 'ORLUXUS',
     type: 'website',
     locale: 'en_US',
+    images: [{ url: `${SITE_URL}/og-image.jpg`, width: 1200, height: 630, alt: 'Hurghada Tours: Complete Guide to Activities & Excursions | Orluxus' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Hurghada Tours: Complete Guide to Activities & Excursions | Orluxus',
+    description: 'Discover the best Hurghada tours, excursions, and activities. Island tours, dolphin watching, submarine, desert safaris, and city tours.',
+    images: [`${SITE_URL}/og-image.jpg`],
   },
 };
 

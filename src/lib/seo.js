@@ -26,10 +26,11 @@ function getCanonicalUrl() {
  * Generate hreflang alternates for all supported locales
  */
 function getHreflangAlternates() {
+  // English only: the site has no Arabic pages, so advertising an `ar`
+  // alternate pointed crawlers at the same English URL.
   return {
     'x-default': `${SITE_URL}/`,
     'en': `${SITE_URL}/`,
-    'ar': `${SITE_URL}/`,
   };
 }
 

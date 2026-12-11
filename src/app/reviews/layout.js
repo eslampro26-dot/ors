@@ -1,4 +1,3 @@
-import { headers } from 'next/headers';
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 
 export const metadata = {
@@ -9,7 +8,6 @@ export const metadata = {
     canonical: `${SITE_URL}/reviews`,
     languages: {
       en: `${SITE_URL}/reviews`,
-      ar: `${SITE_URL}/reviews`,
       'x-default': `${SITE_URL}/reviews`,
     }
   },
@@ -29,30 +27,9 @@ export const metadata = {
   }
 };
 
-export default async function ReviewsLayout({ children }) {
-  const nonce = (await headers()).get('x-nonce') || undefined;
-  const schemaJson = {
-    '@context': 'https://schema.org',
-    '@type': 'TravelAgency',
-    name: 'ORLUXUS',
-    url: SITE_URL,
-    image: `${SITE_URL}/logo_gold_full.png`,
-    aggregateRating: {
-      '@type': 'AggregateRating',
-      ratingValue: '4.9',
-      reviewCount: '148',
-      bestRating: '5',
-      worstRating: '1'
-    }
-  };
-
-  return (
-    <>
-      <script nonce={nonce}
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaJson) }}
-      />
-      {children}
-    </>
-  );
+// The site-wide TravelAgency schema lives in the root layout, which carries the
+// real phone number. This page used to print a second TravelAgency block with an
+// invented 4.9 from 148 reviews. Both are gone.
+export default function ReviewsLayout({ children }) {
+  return children;
 }
