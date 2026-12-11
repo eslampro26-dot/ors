@@ -135,10 +135,10 @@ export default function LuxorAswanToursPage() {
             {t.subtitle}
           </p>
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-            <Link href="/city/luxor/east-bank" className="btn btn-primary">
+            <Link href="/city/luxor/city-tours" className="btn btn-primary">
               {t.exploreLuxor}
             </Link>
-            <Link href="/city/aswan-tours" className="btn btn-secondary">
+            <Link href="/city/luxor/internal-packages" className="btn btn-secondary">
               {t.exploreAswan}
             </Link>
           </div>
@@ -169,7 +169,7 @@ export default function LuxorAswanToursPage() {
               <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem', lineHeight: '1.6' }}>
                 {t.valleyOfKingsDesc}
               </p>
-              <Link href="/city/luxor/west-bank" className="btn btn-primary" style={{ width: '100%' }}>
+              <Link href="/city/luxor/city-tours" className="btn btn-primary" style={{ width: '100%' }}>
                 {t.bookNow}
               </Link>
             </div>
@@ -184,7 +184,7 @@ export default function LuxorAswanToursPage() {
               <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem', lineHeight: '1.6' }}>
                 {t.karnakTempleDesc}
               </p>
-              <Link href="/city/luxor/east-bank" className="btn btn-primary" style={{ width: '100%' }}>
+              <Link href="/city/luxor/city-tours" className="btn btn-primary" style={{ width: '100%' }}>
                 {t.bookNow}
               </Link>
             </div>
@@ -199,7 +199,7 @@ export default function LuxorAswanToursPage() {
               <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem', lineHeight: '1.6' }}>
                 {t.abuSimbelDesc}
               </p>
-              <Link href="/city/aswan-tours" className="btn btn-primary" style={{ width: '100%' }}>
+              <Link href="/city/luxor/internal-packages" className="btn btn-primary" style={{ width: '100%' }}>
                 {t.bookNow}
               </Link>
             </div>
@@ -214,7 +214,7 @@ export default function LuxorAswanToursPage() {
               <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem', lineHeight: '1.6' }}>
                 {t.nileCruiseDesc}
               </p>
-              <Link href="/city/luxor/east-bank" className="btn btn-primary" style={{ width: '100%' }}>
+              <Link href="/city/luxor/city-tours" className="btn btn-primary" style={{ width: '100%' }}>
                 {t.bookNow}
               </Link>
             </div>
@@ -397,7 +397,7 @@ export default function LuxorAswanToursPage() {
             <p style={{ fontSize: '1.1rem', color: 'var(--text-secondary)', marginBottom: '2rem', maxWidth: '600px', margin: '0 auto 2rem' }}>
               {t.ctaDesc}
             </p>
-            <Link href="/city/luxor/east-bank" className="btn btn-primary" style={{ fontSize: '1.1rem', padding: '1rem 2rem' }}>
+            <Link href="/city/luxor/city-tours" className="btn btn-primary" style={{ fontSize: '1.1rem', padding: '1rem 2rem' }}>
               {t.ctaButton}
             </Link>
           </div>

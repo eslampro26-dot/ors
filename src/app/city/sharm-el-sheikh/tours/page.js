@@ -138,7 +138,7 @@ export default function SharmElSheikhToursPage() {
             <Link href="/city/sharm-el-sheikh/sea-trips" className="btn btn-primary">
               {t.exploreSeaTrips}
             </Link>
-            <Link href="/city/sharm-el-sheikh/desert-safaris" className="btn btn-secondary">
+            <Link href="/city/sharm-el-sheikh/desert-trips" className="btn btn-secondary">
               {t.exploreDesertSafaris}
             </Link>
           </div>
@@ -202,7 +202,7 @@ export default function SharmElSheikhToursPage() {
               <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem', lineHeight: '1.6' }}>
                 {t.desertSafariDesc}
               </p>
-              <Link href="/city/sharm-el-sheikh/desert-safaris" className="btn btn-primary" style={{ width: '100%' }}>
+              <Link href="/city/sharm-el-sheikh/desert-trips" className="btn btn-primary" style={{ width: '100%' }}>
                 {t.bookNow}
               </Link>
             </div>

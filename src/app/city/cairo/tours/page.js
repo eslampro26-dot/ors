@@ -135,10 +135,10 @@ export default function CairoToursPage() {
             {t.subtitle}
           </p>
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-            <Link href="/city/cairo/pyramids-tours" className="btn btn-primary">
+            <Link href="/city/cairo/city-tours" className="btn btn-primary">
               {t.explorePyramids}
             </Link>
-            <Link href="/city/cairo/museum-tours" className="btn btn-secondary">
+            <Link href="/city/cairo/city-tours" className="btn btn-secondary">
               {t.exploreMuseums}
             </Link>
           </div>
@@ -169,7 +169,7 @@ export default function CairoToursPage() {
               <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem', lineHeight: '1.6' }}>
                 {t.greatPyramidsDesc}
               </p>
-              <Link href="/city/cairo/pyramids-tours" className="btn btn-primary" style={{ width: '100%' }}>
+              <Link href="/city/cairo/city-tours" className="btn btn-primary" style={{ width: '100%' }}>
                 {t.bookNow}
               </Link>
             </div>
@@ -184,7 +184,7 @@ export default function CairoToursPage() {
               <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem', lineHeight: '1.6' }}>
                 {t.egyptianMuseumDesc}
               </p>
-              <Link href="/city/cairo/museum-tours" className="btn btn-primary" style={{ width: '100%' }}>
+              <Link href="/city/cairo/city-tours" className="btn btn-primary" style={{ width: '100%' }}>
                 {t.bookNow}
               </Link>
             </div>
@@ -199,7 +199,7 @@ export default function CairoToursPage() {
               <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem', lineHeight: '1.6' }}>
                 {t.islamicCairoDesc}
               </p>
-              <Link href="/city/cairo/islamic-cairo" className="btn btn-primary" style={{ width: '100%' }}>
+              <Link href="/city/cairo/city-tours" className="btn btn-primary" style={{ width: '100%' }}>
                 {t.bookNow}
               </Link>
             </div>
@@ -214,7 +214,7 @@ export default function CairoToursPage() {
               <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem', lineHeight: '1.6' }}>
                 {t.khanElKhaliliDesc}
               </p>
-              <Link href="/city/cairo/islamic-cairo" className="btn btn-primary" style={{ width: '100%' }}>
+              <Link href="/city/cairo/city-tours" className="btn btn-primary" style={{ width: '100%' }}>
                 {t.bookNow}
               </Link>
             </div>
@@ -397,7 +397,7 @@ export default function CairoToursPage() {
             <p style={{ fontSize: '1.1rem', color: 'var(--text-secondary)', marginBottom: '2rem', maxWidth: '600px', margin: '0 auto 2rem' }}>
               {t.ctaDesc}
             </p>
-            <Link href="/city/cairo/pyramids-tours" className="btn btn-primary" style={{ fontSize: '1.1rem', padding: '1rem 2rem' }}>
+            <Link href="/city/cairo/city-tours" className="btn btn-primary" style={{ fontSize: '1.1rem', padding: '1rem 2rem' }}>
               {t.ctaButton}
             </Link>
           </div>

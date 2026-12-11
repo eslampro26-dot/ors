@@ -2,6 +2,11 @@ import { cities, internalPackages } from '@/lib/data';
 import { getTripsCached, getPackagesCached } from '@/lib/data-cache';
 import { tripPath } from '@/lib/trip-url';
 import { BLOG_ARTICLES } from '@/lib/blog-articles';
+import { cityArticles } from '@/lib/cityArticles';
+
+// Only cities that actually have a /tours page or a guide article may be
+// advertised: a URL in the sitemap that renders the not-found body is a soft 404.
+const TOURS_CITIES = new Set(['hurghada', 'sharm-el-sheikh', 'cairo', 'luxor']);
 
 export const dynamic = 'force-dynamic';
 
@@ -69,8 +74,8 @@ export default async function sitemap() {
   // 3. City destination pages, tours, guides and category tabs
   cities.forEach((city) => {
     addPage(`/city/${city.slug}`, 0.9);
-    addPage(`/city/${city.slug}/tours`, 0.85);
-    addPage(`/city/${city.slug}/guide`, 0.85);
+    if (TOURS_CITIES.has(city.slug)) addPage(`/city/${city.slug}/tours`, 0.85);
+    if (cityArticles[city.slug]?.en) addPage(`/city/${city.slug}/guide`, 0.85);
 
     if (city.categories && Array.isArray(city.categories)) {
       city.categories.forEach((cat) => {

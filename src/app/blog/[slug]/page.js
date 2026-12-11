@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BLOG_ARTICLES, getArticle } from '@/lib/blog-articles';
+import { cities } from '@/lib/data';
 import Navbar from '@/components/navigation/Navbar';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
@@ -38,14 +39,25 @@ export async function generateMetadata({ params }) {
   };
 }
 
+
+// Article tables are wider than a phone column. Wrap every table in a scroll
+// container here, in the renderer, so no article has to carry its own markup.
+function withScrollableTables(html) {
+  if (!html) return html;
+  return String(html)
+    .replace(/<table/g, '<div class="article-table-wrap"><table')
+    .replace(/<\/table>/g, '</table></div>');
+}
+
 function breadcrumbItems(article) {
   // Home / Hurghada / Blog / <article>. The city step comes from the writer's
   // breadcrumb line; the third step is the blog index, which is where the URL
   // actually lives now.
   const city = article.breadcrumb[1] || '';
   const citySlug = city.toLowerCase().replace(/\s+/g, '-');
+  const isRealCity = cities.some((c) => c.slug === citySlug);
   const items = [{ name: 'Home', path: '/' }];
-  if (city) items.push({ name: city, path: `/city/${citySlug}` });
+  if (city && isRealCity) items.push({ name: city, path: `/city/${citySlug}` });
   items.push({ name: 'Blog', path: '/blog' });
   items.push({ name: article.h1, path: `/blog/${article.slug}` });
   return items;
@@ -119,11 +131,11 @@ export default async function BlogArticlePage({ params }) {
           Checked {new Date(article.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
         </p>
 
-        <div className="article-body" dangerouslySetInnerHTML={{ __html: article.html }} />
+        <div className="article-body" dangerouslySetInnerHTML={{ __html: withScrollableTables(article.html) }} />
 
         {article.faqHtml && (
           <section style={{ marginTop: '2.5rem' }}>
-            <div className="article-body" dangerouslySetInnerHTML={{ __html: '<h2>Questions people ask</h2>' + article.faqHtml.replace(/^<h2>Questions people ask<\/h2>\s*/, '') }} />
+            <div className="article-body" dangerouslySetInnerHTML={{ __html: withScrollableTables('<h2>Questions people ask</h2>' + article.faqHtml.replace(/^<h2>Questions people ask<\/h2>\s*/, '')) }} />
           </section>
         )}
 

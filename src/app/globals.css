@@ -2068,14 +2068,18 @@ html[dir="rtl"] .luxury-experience-card:hover .explore-label-cta {
   margin: 1.5rem 0;
   opacity: 0.9;
 }
+.article-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 1.25rem 0 1.75rem;
+}
 .article-body table {
   width: 100%;
+  min-width: 520px;
   border-collapse: collapse;
-  margin: 1.25rem 0 1.75rem;
+  margin: 0;
   font-size: 0.95rem;
-  display: block;
-  overflow-x: auto;
-  white-space: nowrap;
 }
 .article-body thead th {
   text-align: left;
@@ -2089,6 +2093,6 @@ html[dir="rtl"] .luxury-experience-card:hover .explore-label-cta {
   border-bottom: 1px solid var(--border-subtle);
   vertical-align: top;
 }
-@media (min-width: 768px) {
-  .article-body table { display: table; white-space: normal; }
+@media (max-width: 480px) {
+  .article-body table { min-width: 480px; font-size: 0.88rem; }
 }
