@@ -16,7 +16,12 @@ import { buildGoogleMapsEmbedUrl } from '@/lib/googleMaps';
 import { tripPath } from '@/lib/trip-url';
 
 
+// Restaurants and cafes are places, not products: their stored 1 is a
+// placeholder, so no price is shown for them anywhere on this page.
+const VENUE_CATEGORIES = new Set(['restaurants', 'cafes', 'restaurants-cafes']);
+
 export default function CategoryPageClient({ slug, category, initialTrips }) {
+  const isVenue = VENUE_CATEGORIES.has(String(category || '').toLowerCase());
   const { locale, t, isReady } = useLanguage();
   
   const city = cities.find(c => c.slug === slug);
@@ -453,12 +458,12 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                         </h3>
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        {!offerPrice && (tiers.length > 1 || (trip.displayPrice && Number(trip.displayPrice) > 0)) && (
+                        {!isVenue && !offerPrice && (tiers.length > 1 || (trip.displayPrice && Number(trip.displayPrice) > 0)) && (
                           <span style={{ display: 'block', fontSize: '0.68rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '700' }}>
                             {t('common.from')}
                           </span>
                         )}
-                        {offerPrice ? (
+                        {isVenue ? null : offerPrice ? (
                           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', justifyContent: 'flex-end' }}>
                             <DualPrice
                               amount={offerPrice}
@@ -825,7 +830,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                             }}
                           >
                             <span>{t.names?.[locale] || t.names?.en || t.id}</span>
-                            <span style={{ fontFamily: 'var(--font-en)', fontWeight: 'bold' }}>€{t.price}</span>
+                            {!isVenue && <span style={{ fontFamily: 'var(--font-en)', fontWeight: 'bold' }}>€{t.price}</span>}
                           </button>
                         );
                       })}
@@ -835,7 +840,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                   <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
                     <span>⏱️ {translateDuration(mdTrip, locale)}</span>
                     <span>⭐ {mdTrip.rating || '5.0'} ({mdTrip.reviews || '1'} {lbl('reviews')})</span>
-                    {mdOfferPrice ? (
+                    {isVenue ? null : mdOfferPrice ? (
                       <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: '8px' }}>
                         <DualPrice
                           amount={mdOfferPrice}
