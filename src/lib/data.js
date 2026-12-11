@@ -180,6 +180,48 @@ export const cities = [
       { id: "entertainment", slots: 20 },
     ],
   },
+  {
+    id: "cairo",
+    nameAr: "القاهرة",
+    nameEn: "Cairo",
+    slug: "cairo",
+    emoji: "🏛️",
+    image: "/egypt_bg.jpg",
+    descriptionAr: "القاهرة مدينة الألف مينار، وفيها أهرامات الجيزة وأبو الهول والمتحف المصري الكبير وخان الخليلي وبرج القاهرة.",
+    descriptionEn: "Cairo is where the pyramids, the Sphinx, the Grand Egyptian Museum and Khan el-Khalili sit inside one city. Day tours cover Giza, Saqqara, Memphis and the Egyptian Museum, and evening cruises run on the Nile. Cairo is also the start and end point for Luxor and Aswan packages.",
+    names: { en: "Cairo", ar: "القاهرة" },
+    descriptions: {
+      en: "Cairo is where the pyramids, the Sphinx, the Grand Egyptian Museum and Khan el-Khalili sit inside one city. Day tours cover Giza, Saqqara, Memphis and the Egyptian Museum, and evening cruises run on the Nile.",
+      ar: "القاهرة مدينة الألف مينار، وفيها أهرامات الجيزة وأبو الهول والمتحف المصري الكبير وخان الخليلي.",
+    },
+    categories: [
+      { id: "city-tours", slots: 20 },
+      { id: "internal-packages", slots: 20 },
+      { id: "restaurants", slots: 20 },
+      { id: "transfers", slots: 20 },
+    ],
+  },
+  {
+    id: "luxor",
+    nameAr: "الأقصر",
+    nameEn: "Luxor",
+    slug: "luxor",
+    emoji: "🛕",
+    image: "/egypt_bg.jpg",
+    descriptionAr: "الأقصر متحف مفتوح: وادي الملوك ومعبد الكرنك ومعبد الأقصر والدير البحري، ورحلات البالون عند الفجر ورحلات النيل إلى أسوان.",
+    descriptionEn: "Luxor is an open-air museum: the Valley of the Kings, Karnak and Luxor temples, and Hatshepsut's temple on the west bank. Sunrise balloon flights and Nile cruises to Aswan leave from here, and the city is the natural stop between Cairo and Aswan.",
+    names: { en: "Luxor", ar: "الأقصر" },
+    descriptions: {
+      en: "Luxor is an open-air museum: the Valley of the Kings, Karnak and Luxor temples, and Hatshepsut's temple on the west bank. Sunrise balloon flights and Nile cruises to Aswan leave from here.",
+      ar: "الأقصر متحف مفتوح: وادي الملوك ومعبد الكرنك ومعبد الأقصر ورحلات البالون ورحلات النيل إلى أسوان.",
+    },
+    categories: [
+      { id: "city-tours", slots: 20 },
+      { id: "internal-packages", slots: 20 },
+      { id: "restaurants", slots: 20 },
+      { id: "transfers", slots: 20 },
+    ],
+  },
 ];
 
 export const internalPackages = [
