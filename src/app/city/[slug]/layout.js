@@ -12,9 +12,25 @@ export async function generateMetadata({ params }) {
   const locale = 'en';
   const meta = getCitySeoMetadata(slug, locale);
   if (!meta) {
+    // Cities without a hand-written SEO entry (Cairo, Luxor) still need their
+    // own canonical, or they inherit the homepage's and read as duplicates.
+    const canonical = `${SITE_URL}/city/${slug}`;
+    const fallbackTitle = `${city.nameEn} Tours & Trips | ORLUXUS`;
+    const fallbackDescription = city.descriptionEn?.slice(0, 158) || `Discover the best tours and activities in ${city.nameEn} with ORLUXUS.`;
     return {
-      title: `${city.nameEn} Tours & Trips | ORLUXUS`,
-      description: city.descriptionEn?.slice(0, 160) || `Discover the best tours and activities in ${city.nameEn} with ORLUXUS.`,
+      title: fallbackTitle,
+      description: fallbackDescription,
+      metadataBase: new URL(SITE_URL),
+      alternates: { canonical, languages: { en: canonical, 'x-default': canonical } },
+      openGraph: {
+        title: fallbackTitle,
+        description: fallbackDescription,
+        url: canonical,
+        siteName: 'ORLUXUS',
+        images: [{ url: `${SITE_URL}/og-image.jpg`, width: 1200, height: 630, alt: fallbackTitle }],
+        type: 'website',
+      },
+      twitter: { card: 'summary_large_image', title: fallbackTitle, description: fallbackDescription, images: [`${SITE_URL}/og-image.jpg`] },
       robots: { index: true, follow: true },
     };
   }
