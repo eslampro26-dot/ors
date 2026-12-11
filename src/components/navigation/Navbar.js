@@ -4,7 +4,6 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { cities, internalPackages, getLocalizedCity, getLocalizedPackage, getCategoryName } from '@/lib/data';
 import styles from './Navbar.module.css';
-import LanguageSwitcher from './LanguageSwitcher';
 import CurrencySwitcher from './CurrencySwitcher';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCategoryAvailability, isCategoryAvailable } from '@/lib/useCategoryAvailability';
@@ -184,7 +183,6 @@ export default function Navbar() {
         {/* Right Header Actions: Language & Mobile Toggle */}
         {/* CurrencySwitcher hidden temporarily — EGP only mode for Geidea gateway */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', zIndex: 60, flexShrink: 0 }}>
-          <LanguageSwitcher onLanguageChange={() => setMobileOpen(false)} />
           <button 
             className={styles.mobileToggle} 
             onClick={() => setMobileOpen(!mobileOpen)} 

@@ -31,6 +31,48 @@ const pickDesc = (obj, locale) => {
   return '';
 };
 
+
+// Server-rendered intro. The page used to return a bare "Loading..." screen
+// until the language context and the events fetch resolved, so a crawler saw no
+// H1 and about a hundred words. This block renders on the server in both states.
+function EntertainmentIntro() {
+  return (
+    <section className="container" style={{ marginTop: '3rem', maxWidth: '900px' }}>
+      <h2 style={{ fontSize: 'var(--font-size-xl)', marginBottom: '1rem' }}>What an evening in Egypt actually looks like</h2>
+      <p style={{ marginBottom: '1rem', lineHeight: 1.8 }}>
+        Egypt after sunset is a different country. In Hurghada and Sharm El Sheikh the night starts on a
+        boat or on a beach: dinner cruises along the Red Sea coast, live music in the marina, and Bedouin
+        camps out in the desert where dinner is cooked under the sand and the entertainment is music,
+        fire and stars. In Cairo the evening belongs to the Nile, with dinner cruises, rooftop terraces
+        and the sound and light shows that run against the Giza pyramids.
+      </p>
+      <h2 style={{ fontSize: 'var(--font-size-xl)', margin: '2rem 0 1rem' }}>Shows, dinner and live music</h2>
+      <p style={{ marginBottom: '1rem', lineHeight: 1.8 }}>
+        The classic Egyptian night out is a dinner show: a buffet or set menu with folkloric dance,
+        tanoura spinning, and the kind of loud, warm, family-oriented entertainment that runs late into
+        the night. Resort towns add beach parties, pool parties with DJs, and hotel entertainment that
+        guests can walk to. Cairo and Luxor add the historical shows, where the monuments themselves are
+        the stage.
+      </p>
+      <h2 style={{ fontSize: 'var(--font-size-xl)', margin: '2rem 0 1rem' }}>Desert evenings and Bedouin dinners</h2>
+      <p style={{ marginBottom: '1rem', lineHeight: 1.8 }}>
+        Outside the cities, the desert evening is the one most guests remember. You are driven out in the
+        late afternoon, usually by 4x4 or quad bike, and you eat in a camp: bread baked in the sand,
+        grilled meat, sweet tea, and shisha if you want it. Afterwards there is music around a fire, and
+        on a clear night the sky is the main event. Families book these constantly because the format
+        works for children as well as adults.
+      </p>
+      <h2 style={{ fontSize: 'var(--font-size-xl)', margin: '2rem 0 1rem' }}>How to book an evening</h2>
+      <p style={{ marginBottom: '1rem', lineHeight: 1.8 }}>
+        Everything below is booked through ORLUXUS with pickup from your hotel where the operator offers
+        it. Tell us the date, the city and how many people, and we confirm the timing and the transfer
+        before you pay. If a show is not running on your dates we will say so rather than sell you a
+        ticket for an empty room.
+      </p>
+    </section>
+  );
+}
+
 export default function EntertainmentPage() {
   const { locale, isReady, t } = useLanguage();
   const [events, setEvents] = useState(null);
@@ -47,8 +89,25 @@ export default function EntertainmentPage() {
 
   if (!isReady || events === null) {
     return (
-      <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div>Loading...</div>
+      <main style={{ minHeight: '100vh', paddingBottom: '4rem', background: 'transparent' }}>
+        <Navbar />
+        <div style={{
+          paddingTop: 'calc(var(--nav-height) + 4rem)',
+          paddingBottom: '4rem',
+          textAlign: 'center',
+          background: 'var(--gradient-hero)',
+          borderBottom: '1px solid var(--border-subtle)'
+        }}>
+          <div className="container">
+            <h1 className="section-title">Nightlife, Shows and Entertainment in Egypt</h1>
+            <p className="section-subtitle">
+              Bedouin dinner shows, beach parties, Nile dinner cruises and live music in Hurghada,
+              Sharm El Sheikh, Cairo and Luxor.
+            </p>
+          </div>
+        </div>
+        <EntertainmentIntro />
+        <div className="container" style={{ marginTop: '2rem', opacity: 0.7 }}>Loading the current show list...</div>
       </main>
     );
   }
@@ -82,6 +141,8 @@ export default function EntertainmentPage() {
           </p>
         </div>
       </div>
+
+      <EntertainmentIntro />
 
       <div className="container" style={{ marginTop: '3rem' }}>
         <div style={{ 

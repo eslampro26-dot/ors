@@ -9,7 +9,6 @@ export const metadata = {
     canonical: `${SITE_URL}/our-story`,
     languages: {
       en: `${SITE_URL}/our-story`,
-      ar: `${SITE_URL}/our-story`,
       'x-default': `${SITE_URL}/our-story`,
     }
   },

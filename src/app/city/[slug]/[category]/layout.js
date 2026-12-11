@@ -20,9 +20,31 @@ export async function generateMetadata({ params }) {
   );
 
   if (!meta) {
+    const canonical = `${SITE_URL}/city/${slug}/${category}`;
+    const fallbackTitle = `${city.nameEn} ${category.replace(/-/g, ' ')} | ORLUXUS`;
+    const fallbackDescription = `Book the best ${category.replace(/-/g, ' ')} in ${city.nameEn} with ORLUXUS. Competitive prices, family-friendly experiences, instant booking.`;
     return {
-      title: `${city.nameEn} ${category.replace(/-/g, ' ')} | ORLUXUS`,
-      description: `Book the best ${category.replace(/-/g, ' ')} in ${city.nameEn} with ORLUXUS. Competitive prices, family-friendly experiences, instant booking.`,
+      title: fallbackTitle,
+      description: fallbackDescription,
+      metadataBase: new URL(SITE_URL),
+      alternates: {
+        canonical,
+        languages: { en: canonical, 'x-default': canonical },
+      },
+      openGraph: {
+        title: fallbackTitle,
+        description: fallbackDescription,
+        url: canonical,
+        siteName: 'ORLUXUS',
+        images: [{ url: `${SITE_URL}/og-image.jpg`, width: 1200, height: 630, alt: fallbackTitle }],
+        type: 'website',
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title: fallbackTitle,
+        description: fallbackDescription,
+        images: [`${SITE_URL}/og-image.jpg`],
+      },
       robots: { index: true, follow: true },
     };
   }

@@ -38,7 +38,7 @@ export async function generateMetadata({ params }) {
 
   const title = `${pkg.nameEn || pkg.nameAr || 'Luxury Package'} | ORLUXUS Egypt Tours`;
   const description = (pkg.descriptionEn || pkg.descriptionAr || `Explore ${pkg.nameEn || 'Egypt'} with ORLUXUS. All-inclusive luxury package with VIP transfers, guided tours, and premium experiences.`).slice(0, 160);
-  const image = pkg.image || `${SITE_URL}/images/packages/luxury-egypt.jpg`;
+  const image = pkg.image || `${SITE_URL}/og-image.jpg`;
   const canonical = `${SITE_URL}/packages/${id}`;
 
   return {
@@ -50,7 +50,6 @@ export async function generateMetadata({ params }) {
       canonical,
       languages: {
         en: `${SITE_URL}/packages/${id}`,
-        ar: `${SITE_URL}/packages/${id}`,
         'x-default': `${SITE_URL}/packages/${id}`,
       },
     },
@@ -80,7 +79,8 @@ export default async function PackageLayout({ children, params }) {
   const { id } = await params;
   const pkg = await fetchPackage(id);
 
-  const priceValue = pkg?.price || 150;
+  // Real price only. An offer with an invented price is worse than no offer.
+  const priceValue = typeof pkg?.price === 'number' ? pkg.price : null;
   const currency = pkg?.currency || 'EUR';
   const pkgName = pkg?.nameEn || pkg?.nameAr || 'ORLUXUS Tour Package';
   const pkgDesc = pkg?.descriptionEn || pkg?.descriptionAr || 'Premium tour experience in Egypt';
@@ -91,24 +91,21 @@ export default async function PackageLayout({ children, params }) {
     name: pkgName,
     description: pkgDesc,
     image: pkg?.image ? [pkg.image] : [`${SITE_URL}/logo_gold_full.png`],
-    offers: {
-      '@type': 'Offer',
-      price: priceValue,
-      priceCurrency: currency === '€' ? 'EUR' : currency,
-      availability: 'https://schema.org/InStock',
-      url: `${SITE_URL}/packages/${id}`,
-      seller: {
-        '@type': 'TravelAgency',
-        name: 'ORLUXUS'
+    ...(priceValue !== null ? {
+      offers: {
+        '@type': 'Offer',
+        price: priceValue,
+        priceCurrency: currency === '€' ? 'EUR' : currency,
+        availability: 'https://schema.org/InStock',
+        url: `${SITE_URL}/packages/${id}`,
+        seller: {
+          '@type': 'TravelAgency',
+          name: 'ORLUXUS'
+        }
       }
-    },
-    aggregateRating: {
-      '@type': 'AggregateRating',
-      ratingValue: '5.0',
-      reviewCount: pkg?.reviews || '12',
-      bestRating: '5',
-      worstRating: '1'
-    }
+    } : {})
+    // No aggregateRating: there are no per-package reviews, and inventing a
+    // 5.0 out of 12 reviews is a Google manual-action risk.
   };
 
   return (

@@ -9,7 +9,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 export const citySeoData = {
   'sharm-el-sheikh': {
     en: {
-      title: 'Sharm El Sheikh Tours & Day Trips 2025 | ORLUXUS',
+      title: 'Sharm El Sheikh Tours & Day Trips | ORLUXUS',
       description:
         'Book the best Sharm El Sheikh tours with ORLUXUS. Snorkeling at Ras Mohammed, Tiran Island cruises, quad bike desert safari, submarine trips & more. Family-friendly experiences from €25.',
       keywords:
@@ -17,7 +17,7 @@ export const citySeoData = {
       image: `${SITE_URL}/og-sharm.jpg`,
     },
     ar: {
-      title: 'رحلات شرم الشيخ وجولات البحر الأحمر 2025 | أورلوكسوس',
+      title: 'رحلات شرم الشيخ وجولات البحر الأحمر | أورلوكسوس',
       description:
         'احجز أفضل رحلات شرم الشيخ مع أورلوكسوس. رحلات جزيرة تيران، غوص في رأس محمد، سفاري رباعي الدفع، رحلات الغواصة والقارب الزجاجي. أسعار تبدأ من 25 يورو.',
       keywords:
@@ -26,15 +26,15 @@ export const citySeoData = {
   },
   'hurghada': {
     en: {
-      title: 'Hurghada Boat Trips, Snorkeling & Desert Safari 2025 | ORLUXUS',
+      title: 'Hurghada Boat Trips, Snorkeling & Desert Safari | ORLUXUS',
       description:
         'Discover the best Hurghada day trips with ORLUXUS. Giftun Island excursions, dolphin watching cruises, coral reef snorkeling, quad bike desert safari & El Gouna tours. Book from €20.',
       keywords:
-        'Hurghada day trips, Giftun Island tour, Hurghada snorkeling, dolphin watching Hurghada, quad bike Hurghada, Red Sea diving Hurghada, things to do in Hurghada, El Gouna excursions, Hurghada boat trips, Sahl Hasheesh tours, coral reef Hurghada, Hurghada family activities 2025',
+        'Hurghada day trips, Giftun Island tour, Hurghada snorkeling, dolphin watching Hurghada, quad bike Hurghada, Red Sea diving Hurghada, things to do in Hurghada, El Gouna excursions, Hurghada boat trips, Sahl Hasheesh tours, coral reef Hurghada, Hurghada family activities',
       image: `${SITE_URL}/og-hurghada.jpg`,
     },
     ar: {
-      title: 'رحلات الغردقة وجولات البحر الأحمر 2025 | أورلوكسوس',
+      title: 'رحلات الغردقة وجولات البحر الأحمر | أورلوكسوس',
       description:
         'اكتشف أفضل رحلات الغردقة مع أورلوكسوس. جزيرة الجفتون، مشاهدة الدلافين، سنوركل الشعاب المرجانية، سفاري رباعي الدفع وجولات الجونة. احجز من 20 يورو.',
       keywords:
@@ -43,7 +43,7 @@ export const citySeoData = {
   },
   'marsa-alam': {
     en: {
-      title: 'Marsa Alam Diving, Dolphin House & Eco Tours 2025 | ORLUXUS',
+      title: 'Marsa Alam Diving, Dolphin House & Eco Tours | ORLUXUS',
       description:
         'Experience Marsa Alam\'s pristine Red Sea with ORLUXUS. Dolphin House snorkeling at Samadai Reef, Elphinstone diving, sea turtle encounters, Wadi El Gemal eco-tours. Unspoiled Egypt at its best.',
       keywords:
@@ -51,7 +51,7 @@ export const citySeoData = {
       image: `${SITE_URL}/og-marsa-alam.jpg`,
     },
     ar: {
-      title: 'رحلات مرسى علم وغوص بيت الدلافين 2025 | أورلوكسوس',
+      title: 'رحلات مرسى علم وغوص بيت الدلافين | أورلوكسوس',
       description:
         'استكشف البحر الأحمر البكر في مرسى علم مع أورلوكسوس. سنوركل شعب صمدي (بيت الدلافين)، غوص الفيستون، السلاحف البحرية، ومحمية وادي الجمال الطبيعية.',
       keywords:
@@ -60,7 +60,7 @@ export const citySeoData = {
   },
   'north-coast': {
     en: {
-      title: 'North Coast Egypt — Luxury Beach Resorts & Summer Trips 2025 | ORLUXUS',
+      title: 'North Coast Egypt — Luxury Beach Resorts & Summer Trips | ORLUXUS',
       description:
         'Plan your perfect North Coast Egypt vacation with ORLUXUS. Marassi beach resort, Hacienda Bay, Al Alamein new city, Mediterranean beach clubs & summer entertainment packages from Cairo.',
       keywords:
@@ -68,7 +68,7 @@ export const citySeoData = {
       image: `${SITE_URL}/og-north-coast.jpg`,
     },
     ar: {
-      title: 'الساحل الشمالي مصر — منتجعات فاخرة ورحلات صيفية 2025 | أورلوكسوس',
+      title: 'الساحل الشمالي مصر — منتجعات فاخرة ورحلات صيفية | أورلوكسوس',
       description:
         'خطط لإجازتك المثالية في الساحل الشمالي مع أورلوكسوس. مراسي، هاسيندا باي، مدينة العلمين الجديدة، شاطئ المتوسط ومراكز الترفيه الصيفية.',
       keywords:
@@ -83,42 +83,42 @@ export const citySeoData = {
 export const categorySeoData = {
   'sea-trips': {
     en: {
-      title: (cityName) => `${cityName} Boat Trips & Snorkeling Tours 2025 | ORLUXUS`,
+      title: (cityName) => `${cityName} Boat Trips & Snorkeling Tours | ORLUXUS`,
       description: (cityName) =>
         `Book the best sea trips in ${cityName} with ORLUXUS. Snorkeling, scuba diving, dolphin cruises, glass bottom boats & island excursions. All-inclusive packages from €20. Family-friendly.`,
       keywords: (cityName) =>
         `${cityName} boat trips, ${cityName} snorkeling, ${cityName} scuba diving, ${cityName} sea excursions, Red Sea trips ${cityName}, ${cityName} island tour, ${cityName} dolphin cruise, glass bottom boat ${cityName}`,
     },
     ar: {
-      title: (cityNameAr) => `رحلات بحرية ${cityNameAr} وسنوركل 2025 | أورلوكسوس`,
+      title: (cityNameAr) => `رحلات بحرية ${cityNameAr} وسنوركل | أورلوكسوس`,
       description: (cityNameAr) =>
         `احجز أفضل الرحلات البحرية في ${cityNameAr} مع أورلوكسوس. سنوركل وغوص ورحلات الدلافين والقوارب الزجاجية. باقات شاملة من 20 يورو.`,
     },
   },
   'desert-trips': {
     en: {
-      title: (cityName) => `${cityName} Desert Safari & Quad Bike Tours 2025 | ORLUXUS`,
+      title: (cityName) => `${cityName} Desert Safari & Quad Bike Tours | ORLUXUS`,
       description: (cityName) =>
         `Experience thrilling desert adventures in ${cityName} with ORLUXUS. Quad bike safaris, camel rides, Bedouin dinner shows & ATV trips under the stars. Book from €25.`,
       keywords: (cityName) =>
         `${cityName} desert safari, quad bike ${cityName}, camel ride ${cityName}, Bedouin dinner ${cityName}, ATV safari ${cityName}, desert adventure ${cityName}, sand dunes ${cityName}, Sinai safari`,
     },
     ar: {
-      title: (cityNameAr) => `سفاري الصحراء ${cityNameAr} وركوب الجمال 2025 | أورلوكسوس`,
+      title: (cityNameAr) => `سفاري الصحراء ${cityNameAr} وركوب الجمال | أورلوكسوس`,
       description: (cityNameAr) =>
         `استمتع بمغامرات الصحراء في ${cityNameAr} مع أورلوكسوس. سفاري رباعي الدفع، ركوب الجمال، عشاء بدوي وأنشطة ATV تحت النجوم.`,
     },
   },
   'city-tours': {
     en: {
-      title: (cityName) => `${cityName} Sightseeing & City Tours 2025 | ORLUXUS`,
+      title: (cityName) => `${cityName} Sightseeing & City Tours | ORLUXUS`,
       description: (cityName) =>
         `Explore ${cityName} with expert local guides from ORLUXUS. Historical sightseeing, museum visits, cultural tours, shopping experiences & private guided excursions. Best prices guaranteed.`,
       keywords: (cityName) =>
         `${cityName} city tour, ${cityName} sightseeing, ${cityName} guided tour, ${cityName} cultural tour, ${cityName} historical sites, ${cityName} museums, things to see in ${cityName}`,
     },
     ar: {
-      title: (cityNameAr) => `جولات مدينة ${cityNameAr} ومعالم سياحية 2025 | أورلوكسوس`,
+      title: (cityNameAr) => `جولات مدينة ${cityNameAr} ومعالم سياحية | أورلوكسوس`,
       description: (cityNameAr) =>
         `استكشف ${cityNameAr} مع مرشدين محليين خبراء من أورلوكسوس. جولات تاريخية وثقافية وزيارات للمتاحف ومراكز التسوق.`,
     },
@@ -132,7 +132,7 @@ export const categorySeoData = {
         `${cityName} holiday package, ${cityName} all inclusive, ${cityName} vacation package, Egypt beach package, Nile cruise package, ${cityName} hotel deals, Egypt tourism package 2025`,
     },
     ar: {
-      title: (cityNameAr) => `باقات سياحية شاملة ${cityNameAr} — فندق وطيران 2025 | أورلوكسوس`,
+      title: (cityNameAr) => `باقات سياحية شاملة ${cityNameAr} — فندق وطيران | أورلوكسوس`,
       description: (cityNameAr) =>
         `باقات إجازة شاملة إلى ${cityNameAr} مع أورلوكسوس. فندق وطيران وترانسفير خاص. باقات استرخاء وثقافية وشاطئية وكروز النيل.`,
     },
@@ -146,63 +146,63 @@ export const categorySeoData = {
         `${cityName} airport transfer, private transfer ${cityName}, ${cityName} taxi, airport pickup ${cityName}, transport ${cityName}, shuttle ${cityName}`,
     },
     ar: {
-      title: (cityNameAr) => `ترانسفير مطار ${cityNameAr} ونقل خاص 2025 | أورلوكسوس`,
+      title: (cityNameAr) => `ترانسفير مطار ${cityNameAr} ونقل خاص | أورلوكسوس`,
       description: (cityNameAr) =>
         `خدمة ترانسفير آمنة وموثوقة من وإلى مطار ${cityNameAr} مع أورلوكسوس. استقبال شخصي، سيارات مكيفة، ضمان الدقة في المواعيد.`,
     },
   },
   'restaurants': {
     en: {
-      title: (cityName) => `Best Restaurants in ${cityName} 2025 | ORLUXUS`,
+      title: (cityName) => `Best Restaurants in ${cityName} | ORLUXUS`,
       description: (cityName) =>
         `Discover the finest dining experiences in ${cityName} with ORLUXUS. Egyptian cuisine, seafood, international restaurants, Bedouin dinners & beach clubs. Reserve your table today.`,
       keywords: (cityName) =>
         `restaurants in ${cityName}, best food ${cityName}, ${cityName} seafood, Egyptian cuisine ${cityName}, where to eat ${cityName}, dinner ${cityName}`,
     },
     ar: {
-      title: (cityNameAr) => `أفضل مطاعم ${cityNameAr} 2025 | أورلوكسوس`,
+      title: (cityNameAr) => `أفضل مطاعم ${cityNameAr} | أورلوكسوس`,
       description: (cityNameAr) =>
         `اكتشف تجارب الطعام الأفضل في ${cityNameAr} مع أورلوكسوس. مأكولات مصرية وبحرية وعالمية وعشاء بدوي.`,
     },
   },
   'entertainment': {
     en: {
-      title: (cityName) => `${cityName} Entertainment & Nightlife 2025 | ORLUXUS`,
+      title: (cityName) => `${cityName} Entertainment & Nightlife | ORLUXUS`,
       description: (cityName) =>
         `Enjoy the best entertainment in ${cityName} with ORLUXUS. Nightlife shows, water parks, beach clubs, family events & VIP experiences. Book your night out today.`,
       keywords: (cityName) =>
         `${cityName} entertainment, ${cityName} nightlife, ${cityName} shows, ${cityName} water parks, family fun ${cityName}, ${cityName} events`,
     },
     ar: {
-      title: (cityNameAr) => `ترفيه وحياة ليلية ${cityNameAr} 2025 | أورلوكسوس`,
+      title: (cityNameAr) => `ترفيه وحياة ليلية ${cityNameAr} | أورلوكسوس`,
       description: (cityNameAr) =>
         `استمتع بأفضل الترفيه في ${cityNameAr} مع أورلوكسوس. عروض ليلية وحفلات وأنشطة عائلية ومراكز مائية.`,
     },
   },
   'cafes': {
     en: {
-      title: (cityName) => `Best Cafes & Coffee Shops in ${cityName} 2025 | ORLUXUS`,
+      title: (cityName) => `Best Cafes & Coffee Shops in ${cityName} | ORLUXUS`,
       description: (cityName) =>
         `Find the most beautiful cafes in ${cityName} with ORLUXUS. Beachfront coffee shops, shisha lounges, rooftop cafes & cozy spots for the perfect relaxation.`,
       keywords: (cityName) =>
         `cafes in ${cityName}, coffee shops ${cityName}, shisha ${cityName}, best cafe ${cityName}`,
     },
     ar: {
-      title: (cityNameAr) => `أفضل كافيهات ${cityNameAr} 2025 | أورلوكسوس`,
+      title: (cityNameAr) => `أفضل كافيهات ${cityNameAr} | أورلوكسوس`,
       description: (cityNameAr) =>
         `اكتشف أجمل الكافيهات في ${cityNameAr} مع أورلوكسوس. كافيهات على الشاطئ وأماكن الشيشة والأسطح وأماكن الاسترخاء.`,
     },
   },
   'shopping': {
     en: {
-      title: (cityName) => `Shopping in ${cityName} — Markets, Malls & Souvenirs 2025 | ORLUXUS`,
+      title: (cityName) => `Shopping in ${cityName} — Markets, Malls & Souvenirs | ORLUXUS`,
       description: (cityName) =>
         `Discover the best shopping in ${cityName} with ORLUXUS. Local markets, souvenir shops, malls, spice bazaars & handcraft stores. Find the perfect Egyptian gift.`,
       keywords: (cityName) =>
         `shopping in ${cityName}, ${cityName} markets, ${cityName} souvenirs, ${cityName} mall, Egyptian handicrafts ${cityName}`,
     },
     ar: {
-      title: (cityNameAr) => `تسوق في ${cityNameAr} — أسواق ومولات وهدايا 2025 | أورلوكسوس`,
+      title: (cityNameAr) => `تسوق في ${cityNameAr} — أسواق ومولات وهدايا | أورلوكسوس`,
       description: (cityNameAr) =>
         `اكتشف أفضل أماكن التسوق في ${cityNameAr} مع أورلوكسوس. أسواق محلية وتذكارات ومولات وتوابل وحرف يدوية.`,
     },
@@ -227,7 +227,6 @@ export function getCitySeoMetadata(slug, locale = 'en') {
       canonical: `${SITE_URL}/city/${slug}`,
       languages: {
         en: `${SITE_URL}/city/${slug}`,
-        ar: `${SITE_URL}/city/${slug}`,
         'x-default': `${SITE_URL}/city/${slug}`,
       },
     },
@@ -236,7 +235,7 @@ export function getCitySeoMetadata(slug, locale = 'en') {
       description: locData.description,
       url: `${SITE_URL}${path}`,
       siteName: 'ORLUXUS',
-      images: [{ url: locData.image || `${SITE_URL}/og-image.jpg`, alt: locData.title, width: 1200, height: 630 }],
+      images: [{ url: `${SITE_URL}/og-image.jpg`, alt: locData.title, width: 1200, height: 630 }],
       locale,
       type: 'website',
     },
@@ -244,7 +243,7 @@ export function getCitySeoMetadata(slug, locale = 'en') {
       card: 'summary_large_image',
       title: locData.title,
       description: locData.description,
-      images: [locData.image || `${SITE_URL}/og-image.jpg`],
+      images: [`${SITE_URL}/og-image.jpg`],
     },
     robots: { index: true, follow: true },
   };
@@ -273,7 +272,6 @@ export function getCategorySeoMetadata(slug, category, cityNameEn, cityNameAr, l
       canonical: `${SITE_URL}/city/${slug}/${category}`,
       languages: {
         en: `${SITE_URL}/city/${slug}/${category}`,
-        ar: `${SITE_URL}/city/${slug}/${category}`,
         'x-default': `${SITE_URL}/city/${slug}/${category}`,
       },
     },
