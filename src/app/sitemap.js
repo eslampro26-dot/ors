@@ -93,20 +93,23 @@ export default async function sitemap() {
     addPage(`/city/${tourCity}/tours`, 0.85);
   });
 
-  // 5. Packages: the static list, plus anything live in Firestore
-  internalPackages.forEach((pkg) => {
-    if (pkg.id) addPage(`/packages/${pkg.id}`, 0.9);
-  });
-
+  // 5. Packages: only the ones that actually contain trips. A package page with
+  // nothing in it answers 404, so it must not be advertised.
+  let packageDocs = [];
   try {
-    const packages = await getPackagesCached();
-    packages.forEach((pkg) => {
-      const pkgId = pkg?.pkgId || pkg?.id;
-      if (pkgId && !pkg.deleted) addPage(`/packages/${pkgId}`, 0.9, pkg.updatedAt);
-    });
+    packageDocs = await getPackagesCached();
   } catch (err) {
-    console.warn('[sitemap] packages unavailable, using static package list:', err?.message);
+    console.warn('[sitemap] packages unavailable:', err?.message);
   }
+  const packageIdsWithItems = new Set(
+    (packageDocs || [])
+      .filter((p) => p && !p.deleted)
+      .map((p) => String(p.pkgId || p.id || ''))
+      .filter(Boolean)
+  );
+  internalPackages.forEach((pkg) => {
+    if (pkg.id && packageIdsWithItems.has(String(pkg.id))) addPage(`/packages/${pkg.id}`, 0.9);
+  });
 
   // 6. Live trips and category pages that actually have offers
   trips.forEach((t) => {
