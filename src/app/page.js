@@ -7,7 +7,7 @@ import OptimizedImage from '@/components/OptimizedImage';
 import LazySection, { SectionSkeleton } from '@/components/LazySection';
 import { cities, internalPackages, getLocalizedCity, getLocalizedPackage, getCategoryName } from '@/lib/data';
 import DiscoveryStrip from '@/components/DiscoveryStrip';
-import { getReviews, addReview, getSocialMedia } from '@/lib/db';
+import { getReviews, addReview, getSocialMedia, getPackages } from '@/lib/db';
 import { useLanguage } from '@/context/LanguageContext';
 import { getMessages, messages } from '@/lib/messages';
 import { useSettings, getPolicyText } from '@/hooks/useSettings';
@@ -102,6 +102,7 @@ export default function Home() {
   // Live Global Search State
   const [searchQuery, setSearchQuery] = useState('');
   const [allTripsList, setAllTripsList] = useState([]);
+  const [packageItemsMap, setPackageItemsMap] = useState({});
 
   useEffect(() => {
     import('@/lib/db').then(db => {
@@ -113,6 +114,25 @@ export default function Home() {
         }).catch(() => {});
       }
     }).catch(() => {});
+  }, []);
+
+  // Load real items for every internal package (hotels, cruises, diving...)
+  useEffect(() => {
+    const mountedRef = { isMounted: true };
+    if (typeof window === 'undefined') return;
+    Promise.all(
+      (internalPackages || []).map(pkg =>
+        getPackages(pkg.id).then(items => ({ pkgId: pkg.id, items })).catch(() => ({ pkgId: pkg.id, items: [] }))
+      )
+    ).then(results => {
+      if (!mountedRef.isMounted) return;
+      const map = {};
+      results.forEach(({ pkgId, items }) => {
+        map[pkgId] = Array.isArray(items) ? items : [];
+      });
+      setPackageItemsMap(map);
+    }).catch(() => {});
+    return () => { mountedRef.isMounted = false; };
   }, []);
 
   const searchResults = useMemo(() => {
@@ -222,6 +242,40 @@ export default function Home() {
     };
     const FALLBACK_IMG = '/egypt_bg.jpg';
 
+    // --- Row per internal package (real DB items) ---
+    const packageGroups = (internalPackages || []).map((pkg) => {
+      const locPkg = getLocalizedPackage(pkg, locale);
+      const itemCards = (packageItemsMap[pkg.id] || [])
+        .filter(it => {
+          if (!it || it.deleted) return false;
+          // Must have real image (not placeholder)
+          const hasRealImage = it.image && !it.image.includes('glass-boat') && !it.image.includes('/images/trips/glass-boat');
+          const hasImagesArray = Array.isArray(it.images) && it.images.length > 0 && it.images[0] && !it.images[0].includes('glass-boat');
+          if (!hasRealImage && !hasImagesArray) return false;
+          // Must have real title (not test names)
+          const title = locale === 'ar' ? (it.titleAr || it.titleEn) : (it.titleEn || it.titleAr);
+          if (!title || title.length < 3 || title.toUpperCase().includes('TEST')) return false;
+          return true;
+        })
+        .slice(0, 14)
+        .map(it => ({
+          id: `pkgitem-${pkg.id}-${it.id}`,
+          title: (locale === 'ar' ? (it.titleAr || it.titleEn) : (it.titleEn || it.titleAr)) || '',
+          type: stripType.package,
+          url: `/checkout?pkgId=${pkg.id}&itemId=${it.id}&price=${it.price || 199}&type=${pkg.id === 'relaxation' ? 'hotel' : 'trip'}&category=${pkg.id === 'relaxation' ? 'hotels' : ''}&titleAr=${encodeURIComponent(it.titleAr || '')}&titleEn=${encodeURIComponent(it.titleEn || '')}`,
+          image: it.image || (Array.isArray(it.images) && it.images[0]) || PACKAGE_IMAGES[pkg.id] || FALLBACK_IMG,
+          price: it.price || null,
+          meta: it.hotelRating ? `★ ${it.hotelRating}` : (it.hotelCity || ''),
+        }));
+      return {
+        id: `row-${pkg.id}`,
+        title: locPkg.name || pkg.id,
+        icon: locPkg.icon || '',
+        seeAll: `/packages/${pkg.id}`,
+        items: itemCards.slice(0, 15),
+      };
+    }).filter(g => g.items.length > 1); // Only show rows with real items
+
     // --- Destinations row ---
     const cityItems = (cities || []).map(c => {
       const locCity = getLocalizedCity(c, locale);
@@ -313,11 +367,8 @@ export default function Home() {
       });
     }
 
-    // Package-collection rows were removed: the packages collection groups
-    // trips under names like "Relaxation Packages", so those rows were headed
-    // with something the cards were not. Trip rows and destinations stay.
-    return [...tripGroups, ...destinationGroup];
-  }, [allTripsList, cities, destinationsOverride, locale]);
+    return [...packageGroups, ...destinationGroup, ...tripGroups];
+  }, [allTripsList, cities, internalPackages, packageItemsMap, destinationsOverride, locale]);
 
   const handleReviewImageUpload = (e) => {
     const file = e.target.files?.[0];
