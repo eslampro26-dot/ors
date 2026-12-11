@@ -1,6 +1,6 @@
 'use client';
-
 import { useState, useEffect, use } from 'react';
+import { reportFetchOutcome } from '@/lib/dataStatus';
 import { internalPackages, getLocalizedPackage, getTripTiers, translateDuration, cities } from '@/lib/data';
 import Link from 'next/link';
 import Navbar from '@/components/navigation/Navbar';
@@ -81,6 +81,7 @@ export default function PackagePage({ params }) {
     const loadPackages = async () => {
       try {
         const res = await fetch(`/api/packages?pkgId=${encodeURIComponent(id)}`);
+        reportFetchOutcome('packages', res);
         if (res.status === 404) {
           // No items published for this package yet — a valid empty state, not an error
           setItems([]);

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { getTrips, getAllTrips, getAllPackages, addTrip, updateTrip, deleteTrip } from '@/lib/db.admin';
 import { isAdminRequest } from '@/lib/auth';
+import { getTripsCached, getPackagesCached, withFallback, unavailableResponse, CACHE_TAGS } from '@/lib/data-cache';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,65 +69,76 @@ let allTripsCache = { at: 0, data: null };
 const ALL_TRIPS_TTL_MS = 60 * 1000;
 
 export async function GET(request) {
-  try {
-    const { searchParams } = new URL(request.url);
-    const slug = searchParams.get('slug');
-    const category = searchParams.get('category');
-    const all = searchParams.get('all');
-    const id = searchParams.get('id');
-    // Admin sessions get the full documents (commission tiers, firestore ids);
-    // public callers get the stripped projection.
-    const isAdmin = isAdminRequest(request);
-    const adminHeaders = { 'Cache-Control': 'no-store' };
+  const { searchParams } = new URL(request.url);
+  const slug = searchParams.get('slug');
+  const category = searchParams.get('category');
+  const all = searchParams.get('all');
+  const id = searchParams.get('id');
 
-    // Single-item lookup for checkout validation: resolves against both the
-    // trips and packages collections server-side.
+  // Admin sessions keep the uncached, full-document path (commission tiers,
+  // firestore ids) and must never be stored by a shared cache.
+  if (isAdminRequest(request)) {
+    const noStore = { 'Cache-Control': 'no-store' };
+    try {
+      if (id) {
+        const [trips, packages] = await Promise.all([getAllTrips(), getAllPackages()]);
+        const match = [...(trips || []), ...(packages || [])].find(t =>
+          String(t.id) === String(id) || String(t.firestoreDocId) === String(id)
+        );
+        if (!match) return NextResponse.json({ error: 'Item not found' }, { status: 404, headers: noStore });
+        return NextResponse.json(match, { headers: noStore });
+      }
+      if (all === 'true') {
+        return NextResponse.json((await getAllTrips()) || [], { headers: noStore });
+      }
+      if (slug && category) {
+        return NextResponse.json((await getTrips(slug, category)) || [], { headers: noStore });
+      }
+      return NextResponse.json({ error: 'Missing slug or category' }, { status: 400, headers: noStore });
+    } catch (e) {
+      console.error('[api/trips] admin read failed:', e?.message);
+      return NextResponse.json({ error: 'unavailable' }, { status: 503, headers: noStore });
+    }
+  }
+
+  // Public path: one cached catalogue read, then filter in memory. This is the
+  // difference between several whole-collection Firestore reads per page view
+  // and at most one per five minutes.
+  const publicHeaders = {
+    'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=300',
+  };
+  try {
+    const { data: trips, stale } = await withFallback('trips', getTripsCached);
+    if (stale) publicHeaders['X-Data-Stale'] = '1';
+
     if (id) {
-      const [trips, packages] = await Promise.all([getAllTrips().catch(() => []), getAllPackages().catch(() => [])]);
-      const match = [...(trips || []), ...(packages || [])].find(t =>
+      const { data: packages } = await withFallback('packages', getPackagesCached);
+      const match = [...trips, ...packages].find(t =>
         String(t.id) === String(id) || String(t.firestoreDocId) === String(id)
       );
-      if (!match) {
-        return NextResponse.json({ error: 'Item not found' }, { status: 404 });
-      }
-      return NextResponse.json(isAdmin ? match : stripDataUriImages(stripInternalFields(match)), {
-        headers: isAdmin
-          ? adminHeaders
-          : { 'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=120' }
-      });
+      if (!match) return NextResponse.json({ error: 'Item not found' }, { status: 404, headers: publicHeaders });
+      return NextResponse.json(stripDataUriImages(stripInternalFields(match)), { headers: publicHeaders });
     }
 
     if (all === 'true') {
-      if (isAdmin) {
-        const allTrips = await getAllTrips();
-        return NextResponse.json(allTrips || [], { headers: adminHeaders });
-      }
-      if (!allTripsCache.data || Date.now() - allTripsCache.at > ALL_TRIPS_TTL_MS) {
-        const allTrips = await getAllTrips();
-        allTripsCache = { at: Date.now(), data: (allTrips || []).map(slimTrip) };
-      }
-      return NextResponse.json(allTripsCache.data, {
-        headers: {
-          'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=120',
-        }
-      });
+      return NextResponse.json(trips.map(slimTrip), { headers: publicHeaders });
     }
 
     if (slug && category) {
-      const trips = await getTrips(slug, category);
-      return NextResponse.json(isAdmin ? (trips || []) : (trips || []).map(t => stripDataUriImages(stripInternalFields(t))), {
-        headers: isAdmin
-          ? adminHeaders
-          : {
-              'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=30, stale-while-revalidate=120',
-            }
-      });
+      const cleanSlug = String(slug).toLowerCase();
+      const cleanCat = String(category).toLowerCase();
+      const matches = trips.filter(t =>
+        !t.deleted &&
+        String(t.slug || '').toLowerCase() === cleanSlug &&
+        String(t.category || '').toLowerCase() === cleanCat
+      );
+      return NextResponse.json(matches.map(t => stripDataUriImages(stripInternalFields(t))), { headers: publicHeaders });
     }
 
-    return NextResponse.json({ error: 'Missing slug or category' }, { status: 400 });
+    return NextResponse.json({ error: 'Missing slug or category' }, { status: 400, headers: publicHeaders });
   } catch (e) {
-    console.error('API Error fetching trips:', e);
-    return NextResponse.json([], { status: 200 });
+    console.error('[api/trips] public read failed:', e?.message);
+    return unavailableResponse('The trip catalogue is temporarily unavailable. Please try again shortly.');
   }
 }
 
@@ -149,6 +162,7 @@ export async function POST(request) {
     } catch (err) {
       console.warn('[trips API] Failed to trigger indexing notification:', err.message);
     }
+    revalidateTag(CACHE_TAGS.trips);
     return NextResponse.json({ ...result, message: 'تمت إضافة الرحلة بنجاح!' }, { status: 201 });
   } catch (e) {
     console.error('API Error adding trip:', e);
@@ -177,6 +191,7 @@ export async function PUT(request) {
           console.warn('[trips API] Failed to trigger indexing notification on update:', err.message);
         }
       }
+      revalidateTag(CACHE_TAGS.trips);
       return NextResponse.json({ success: true, message: 'تم تحديث الرحلة بنجاح!' });
     } else {
       return NextResponse.json({ error: 'لم يتم العثور على الرحلة أو فشل التحديث' }, { status: 404 });
@@ -198,6 +213,7 @@ export async function DELETE(request) {
     }
     const result = await deleteTrip(slug, category, id);
     if (result) {
+      revalidateTag(CACHE_TAGS.trips);
       return NextResponse.json({ success: true, message: 'تم حذف الرحلة بنجاح!' });
     } else {
       return NextResponse.json({ error: 'لم يتم العثور على الرحلة أو فشل الحذف' }, { status: 404 });

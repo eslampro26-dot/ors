@@ -1,0 +1,127 @@
+// Public catalogue read cache — SERVER ONLY.
+//
+// Why this exists: before this module, the only cache in the app was a 30s
+// in-memory map per serverless instance (CACHE_TTL_MS in db.admin.js, stored on
+// globalThis). Vercel runs many instances and recycles them, so most page views
+// landed on a cold instance and re-read whole Firestore collections: the
+// homepage alone triggered two full `trips` reads and seven full `packages`
+// reads, and /api/trips?id=... read both collections to resolve one item.
+//
+// This module puts the public, non-personal reads behind Next's data cache
+// (unstable_cache), which persists across requests and deployments, and tags
+// each dataset so an admin write can invalidate it immediately.
+//
+// Rules for anything added here:
+//   - Public, non-personal data only: trips, packages, public settings, reviews,
+//     events. Never booking lookups, payment state, admin data, or anything
+//     that reads cookies/headers or varies per visitor.
+//   - A failed read throws out of the cached function, so a failure can never
+//     be stored as if it were data.
+//   - withFallback() serves the last good value when a refresh fails and only
+//     rethrows when there is nothing to serve.
+
+import { unstable_cache } from 'next/cache';
+import { getAdminDb } from './firebaseAdmin';
+import {
+  getAllTripsOrThrow,
+  getAllPackagesOrThrow,
+  getReviewsOrThrow,
+  getSettingsOrThrow,
+  getSocialMediaOrThrow,
+} from './db.admin';
+
+export const CACHE_TAGS = {
+  trips: 'trips',
+  packages: 'packages',
+  settings: 'settings',
+  reviews: 'reviews',
+  events: 'events',
+};
+
+// Catalogue data changes rarely, and admin writes invalidate the tag, so a
+// 30 minute window costs nothing in freshness and collapses Firestore reads to
+// about one full read per dataset per 30 minutes per deployment.
+//
+// Measured on 11 December 2026: trips is 109 documents and packages is 45, so
+// one full refresh of every dataset is 157 reads. At a 5 minute window that is
+// 288 refreshes a day, 45,216 reads, which is 90% of the 50,000 daily free
+// quota before a single admin action. At 30 minutes it is 48 refreshes,
+// 7,536 reads, 15% of the quota.
+const REVALIDATE_SECONDS = 1800;
+
+export const getTripsCached = unstable_cache(
+  async () => getAllTripsOrThrow(),
+  ['public:trips'],
+  { tags: [CACHE_TAGS.trips], revalidate: REVALIDATE_SECONDS }
+);
+
+export const getPackagesCached = unstable_cache(
+  async () => getAllPackagesOrThrow(),
+  ['public:packages'],
+  { tags: [CACHE_TAGS.packages], revalidate: REVALIDATE_SECONDS }
+);
+
+export const getSettingsCached = unstable_cache(
+  async () => {
+    const [settings, social] = await Promise.all([getSettingsOrThrow(), getSocialMediaOrThrow()]);
+    return { settings, social };
+  },
+  ['public:settings'],
+  { tags: [CACHE_TAGS.settings], revalidate: REVALIDATE_SECONDS }
+);
+
+export const getReviewsCached = unstable_cache(
+  async () => getReviewsOrThrow(),
+  ['public:reviews'],
+  { tags: [CACHE_TAGS.reviews], revalidate: REVALIDATE_SECONDS }
+);
+
+export const getEventsCached = unstable_cache(
+  async () => {
+    const db = getAdminDb();
+    if (!db) throw new Error('Firebase Admin SDK is not configured');
+    const snap = await db.collection('events').get();
+    const events = [];
+    snap.forEach((docSnap) => {
+      const d = docSnap.data() || {};
+      if (d.deleted || docSnap.id.startsWith('del_')) return;
+      events.push({ id: docSnap.id, ...d });
+    });
+    events.sort((a, b) => String(a.date || a.startDate || '').localeCompare(String(b.date || b.startDate || '')));
+    return events;
+  },
+  ['public:events'],
+  { tags: [CACHE_TAGS.events], revalidate: REVALIDATE_SECONDS }
+);
+
+// Last good value per dataset, per server instance. The Next data cache is the
+// real guard; this is the second line of defence so a failed refresh still
+// renders the previous catalogue instead of an empty page.
+const lastGood = (globalThis.__orluxusLastGood ||= new Map());
+
+export async function withFallback(key, load) {
+  try {
+    const data = await load();
+    lastGood.set(key, { data, at: Date.now() });
+    return { data, stale: false, ageMs: 0 };
+  } catch (error) {
+    const prev = lastGood.get(key);
+    if (prev) {
+      console.warn(
+        `[data-cache] ${key} refresh failed, serving last good value (${Date.now() - prev.at}ms old):`,
+        error?.message
+      );
+      return { data: prev.data, stale: true, ageMs: Date.now() - prev.at };
+    }
+    throw error;
+  }
+}
+
+// A read failure must look like a failure, not like an empty catalogue.
+// `message` is the full sentence the visitor-facing page shows.
+export function unavailableResponse(message = 'This content is temporarily unavailable. Please try again shortly.') {
+  return Response.json(
+    { error: 'unavailable', message },
+    { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '60' } }
+  );
+}

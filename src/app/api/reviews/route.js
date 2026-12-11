@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { getReviews, addReview, updateReview, deleteReview } from '@/lib/db.admin';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 import { verifyAdminToken, getCookieFromRequest, isAdminRequest } from '@/lib/auth';
+import { SEED_REVIEW_IDS } from '@/lib/db.admin';
+import { getReviewsCached, withFallback, unavailableResponse, CACHE_TAGS } from '@/lib/data-cache';
 
 /**
  * Reviews API
@@ -10,17 +13,30 @@ import { verifyAdminToken, getCookieFromRequest, isAdminRequest } from '@/lib/au
 
 export const dynamic = 'force-dynamic';
 export async function GET(request) {
-  try {
-    const reviews = await getReviews();
-    // Public callers only see approved reviews; admins see everything so they
-    // can moderate the pending queue.
-    if (isAdminRequest(request)) {
-      return NextResponse.json(reviews);
+  // Admins moderate the pending queue, so they read uncached.
+  if (isAdminRequest(request)) {
+    try {
+      const reviews = await getReviews();
+      return NextResponse.json(reviews, { headers: { 'Cache-Control': 'no-store' } });
+    } catch (e) {
+      console.error('[api/reviews] admin read failed:', e?.message);
+      return NextResponse.json({ error: 'unavailable' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
     }
-    const publicReviews = (reviews || []).filter(r => r.status !== 'pending' && r.status !== 'rejected');
-    return NextResponse.json(publicReviews);
+  }
+
+  try {
+    const { data: reviews, stale } = await withFallback('reviews', getReviewsCached);
+    const headers = {
+      'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=300',
+    };
+    if (stale) headers['X-Data-Stale'] = '1';
+    const publicReviews = (reviews || []).filter(
+      r => r.status !== 'pending' && r.status !== 'rejected' && !SEED_REVIEW_IDS.has(String(r.id))
+    );
+    return NextResponse.json(publicReviews, { headers });
   } catch (e) {
-    return NextResponse.json([], { status: 500 });
+    console.error('[api/reviews] read failed:', e?.message);
+    return unavailableResponse('Reviews are temporarily unavailable. Please try again shortly.');
   }
 }
 
@@ -75,6 +91,7 @@ export async function POST(request) {
     if (!result) {
       return NextResponse.json({ error: 'Failed to add review' }, { status: 500 });
     }
+    revalidateTag(CACHE_TAGS.reviews);
     return NextResponse.json({ ...result, message: 'Review submitted and pending moderation.' }, { status: 201 });
   } catch (e) {
     return NextResponse.json({ error: 'Failed to add review' }, { status: 500 });
@@ -106,6 +123,7 @@ export async function PUT(request) {
     if (!success) {
       return NextResponse.json({ error: 'Failed to update review' }, { status: 500 });
     }
+    revalidateTag(CACHE_TAGS.reviews);
     return NextResponse.json({ success: true, id: body.id, ...updates });
   } catch (e) {
     return NextResponse.json({ error: 'Failed to update review' }, { status: 500 });
@@ -126,6 +144,7 @@ export async function DELETE(request) {
     }
 
     const success = await deleteReview(id);
+    if (success) revalidateTag(CACHE_TAGS.reviews);
     return NextResponse.json({ success: !!success });
   } catch (e) {
     return NextResponse.json({ error: 'Failed to delete review' }, { status: 500 });

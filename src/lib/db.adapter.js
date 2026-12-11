@@ -6,6 +6,8 @@
  * Upstash Redis is removed for better performance and reliability.
  */
 
+import { reportDataFailure, reportDataSuccess } from './dataStatus';
+
 import {
   getTrips as fbGetTrips,
   getAllTrips as fbGetAllTrips,
@@ -261,6 +263,18 @@ if (isClient && !isProd) ls.initializeDB();
 // Always falls back to hardcoded defaults.
 // ==========================================
 // Client-side API caller
+// Which public dataset an API call belongs to, so a failure can be surfaced in
+// the UI instead of being rendered as an empty catalogue.
+function datasetFor(url) {
+  if (typeof url !== 'string') return null;
+  if (url.includes('/api/trips')) return 'trips';
+  if (url.includes('/api/packages')) return 'packages';
+  if (url.includes('/api/reviews')) return 'reviews';
+  if (url.includes('/api/events')) return 'events';
+  if (url.includes('/api/settings')) return 'settings';
+  return null;
+}
+
 async function apiCall(url, method = 'GET', body = null) {
   try {
     const options = {
@@ -276,9 +290,22 @@ async function apiCall(url, method = 'GET', body = null) {
     }
     const res = await fetch(url, options);
     if (!res.ok) {
+      // 503 means the server could not read the catalogue. Remember it so the
+      // UI can say so instead of showing an empty catalogue as "no trips".
+      if (res.status === 503) {
+        let message = null;
+        try {
+          message = (await res.clone().json())?.message || null;
+        } catch (e) {
+          // Not JSON: fall back to the generic message.
+        }
+        reportDataFailure(datasetFor(url), message);
+      }
       return null;
     }
-    return await res.json();
+    const data = await res.json();
+    reportDataSuccess(datasetFor(url));
+    return data;
   } catch (err) {
     // Graceful fallback for network issues or aborted requests without polluting console
     return null;

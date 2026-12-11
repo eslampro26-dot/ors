@@ -35,7 +35,7 @@ export default function MainFooter() {
     return () => { isMounted = false; };
   }, []);
 
-  const whatsapp = siteSettings?.whatsapp || socialMedia?.whatsapp || '+20100000000';
+  const whatsapp = siteSettings?.whatsapp || socialMedia?.whatsapp || '+201038820019';
   const emergencyPhone = siteSettings?.emergencyPhone || socialMedia?.emergencyPhone || '';
   const siteName = siteSettings?.siteName || 'ORLUXUS';
 

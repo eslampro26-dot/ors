@@ -84,7 +84,7 @@ export const DEFAULT_REVIEWS = [
 
 export const DEFAULT_SETTINGS = {
   siteName: 'ORLUXUS',
-  whatsapp: '+20100000000',
+  whatsapp: '+201038820019',
   paypalEmail: 'info@orluxus.com',
 };
 

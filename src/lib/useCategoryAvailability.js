@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { reportFetchOutcome } from './dataStatus';
 
 // Shared availability index: which city+category tabs actually have trips.
 // Returns null while loading (callers should render the full list meanwhile
@@ -12,7 +13,10 @@ function loadAvailability() {
   if (cachedSet) return Promise.resolve(cachedSet);
   if (!inflight) {
     inflight = fetch('/api/trips?all=true')
-      .then(r => (r.ok ? r.json() : []))
+      .then(r => {
+        reportFetchOutcome('trips', r);
+        return r.ok ? r.json() : [];
+      })
       .then(data => {
         const trips = Array.isArray(data) ? data : (data?.trips || []);
         const set = new Set();

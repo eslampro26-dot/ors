@@ -1,112 +1,108 @@
 import { cities, internalPackages } from '@/lib/data';
-import { getAdminDb } from '@/lib/firebaseAdmin';
+import { getTripsCached, getPackagesCached } from '@/lib/data-cache';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 0;
+
+// Every URL used to be stamped with new Date(), so each crawl reported all 63
+// URLs as changed and pulled Googlebot straight back to a site that cannot
+// afford the reads. lastModified is now only emitted when a real content
+// timestamp exists, and the catalogue comes from the data cache instead of two
+// whole-collection Firestore reads per crawl.
+function asDate(value) {
+  if (!value) return null;
+  const d = typeof value?.toDate === 'function' ? value.toDate() : (value instanceof Date ? value : new Date(value));
+  return isNaN(d.getTime()) ? null : d;
+}
 
 export default async function sitemap() {
   const SITE_URL = 'https://www.orluxus.com';
   const urlMap = new Map();
-  
-  // Helper to add canonical real entries
-  const addPage = (path, priority = 0.5, lastMod = new Date(), changeFrequency = 'weekly') => {
+
+  const addPage = (path, priority = 0.5, lastMod = null, changeFrequency = 'weekly') => {
     const cleanPath = path === '' ? '/' : (path.startsWith('/') ? path : `/${path}`);
     const fullUrl = `${SITE_URL}${cleanPath === '/' ? '' : cleanPath}`;
     const finalUrl = fullUrl.endsWith('/') && fullUrl !== `${SITE_URL}/` && !fullUrl.endsWith('.xml') ? fullUrl.slice(0, -1) : fullUrl;
-    
-    // Store in map to prevent any duplicate URLs
-    urlMap.set(finalUrl, {
+
+    const entry = {
       url: finalUrl,
-      lastModified: lastMod,
       changeFrequency: path === '' ? 'daily' : changeFrequency,
       priority,
-    });
+    };
+    const date = asDate(lastMod);
+    if (date) entry.lastModified = date;
+    urlMap.set(finalUrl, entry);
   };
 
-  // 1. Static Core Routes
-  addPage('', 1.0, new Date(), 'daily');
-  addPage('/our-story', 0.8, new Date(), 'weekly');
-  addPage('/reviews', 0.8, new Date(), 'weekly');
-  addPage('/entertainment', 0.8, new Date(), 'weekly');
-  addPage('/terms', 0.6, new Date(), 'monthly');
-  addPage('/privacy', 0.6, new Date(), 'monthly');
-  addPage('/service-delivery', 0.6, new Date(), 'monthly');
+  // 1. Static core routes. No lastModified: these pages have no tracked
+  // content timestamp, and inventing one is what caused the crawl storm.
+  addPage('', 1.0, null, 'daily');
+  addPage('/our-story', 0.8);
+  addPage('/reviews', 0.8);
+  addPage('/entertainment', 0.8);
+  addPage('/terms', 0.6, null, 'monthly');
+  addPage('/privacy', 0.6, null, 'monthly');
+  addPage('/service-delivery', 0.6, null, 'monthly');
 
-  // Fetch live trips first so empty city/category tabs are not advertised.
-  const availableCats = new Set();
-  const tripEntries = [];
+  // 2. Live catalogue, from the data cache. A failure here must not take the
+  // sitemap down: fall back to the static routes.
+  let trips = [];
   try {
-    const adminDb = getAdminDb();
-    if (adminDb) {
-      const tripsSnap = await adminDb.collection('trips').get();
-      tripsSnap.forEach((docSnap) => {
-        const tripData = docSnap.data();
-        if (tripData.deleted || docSnap.id.startsWith('del_')) return;
-        const slug = tripData.slug || tripData.citySlug || '';
-        const category = tripData.category || tripData.catId || '';
-        if (slug && category) {
-          availableCats.add(`${slug}|${category}`);
-          tripEntries.push({ slug, category, updatedAt: tripData.updatedAt });
-        }
-      });
-    }
+    trips = await getTripsCached();
   } catch (err) {
-    console.warn('[sitemap] Failed to fetch trips from Firestore:', err.message);
+    console.warn('[sitemap] trips unavailable, listing static routes only:', err?.message);
   }
 
-  // 2. City Destination Pages, Tours, Guides, and Categories
-  cities.forEach((city) => {
-    addPage(`/city/${city.slug}`, 0.9, new Date(), 'weekly');
-    
-    // Dedicated city tour pages
-    addPage(`/city/${city.slug}/tours`, 0.85, new Date(), 'weekly');
+  const availableCats = new Set();
+  trips.forEach((trip) => {
+    if (!trip || trip.deleted) return;
+    const slug = trip.slug || trip.citySlug || '';
+    const category = trip.category || trip.catId || '';
+    if (slug && category) availableCats.add(`${slug}|${category}`);
+  });
 
-    // Dedicated comprehensive city guide pages
-    addPage(`/city/${city.slug}/guide`, 0.85, new Date(), 'weekly');
-    
+  // 3. City destination pages, tours, guides and category tabs
+  cities.forEach((city) => {
+    addPage(`/city/${city.slug}`, 0.9);
+    addPage(`/city/${city.slug}/tours`, 0.85);
+    addPage(`/city/${city.slug}/guide`, 0.85);
+
     if (city.categories && Array.isArray(city.categories)) {
       city.categories.forEach((cat) => {
         // Only advertise tabs that actually have offers.
         if (availableCats.size === 0 || availableCats.has(`${city.slug}|${cat.id}`)) {
-          addPage(`/city/${city.slug}/${cat.id}`, 0.8, new Date(), 'weekly');
+          addPage(`/city/${city.slug}/${cat.id}`, 0.8);
         }
       });
     }
   });
 
-  // Dedicated specialized tour landing pages
+  // 4. Specialized tour landing pages
   const specificTours = ['cairo', 'luxor', 'sharm-el-sheikh', 'hurghada'];
   specificTours.forEach((tourCity) => {
-    addPage(`/city/${tourCity}/tours`, 0.85, new Date(), 'weekly');
+    addPage(`/city/${tourCity}/tours`, 0.85);
   });
 
-  // 3. Static Packages from Lib Data
+  // 5. Packages: the static list, plus anything live in Firestore
   internalPackages.forEach((pkg) => {
-    if (pkg.id) {
-      addPage(`/packages/${pkg.id}`, 0.9, new Date(), 'weekly');
-    }
+    if (pkg.id) addPage(`/packages/${pkg.id}`, 0.9);
   });
 
-  // 4. Dynamic Live Packages from Firestore
   try {
-    const adminDb = getAdminDb();
-    if (adminDb) {
-      const packagesSnap = await adminDb.collection('packages').get();
-      packagesSnap.forEach((docSnap) => {
-        const pkgData = docSnap.data();
-        const pkgId = pkgData.pkgId || pkgData.id || docSnap.id;
-        if (pkgId && !pkgData.deleted) {
-          addPage(`/packages/${pkgId}`, 0.9, pkgData.updatedAt ? new Date(pkgData.updatedAt) : new Date(), 'weekly');
-        }
-      });
-    }
+    const packages = await getPackagesCached();
+    packages.forEach((pkg) => {
+      const pkgId = pkg?.pkgId || pkg?.id;
+      if (pkgId && !pkg.deleted) addPage(`/packages/${pkgId}`, 0.9, pkg.updatedAt);
+    });
   } catch (err) {
-    console.warn('[sitemap] Failed to fetch dynamic packages from Firestore:', err.message);
+    console.warn('[sitemap] packages unavailable, using static package list:', err?.message);
   }
 
-  // 5. Dynamic Live Trips & Categories from Firestore (collected above)
-  tripEntries.forEach((t) => {
-    addPage(`/city/${t.slug}/${t.category}`, 0.8, t.updatedAt ? new Date(t.updatedAt) : new Date(), 'weekly');
+  // 6. Live trips and category pages that actually have offers
+  trips.forEach((t) => {
+    if (!t || t.deleted) return;
+    const slug = t.slug || t.citySlug;
+    const category = t.category || t.catId;
+    if (slug && category) addPage(`/city/${slug}/${category}`, 0.8, t.updatedAt);
   });
 
   return Array.from(urlMap.values());
