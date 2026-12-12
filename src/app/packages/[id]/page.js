@@ -11,20 +11,49 @@ export const dynamic = 'force-dynamic';
 
 const SITE_URL = 'https://www.orluxus.com';
 
-// A package is a curated set of trips, not a hotel and not a room. The page
-// lists the trips it actually contains, each one linking to its own trip page,
-// and the booking happens on the trip checkout like every other trip.
+// A package page lists what the package actually contains. A package that was
+// seeded from a trip shows that trip, because the trip is the product. A
+// package created in the admin panel has no trip behind it: the package
+// document is the product, so it is shown from its own fields instead of being
+// thrown away.
 
-function priceOf(trip) {
-  const candidates = [trip.price, trip.economyPrice, trip.displayPrice]
+function priceOf(item) {
+  const candidates = [item.price, item.economyPrice, item.displayPrice]
     .map((v) => Number(v))
     .filter((n) => Number.isFinite(n) && n > 0);
   if (candidates.length > 0) return Math.min(...candidates);
   return null;
 }
 
-function durationOf(trip) {
-  return cleanTitle(trip.duration || trip.durationEn || '');
+function durationOf(item) {
+  return cleanTitle(item.duration || item.durationEn || '');
+}
+
+function imageOf(item) {
+  const raw = item.image || (Array.isArray(item.images) ? item.images[0] : '') || '';
+  // Legacy documents still hold base64 images; those never reach the page.
+  if (typeof raw !== 'string' || !raw || raw.startsWith('data:')) return '/egypt_bg.jpg';
+  return raw;
+}
+
+function descriptionOf(item) {
+  const raw = item.descriptionEn || item.tripDescriptionEn || item.description || item.tripDescription || '';
+  return typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : '';
+}
+
+function cityNameOf(items) {
+  const slug = items.find((i) => i.kind === 'trip')?.trip?.slug
+    || items.find((i) => i.kind === 'package')?.pkg?.hotelCity
+    || '';
+  const city = cities.find((c) => c.slug === slug);
+  return city ? cleanTitle(city.nameEn) : '';
+}
+
+function countLabel(items) {
+  const n = items.length;
+  if (items.every((i) => i.kind === 'package')) return `${n} ${n === 1 ? 'package' : 'packages'}`;
+  if (items.every((i) => i.kind === 'trip')) return `${n} ${n === 1 ? 'trip' : 'trips'}`;
+  return `${n} offers`;
 }
 
 async function loadPackageItems(id) {
@@ -38,19 +67,30 @@ async function loadPackageItems(id) {
   const byId = new Map();
   trips.forEach((t) => { if (t && t.id) byId.set(String(t.id), t); });
 
-  const resolved = [];
+  const items = [];
   const seen = new Set();
   (packageItems || []).forEach((item) => {
     if (!item || item.deleted) return;
     const sourceId = item.seededFromTrip || item.tripId || item.sourceTripId;
-    const trip = sourceId ? byId.get(String(sourceId)) : null;
-    if (!trip || trip.deleted) return;
-    const key = String(trip.id);
+    if (sourceId) {
+      // A copy of a trip follows the trip: when the trip is gone the copy goes
+      // with it, so deleting a trip still removes it from every package.
+      const trip = byId.get(String(sourceId));
+      if (!trip || trip.deleted) return;
+      const key = `trip:${trip.id}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      items.push({ kind: 'trip', id: String(trip.id), trip });
+      return;
+    }
+    // A package created in the admin panel. It has no trip to resolve, and it
+    // is a real product, so it renders from the package document itself.
+    const key = `pkg:${item.id || item.firestoreDocId}`;
     if (seen.has(key)) return;
     seen.add(key);
-    resolved.push(trip);
+    items.push({ kind: 'package', id: String(item.id || item.firestoreDocId), pkg: item });
   });
-  return resolved;
+  return items;
 }
 
 export async function generateMetadata({ params }) {
@@ -58,16 +98,16 @@ export async function generateMetadata({ params }) {
   const pkg = internalPackages.find((p) => p.id === id);
   if (!pkg) return { title: 'Not found | ORLUXUS' };
   const locPkg = getLocalizedPackage(pkg, 'en');
-  const trips = await loadPackageItems(id);
+  const items = await loadPackageItems(id);
   const name = cleanTitle(locPkg.name || id);
-  const cityName = cleanTitle(cities.find((c) => c.slug === (trips[0]?.slug || ''))?.nameEn || 'Hurghada');
-  const isEmptyMeta = trips.length === 0;
+  const cityName = cityNameOf(items);
+  const isEmptyMeta = items.length === 0;
   const title = isEmptyMeta
     ? `${name} | ORLUXUS`
-    : `${name} in ${cityName}: ${trips.length} Trips | ORLUXUS`;
+    : `${name}${cityName ? ` in ${cityName}` : ''}: ${countLabel(items)} | ORLUXUS`;
   const description = isEmptyMeta
-    ? `${name} is a curated set of trips in ${cityName}. The set is being updated.`
-    : `${name} is a curated set of ${trips.length} trips in ${cityName}. Each one lists its own price, duration and what is included.`;
+    ? `${name}, curated by ORLUXUS.`
+    : `${name}: ${countLabel(items)}${cityName ? ` in ${cityName}` : ''}, each with its own price, duration and what is included.`;
   const canonical = `${SITE_URL}/packages/${id}`;
   return {
     title,
@@ -85,12 +125,23 @@ export default async function PackagePage({ params }) {
   const pkg = internalPackages.find((p) => p.id === id);
   if (!pkg) notFound();
 
-  const trips = await loadPackageItems(id);
+  const items = await loadPackageItems(id);
 
   const locPkg = getLocalizedPackage(pkg, 'en');
   const name = cleanTitle(locPkg.name || id);
-  const cityName = cleanTitle(cities.find((c) => c.slug === (trips[0]?.slug || ''))?.nameEn || 'Hurghada');
-  const isEmpty = trips.length === 0;
+  const cityName = cityNameOf(items);
+  const isEmpty = items.length === 0;
+
+  const cardStyle = {
+    display: 'flex',
+    flexDirection: 'column',
+    textDecoration: 'none',
+    background: 'var(--surface-card)',
+    border: '1px solid var(--border-subtle)',
+    borderRadius: 'var(--radius-md)',
+    overflow: 'hidden',
+    boxShadow: 'var(--shadow-sm)',
+  };
 
   return (
     <main style={{ minHeight: '100vh', background: 'var(--bg-primary)', paddingBottom: '4rem' }}>
@@ -106,78 +157,83 @@ export default async function PackagePage({ params }) {
             <span style={{ color: 'var(--text-secondary)' }}>{name}</span>
           </nav>
           <span style={{ color: 'var(--gold-600)', fontWeight: 700, letterSpacing: '2px', textTransform: 'uppercase', fontSize: '0.72rem' }}>
-            Curated trips in {cityName}
+            {cityName ? `Curated by ORLUXUS in ${cityName}` : 'Curated by ORLUXUS'}
           </span>
           <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.9rem, 4vw, 2.8rem)', margin: '0.5rem 0 0.75rem', color: 'var(--text-primary)' }}>
             {name}
           </h1>
           <p style={{ color: 'var(--text-secondary)', maxWidth: '720px', lineHeight: 1.7, margin: 0 }}>
             {isEmpty
-              ? `This set of trips in ${cityName} is being updated. Browse the trips by category in the meantime.`
-              : `${trips.length} ${trips.length === 1 ? 'trip' : 'trips'} in ${cityName}, each with its own price, duration and inclusions. Open a trip to see the full description and book it.`}
+              ? 'Nothing is listed in this package yet.'
+              : `${countLabel(items)}${cityName ? ` in ${cityName}` : ''}, each with its own price, duration and inclusions.`}
           </p>
         </div>
       </header>
 
       <section className="container">
         {isEmpty ? (
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            {['sea-trips', 'desert-trips', 'city-tours'].map((cat) => (
-              <Link
-                key={cat}
-                href={`/city/${(trips[0]?.slug) || 'hurghada'}/${cat}`}
-                style={{
-                  padding: '10px 18px',
-                  borderRadius: '999px',
-                  border: '1px solid var(--border-gold-subtle)',
-                  color: 'var(--gold-600)',
-                  fontWeight: 700,
-                  textDecoration: 'none',
-                }}
-              >
-                {cat === 'sea-trips' ? 'Sea Trips' : cat === 'desert-trips' ? 'Desert Trips' : 'City Tours'}
-              </Link>
-            ))}
-          </div>
+          <p style={{ color: 'var(--text-secondary)' }}>Nothing is listed in this package yet.</p>
         ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 'var(--space-lg)' }}>
-          {trips.map((trip) => {
-            const price = priceOf(trip);
-            const duration = durationOf(trip);
-            const image = trip.image || (Array.isArray(trip.images) ? trip.images[0] : '') || '/egypt_bg.jpg';
-            return (
-              <Link
-                key={trip.id}
-                href={tripPath(trip)}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  textDecoration: 'none',
-                  background: 'var(--surface-card)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 'var(--radius-md)',
-                  overflow: 'hidden',
-                  boxShadow: 'var(--shadow-sm)',
-                }}
-              >
+          {items.map((item) => {
+            const source = item.kind === 'trip' ? item.trip : item.pkg;
+            const price = priceOf(source);
+            const duration = durationOf(source);
+            const image = imageOf(source);
+            const title = cleanTitle(source.titleEn || source.title || '');
+            const body = (
+              <>
                 <div style={{ position: 'relative', width: '100%', aspectRatio: '4 / 3', background: 'var(--bg-tertiary)' }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={image} alt={cleanTitle(trip.titleEn || trip.title)} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <img src={image} alt={title} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 </div>
-                <div style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: '6px', flex: 1 }}>
                   <span style={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>
-                    {duration || 'Trip'}
+                    {duration || (item.kind === 'package' ? 'Package' : 'Trip')}
                   </span>
                   <span style={{ fontFamily: 'var(--font-title)', fontSize: '1.02rem', lineHeight: 1.3, fontWeight: 700, color: 'var(--text-primary)' }}>
-                    {cleanTitle(trip.titleEn || trip.title)}
+                    {title}
                   </span>
+                  {item.kind === 'package' ? (
+                    <>
+                      {descriptionOf(source) ? (
+                        <span style={{ fontSize: '0.85rem', lineHeight: 1.5, color: 'var(--text-secondary)' }}>
+                          {descriptionOf(source).slice(0, 220)}{descriptionOf(source).length > 220 ? '…' : ''}
+                        </span>
+                      ) : null}
+                      {source.isHotel && source.hotelAddress ? (
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
+                          📍 {cleanTitle(source.hotelAddress)}
+                        </span>
+                      ) : null}
+                      {Array.isArray(source.hotelRooms) && source.hotelRooms.length > 0 ? (
+                        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                          {source.hotelRooms.slice(0, 4).map((room, roomIndex) => (
+                            <li key={`${item.id}-room-${roomIndex}`} style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
+                              {cleanTitle(room.nameEn || room.nameAr || 'Room')}
+                              {Number(room.priceDouble) > 0 ? ` · €${Number(room.priceDouble)} / night` : ''}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </>
+                  ) : null}
                   {price ? (
                     <span style={{ marginTop: 'auto', paddingTop: '6px', color: 'var(--emerald-600)', fontWeight: 800, fontSize: '1.05rem' }}>
-                      from €{price}
+                      {item.kind === 'trip' ? `from €${price}` : `€${price}`}
                     </span>
                   ) : null}
                 </div>
+              </>
+            );
+            return item.kind === 'trip' ? (
+              <Link key={item.id} href={tripPath(item.trip)} style={cardStyle}>
+                {body}
               </Link>
+            ) : (
+              <div key={item.id} style={cardStyle}>
+                {body}
+              </div>
             );
           })}
         </div>

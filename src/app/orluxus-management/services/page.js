@@ -1139,8 +1139,19 @@ export default function AdminServices() {
                                   <h4 style={{ color: 'var(--text-primary)', fontSize: '1rem', fontWeight: '700' }}>{trip.titleAr}</h4>
                                   <span style={{ color: 'var(--text-tertiary)', fontSize: '0.8rem', fontFamily: 'var(--font-en)' }}>{trip.titleEn}</span>
                                 </div>
-                                <div style={{ color: 'var(--gold-600)', fontWeight: 'bold', fontFamily: 'var(--font-en)' }}>
-                                  €{trip.price}
+                                <div style={{ textAlign: 'right', fontFamily: 'var(--font-en)' }}>
+                                  <div style={{ color: 'var(--gold-600)', fontWeight: 'bold' }}>€{trip.price}</div>
+                                  {Number(trip.displayPrice) > 0 && (
+                                    <div style={{
+                                      fontSize: '0.72rem',
+                                      fontWeight: 600,
+                                      color: Number(trip.displayPrice) < Number(trip.price) ? 'var(--emerald-400)' : 'var(--coral-600)',
+                                    }}>
+                                      {Number(trip.displayPrice) < Number(trip.price)
+                                        ? `Site: from €${trip.displayPrice}`
+                                        : `Site ignores €${trip.displayPrice}`}
+                                    </div>
+                                  )}
                                 </div>
                               </div>
 
@@ -1480,7 +1491,7 @@ export default function AdminServices() {
 
                 {/* Display "Starting From" Price (Showcase Only) */}
                 <div className={styles.formGroup}>
-                  <label style={{ color: 'var(--gold-400)' }}>🏷️ Display &quot;Starting From&quot; Price (€) <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>(Showcase only — not used in checkout)</span></label>
+                  <label style={{ color: 'var(--gold-400)' }}>🏷️ Display &quot;Starting From&quot; Price (€) <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>(the customer pays this when it is below the base price)</span></label>
                   <input 
                     type="number" 
                     name="displayPrice" 
@@ -1490,6 +1501,11 @@ export default function AdminServices() {
                     className={styles.input}
                     min="0"
                   />
+                  {Number(formData.price) > 0 && Number(formData.displayPrice) >= Number(formData.price) && (
+                    <p style={{ margin: '4px 0 0', fontSize: '0.75rem', color: 'var(--coral-600)' }}>
+                      ⚠️ Not lower than the base price (€{formData.price}), so the site ignores it and charges the base price.
+                    </p>
+                  )}
                 </div>
               </div>
 
