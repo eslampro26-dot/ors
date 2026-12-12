@@ -115,7 +115,7 @@ export default async function CityGuidePage({ params }) {
         )}
 
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginTop: '2rem' }}>
-          <Link href={`/city/${slug}/tours`} className="btn btn-primary">See tours in {city.nameEn}</Link>
+          <Link href={`/city/${slug}/city-tours`} className="btn btn-primary">See tours in {city.nameEn}</Link>
           <Link href={`/city/${slug}`} className="btn btn-secondary">Back to {city.nameEn}</Link>
         </div>
       </article>

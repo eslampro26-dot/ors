@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
-import { addTrip, updateTrip, deleteTrip } from '@/lib/db.admin';
+import { addTrip, updateTrip, deleteTrip, readBackTripDoc, fieldsNotStored } from '@/lib/db.admin';
 import { isAdminRequest } from '@/lib/auth';
 import { getTripsCached, getPackagesCached, withFallback, unavailableResponse, CACHE_TAGS } from '@/lib/data-cache';
 
@@ -164,7 +164,25 @@ export async function POST(request) {
     }
     const result = await addTrip(slug, category, tripData);
     if (!result) {
-      return NextResponse.json({ error: 'فشل إضافة الرحلة' }, { status: 500 });
+      return NextResponse.json({ error: 'write_failed', message: 'فشل إضافة الرحلة: تعذّر الوصول إلى قاعدة البيانات.' }, { status: 500 });
+    }
+    // Same rule as update: the new record has to read back with the values that
+    // were sent before the add is reported as done.
+    const addReadBack = await readBackTripDoc(result.id, slug, category);
+    if (!addReadBack.found) {
+      return NextResponse.json({
+        error: 'write_not_confirmed',
+        message: 'تم إرسال الإضافة لكن تعذّر التأكد منها: لم نتمكن من قراءة السجل الجديد.',
+        reason: addReadBack.error || 'not_found',
+      }, { status: addReadBack.error ? 503 : 500 });
+    }
+    const addNotStored = fieldsNotStored(tripData, addReadBack.data);
+    if (addNotStored.length > 0) {
+      return NextResponse.json({
+        error: 'write_not_confirmed',
+        message: 'تم إرسال الإضافة لكن القيم المخزّنة لا تطابق ما تم إرساله.',
+        fields: addNotStored,
+      }, { status: 500 });
     }
     // Ping Search Engines dynamically
     try {
@@ -192,21 +210,46 @@ export async function PUT(request) {
       return NextResponse.json({ error: 'Missing trip ID' }, { status: 400 });
     }
     const result = await updateTrip(id, body);
-    if (result) {
-      // Ping Search Engines dynamically
-      if (slug && category) {
-        try {
-          const { notifySearchEngines } = await import('@/lib/indexing');
-          notifySearchEngines({ url: `/city/${slug}/${category}` });
-        } catch (err) {
-          console.warn('[trips API] Failed to trigger indexing notification on update:', err.message);
-        }
-      }
-      revalidateTag(CACHE_TAGS.trips);
-      return NextResponse.json({ success: true, message: 'تم تحديث الرحلة بنجاح!' });
-    } else {
-      return NextResponse.json({ error: 'لم يتم العثور على الرحلة أو فشل التحديث' }, { status: 404 });
+    if (!result) {
+      // updateTrip only returns false when the write itself threw, so this is a
+      // storage failure. It used to be reported as 404 "not found", which hid the
+      // real cause, and a write that never landed must never be reported as saved.
+      return NextResponse.json({
+        error: 'write_failed',
+        message: 'لم يتم حفظ التغييرات: تعذّر الوصول إلى قاعدة البيانات. حاول مرة أخرى.',
+      }, { status: 500 });
     }
+
+    // Read the exact document back and compare the fields that were sent before
+    // anything is reported as saved.
+    const readBack = await readBackTripDoc(id, slug || body.city, category || body.category);
+    if (!readBack.found) {
+      return NextResponse.json({
+        error: 'write_not_confirmed',
+        message: 'تم إرسال الحفظ لكن تعذّر التأكد منه: لم نتمكن من قراءة السجل بعد الحفظ.',
+        reason: readBack.error || 'not_found',
+      }, { status: readBack.error ? 503 : 500 });
+    }
+    const notStored = fieldsNotStored(body, readBack.data);
+    if (notStored.length > 0) {
+      return NextResponse.json({
+        error: 'write_not_confirmed',
+        message: 'تم إرسال الحفظ لكن القيم المخزّنة لا تطابق ما تم إرساله.',
+        fields: notStored,
+      }, { status: 500 });
+    }
+
+    // Ping Search Engines dynamically
+    if (slug && category) {
+      try {
+        const { notifySearchEngines } = await import('@/lib/indexing');
+        notifySearchEngines({ url: `/city/${slug}/${category}` });
+      } catch (err) {
+        console.warn('[trips API] Failed to trigger indexing notification on update:', err.message);
+      }
+    }
+    revalidateTag(CACHE_TAGS.trips);
+    return NextResponse.json({ success: true, verified: true, message: 'تم تحديث الرحلة بنجاح!' });
   } catch (e) {
     console.error('API Error updating trip:', e);
     return NextResponse.json({ error: 'فشل تحديث الرحلة' }, { status: 500 });
@@ -222,13 +265,51 @@ export async function DELETE(request) {
     if (!slug || !category || !id) {
       return NextResponse.json({ error: 'Missing slug, category, or trip ID' }, { status: 400 });
     }
-    const result = await deleteTrip(slug, category, id);
-    if (result) {
-      revalidateTag(CACHE_TAGS.trips);
-      return NextResponse.json({ success: true, message: 'تم حذف الرحلة بنجاح!' });
-    } else {
-      return NextResponse.json({ error: 'لم يتم العثور على الرحلة أو فشل الحذف' }, { status: 404 });
+    // A delete is a write: it is reported from what the store says afterwards, not
+    // from the fact that the delete call resolved.
+    const before = await readBackTripDoc(id, slug, category);
+    if (before.error) {
+      return NextResponse.json({
+        error: 'delete_not_confirmed',
+        message: 'تعذّر التحقق من السجل قبل الحذف: قاعدة البيانات غير متاحة.',
+        reason: before.error,
+      }, { status: 503 });
     }
+
+    const result = await deleteTrip(slug, category, id);
+    const after = await readBackTripDoc(id, slug, category);
+
+    if (after.error) {
+      return NextResponse.json({
+        error: 'delete_not_confirmed',
+        message: 'تم إرسال الحذف لكن تعذّر التأكد منه: لم نتمكن من قراءة السجل بعد الحذف.',
+        reason: after.error,
+      }, { status: 503 });
+    }
+
+    if (after.found) {
+      // Still there. Either the write never reached storage, or it claimed to
+      // succeed and did not. Both are failures the panel has to show.
+      return NextResponse.json({
+        error: result ? 'delete_not_confirmed' : 'delete_failed',
+        message: result
+          ? 'أبلغ النظام عن نجاح الحذف لكن السجل ما زال موجوداً. لم يتم حذف أي شيء.'
+          : 'تعذّر الوصول إلى قاعدة البيانات. لم يتم حذف أي شيء.',
+      }, { status: 500 });
+    }
+
+    revalidateTag(CACHE_TAGS.trips);
+    if (!before.found) {
+      return NextResponse.json({ success: true, already_absent: true, message: 'السجل غير موجود بالفعل.' });
+    }
+    return NextResponse.json({
+      success: true,
+      removed: true,
+      // deleteTrip also writes a tombstone that hides static sample trips. If that
+      // part failed the documents are gone but the sample may come back.
+      tombstone: !!result,
+      message: result ? 'تم حذف الرحلة بنجاح!' : 'تم حذف السجل، لكن تعذّر تسجيل علامة الحذف.',
+    });
   } catch (e) {
     console.error('API Error deleting trip:', e);
     return NextResponse.json({ error: 'فشل حذف الرحلة' }, { status: 500 });

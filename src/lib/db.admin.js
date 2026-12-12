@@ -102,6 +102,104 @@ const safeWriteBatch = (firestoreDb) => {
   return batch;
 };
 
+
+// ==========================================
+// WRITE VERIFICATION
+// ==========================================
+// A resolved write is not proof the record changed. These helpers read the exact
+// document back from Firestore with the admin SDK - no list cache, no public
+// cache entry - so a route can tell a real write from one that only looked
+// successful.
+const READ_TIMEOUT_MS = 10000;
+
+async function withReadTimeout(promise, label) {
+  let timeoutId;
+  const timeoutPromise = new Promise((_, reject) => {
+    timeoutId = setTimeout(
+      () => reject(new Error(`${label || 'Firebase read'} timed out after ${READ_TIMEOUT_MS}ms`)),
+      READ_TIMEOUT_MS
+    );
+  });
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+// Stored values come back with Firestore's own shape: numbers as numbers, null
+// for an empty field, and arrays or objects in their own key order. Normalise
+// before comparing so a correctly stored value is never called a mismatch, and
+// a value that really differs is never missed.
+function normalizeStored(v) {
+  if (v === null || v === undefined) return '';
+  if (Array.isArray(v)) return v.map(normalizeStored);
+  if (typeof v === 'object') {
+    const out = {};
+    for (const key of Object.keys(v).sort()) out[key] = normalizeStored(v[key]);
+    return out;
+  }
+  return String(v);
+}
+
+function sameStoredValue(a, b) {
+  return JSON.stringify(normalizeStored(a)) === JSON.stringify(normalizeStored(b));
+}
+
+// Compare every field the caller sent, including nested arrays and objects such
+// as the hotel room list and its per-occupancy rates: those are exactly the
+// values a partial or dropped write would leave stale. Server-added defaults
+// (currency, rating, createdAt) are never in the sent payload, so they cannot
+// look like a failed write.
+export function fieldsNotStored(sent, stored) {
+  const mismatched = [];
+  if (!sent || !stored) return mismatched;
+  for (const key of Object.keys(sent)) {
+    if (key === 'updatedAt' || key === 'createdAt') continue;
+    const value = sent[key];
+    if (value === undefined) continue;
+    if (!sameStoredValue(stored[key], value)) mismatched.push(key);
+  }
+  return mismatched;
+}
+
+export async function readBackTripDoc(tripId, slug, category) {
+  const idStr = String(tripId);
+  const cleanSlug = String(slug || '').toLowerCase().trim();
+  const cleanCat = String(category || '').toLowerCase().trim();
+  const candidates = [];
+  if (cleanSlug && cleanCat && !idStr.startsWith('custom')) {
+    candidates.push(`${cleanSlug}_${cleanCat}_${idStr}`);
+  }
+  candidates.push(idStr);
+  try {
+    for (const docId of candidates) {
+      const snap = await withReadTimeout(getDoc(doc(adb(), COL.TRIPS, docId)), 'Firestore read-back');
+      if (snap && snap.exists && snap.exists()) {
+        return { found: true, docId, data: snap.data() || {} };
+      }
+    }
+    return { found: false, error: null };
+  } catch (e) {
+    console.error('Trip read-back failed for', idStr, e?.message);
+    return { found: false, error: e?.message || 'read failed' };
+  }
+}
+
+export async function readBackPackageDoc(pkgId, id) {
+  const idStr = String(id);
+  try {
+    const snap = await withReadTimeout(getDoc(doc(adb(), COL.PACKAGES, idStr)), 'Firestore read-back');
+    if (snap && snap.exists && snap.exists()) {
+      return { found: true, docId: idStr, data: snap.data() || {} };
+    }
+    return { found: false, error: null };
+  } catch (e) {
+    console.error('Package read-back failed for', idStr, e?.message);
+    return { found: false, error: e?.message || 'read failed' };
+  }
+}
+
 // ==========================================
 // COLLECTION NAMES
 // ==========================================
@@ -534,10 +632,13 @@ export async function addTrip(slug, category, tripData) {
       slug: cleanSlug,
       category: cleanCat,
     };
-    await safeSetDoc(doc(adb(), COL.TRIPS, String(newId)), newTrip, { merge: true });
+    // One atomic commit for both documents, same reason as updateTrip.
+    const batch = safeWriteBatch(adb());
+    batch.set(doc(adb(), COL.TRIPS, String(newId)), newTrip, { merge: true });
     if (cleanSlug && cleanCat && !String(newId).startsWith('custom')) {
-      await safeSetDoc(doc(adb(), COL.TRIPS, `${cleanSlug}_${cleanCat}_${newId}`), newTrip, { merge: true });
+      batch.set(doc(adb(), COL.TRIPS, `${cleanSlug}_${cleanCat}_${newId}`), newTrip, { merge: true });
     }
+    await batch.commit();
     console.log('Trip added successfully with ID:', newId, 'slug:', cleanSlug, 'category:', cleanCat);
     return { id: newId, ...newTrip };
   } catch (e) {
@@ -599,11 +700,16 @@ export async function updateTrip(tripId, tripData) {
     // Composite doc ID for deterministic city-scoped storage
     const targetDocId = (tripIdStr.startsWith('custom') || !slug || !category) ? tripIdStr : `${slug}_${category}_${tripIdStr}`;
 
-    await safeSetDoc(doc(adb(), COL.TRIPS, targetDocId), dataToSave, { merge: true });
+    // Both documents are written in one atomic commit. Two sequential writes could
+    // leave the composite document updated and the raw one stale (or the reverse)
+    // when the second write failed.
+    const batch = safeWriteBatch(adb());
+    batch.set(doc(adb(), COL.TRIPS, targetDocId), dataToSave, { merge: true });
     // Also save under raw tripIdStr to ensure backwards compatibility
     if (targetDocId !== tripIdStr) {
-      await safeSetDoc(doc(adb(), COL.TRIPS, tripIdStr), dataToSave, { merge: true });
+      batch.set(doc(adb(), COL.TRIPS, tripIdStr), dataToSave, { merge: true });
     }
+    await batch.commit();
     console.log('Trip updated in Firestore with docId:', targetDocId);
     return true;
   } catch (e) {

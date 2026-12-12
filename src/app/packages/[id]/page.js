@@ -6,6 +6,7 @@ import { getPackagesCached } from '@/lib/data-cache';
 import { slugifyTitle } from '@/lib/trip-url';
 import { cleanTitle } from '@/lib/text';
 import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
+import HotelFlow from './HotelFlow';
 
 export const dynamic = 'force-dynamic';
 
@@ -110,6 +111,10 @@ export default async function PackagePage({ params }) {
   const pkg = internalPackages.find((p) => p.id === id);
   if (!pkg) notFound();
 
+  // The Hotels category keeps its search-and-stay flow. Everything else is a
+  // list of the trips in the set.
+  if (id === 'relaxation') return <HotelFlow id={id} />;
+
   const items = await loadPackageItems(id);
 
   const locPkg = getLocalizedPackage(pkg, 'en');
@@ -172,7 +177,7 @@ export default async function PackagePage({ params }) {
                 </div>
                 <div style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: '6px', flex: 1 }}>
                   <span style={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>
-                    {duration || 'Package'}
+                    {duration}
                   </span>
                   <span style={{ fontFamily: 'var(--font-title)', fontSize: '1.02rem', lineHeight: 1.3, fontWeight: 700, color: 'var(--text-primary)' }}>
                     {title}

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { cities, internalPackages, categoryTranslations } from '@/lib/data';
-import { getTrips, addTrip, updateTrip, deleteTrip, getPackages, addPackage, updatePackage, deletePackage } from '@/lib/db';
+import { getTripsForAdmin as getTrips, getTripForAdmin, getPackageForAdmin, addTrip, updateTrip, deleteTrip, getPackages, addPackage, updatePackage, deletePackage } from '@/lib/db';
 import { useSettings } from '@/hooks/useSettings';
 import styles from './page.module.css';
 
@@ -35,6 +35,51 @@ const PRESET_SPECIAL_REQUESTS = [
   { id: 'snorkeling_gear', labelEn: 'Snorkeling Gear', labelAr: 'Snorkeling Gear' },
 ];
 
+// Restaurants and cafes are one section on the public site; the admin keeps the
+// two stored categories but shows them as one list. Each item keeps its own
+// category, so saves still land where the record already lives.
+function mergeVenueCategories(list) {
+  const hasMerged = (list || []).some(c => c.id === 'restaurants' || c.id === 'cafes');
+  const out = [];
+  let pushed = false;
+  (list || []).forEach((cat) => {
+    if (cat.id === 'restaurants' || cat.id === 'cafes') {
+      if (hasMerged && !pushed) { out.push({ ...cat, id: 'restaurants-cafes', nameAr: 'مطاعم وكافيهات', nameEn: 'Restaurants & Cafés', icon: '🍽️' }); pushed = true; }
+      return;
+    }
+    out.push(cat);
+  });
+  return out;
+}
+
+// Which fields the user actually edited: the form as it was when the modal
+// opened against the form at save time. Only these are checked against the
+// read-back, so untouched fields the server normalises (defaults, number
+// coercion) cannot make a good save look unconfirmed, and an untouched save
+// does not get blamed for values the user never set.
+// A confirmed save wins over a list fetched after it. The admin list is served
+// from a tagged cache, so a refresh can still hand back the pre-save copy and put
+// the old row back on screen right after a save was confirmed. Only the row that
+// was confirmed is replaced (or inserted); every other row is left untouched.
+function withConfirmedRow(items, confirmed) {
+  if (!Array.isArray(items)) return items;
+  if (!confirmed || confirmed.id === undefined || confirmed.id === null) return items;
+  const id = String(confirmed.id);
+  const index = items.findIndex((item) => item && String(item.id) === id);
+  if (index === -1) return [...items, confirmed];
+  const next = items.slice();
+  next[index] = { ...items[index], ...confirmed };
+  return next;
+}
+
+function editedFormKeys(payload, currentForm, openedForm) {
+  const same = (a, b) => String(a ?? '') === String(b ?? '');
+  return Object.keys(payload)
+    .filter((k) => payload[k] === null || typeof payload[k] !== 'object')
+    .filter((k) => !currentForm || Object.prototype.hasOwnProperty.call(currentForm, k))
+    .filter((k) => !openedForm || !same(openedForm[k], currentForm[k]));
+}
+
 export default function AdminServices() {
   const { settings } = useSettings();
   const specialRequestsOptions = settings?.specialRequestsList?.length > 0 ? settings.specialRequestsList : PRESET_SPECIAL_REQUESTS;
@@ -54,6 +99,12 @@ export default function AdminServices() {
   const [modalType, setModalType] = useState('trip'); // 'trip' or 'package'
   const [editingTrip, setEditingTrip] = useState(null); // {cityId, catId, tripId}
   const [editingPackage, setEditingPackage] = useState(null); // {pkgId, itemId}
+  // Snapshot of the form at the moment the modal opened (see editedFormKeys).
+  const [openedFormJson, setOpenedFormJson] = useState(null);
+  useEffect(() => {
+    setOpenedFormJson(modalOpen ? JSON.stringify(formData) : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modalOpen]);
 
   
   // Form State
@@ -94,7 +145,7 @@ export default function AdminServices() {
     commissionTier2: '15',
     commissionTier3: '20',
     commissionTier4: '25',
-    duration: 'Full Day',
+    duration: '',
     category: '',
     city: '',
     description: '',
@@ -256,9 +307,13 @@ export default function AdminServices() {
     setPackagesData(prev => ({ ...prev, [selectedPkgType]: pkgs || [] }));
   };
 
-  // Sync Category when Modal opens — only for NEW trips (not edit)
+  // Sync Category when the modal opens — only for a NEW record.
+  // A package edit has editingTrip null too, so testing only that let this effect
+  // run on package edits and overwrite what the edit handler had just loaded:
+  // the duration came back empty and the category was replaced with whichever tab
+  // was open. Both are values the user never touched.
   useEffect(() => {
-    if (modalOpen && !editingTrip) {
+    if (modalOpen && !editingTrip && !editingPackage) {
       if (modalType === 'trip') {
         const cityData = cities.find(c => c.id === selectedCity);
         setFormData(prev => ({
@@ -270,7 +325,9 @@ export default function AdminServices() {
         setFormData(prev => ({
           ...prev,
           category: selectedPkgType,
-          duration: '3 Nights / 4 Days',
+          // No invented duration: an empty field stays empty and is stored as
+          // whatever the user chose, not as a default we made up.
+          duration: '',
         }));
       }
     }
@@ -393,7 +450,7 @@ export default function AdminServices() {
       titleJa: item.titleJa || '',
       price: String(item.price || ''),
       displayPrice: String(item.displayPrice || ''),
-      duration: item.duration || '3 Nights / 4 Days',
+      duration: item.duration || '',
       description: item.description || '',
       descriptionEn: item.descriptionEn || item.description || '',
       tripDescription: item.tripDescription || item.description || '',
@@ -466,7 +523,7 @@ export default function AdminServices() {
       commissionTier2: String(trip.commissionTier2 ?? '15'),
       commissionTier3: String(trip.commissionTier3 ?? '20'),
       commissionTier4: String(trip.commissionTier4 ?? '25'),
-      duration: trip.duration || 'Full Day',
+      duration: trip.duration || '',
       category: catId,
       city: cityId,
       description: trip.description || '',
@@ -609,7 +666,9 @@ export default function AdminServices() {
         category: targetCategory,
         titleAr: translatedTitles.titleAr,
         titleEn: effectiveTitleEn,
-        titleDe: titleDe || translatedTitles.titleDe || effectiveTitleEn,
+        // On an edit an empty German field must not overwrite what is stored, and
+        // must not be filled with the English title either: omit the key instead.
+        titleDe: titleDe || translatedTitles.titleDe || (editingTrip ? undefined : effectiveTitleEn),
         titleFr: translatedTitles.titleFr,
         titleEs: translatedTitles.titleEs,
         titleIt: translatedTitles.titleIt,
@@ -733,13 +792,59 @@ export default function AdminServices() {
         }
 
         const wasEditing = !!editingTrip;
+        const savedTripId = wasEditing ? editingTrip.tripId : (result && (result.id || result));
+
+        // Read-after-write. The editor stays open with the entered values until the
+        // record it just wrote reads back with the same field values, so an
+        // unconfirmed save never looks like a success and never loses the form.
+        // Read the saved document itself, not the list: a warm list entry can
+        // still hold the pre-save copy, and comparing old against old would call
+        // an edit confirmed that never landed.
+        let readBackTrip = null;
+        let readBackFailed = false;
+        try {
+          const direct = await getTripForAdmin(savedTripId, targetCity, targetCategory);
+          if (direct === null) readBackFailed = true;
+          else if (direct && direct.found && direct.item) readBackTrip = direct.item;
+        } catch (e) {
+          readBackFailed = true;
+        }
+        const openedTripForm = openedFormJson ? JSON.parse(openedFormJson) : null;
+        const changedKeys = editedFormKeys(tripPayload, formData, openedTripForm);
+        const sameValue = (a, b) => String(a ?? '') === String(b ?? '');
+        const differing = readBackTrip ? changedKeys.filter(k => !sameValue(readBackTrip[k], tripPayload[k])) : [];
+
+        if (!readBackTrip || differing.length > 0) {
+          alert(readBackFailed
+            ? 'Saved, but not confirmed: the record could not be read back just now. Your values are still in the form; check again before relying on this change.'
+            : (!readBackTrip
+              ? 'Saved, but not confirmed: the record was not found when read back. Your values are still in the form; check again before relying on this change.'
+              : `Saved, but not confirmed: the read-back still shows different values for ${differing.slice(0, 4).join(', ')}. Your values are still in the form; check again before relying on this change.`));
+          // The list was updated optimistically; put it back to what is actually
+          // stored so an unconfirmed save does not look applied in the table.
+          await reloadCurrentCity();
+          return;
+        }
+
         setModalOpen(false);
         setEditingTrip(null);
-        setFormData({ titleAr:'',titleEn:'',titleDe:'',titleFr:'',titleEs:'',titleIt:'',titleRu:'',titleTr:'',titleZh:'',titleJa:'',price:'',economyPrice:'',businessPrice:'',vipPrice:'',childPrice:'',economyChildPrice:'',businessChildPrice:'',vipChildPrice:'',infantPrice:'',economyInfantPrice:'',businessInfantPrice:'',vipInfantPrice:'',additionalPersonPrice:'',duration:'Full Day',category:'',city:'',description:'',descriptionEn:'',tripDescription:'',tripDescriptionEn:'',icon:'✈️',image:'',images:[],locationUrl:'',videoUrl:'', economyDesc:'', businessDesc:'', vipDesc:'', specialRequests:[] });
+        setFormData({ titleAr:'',titleEn:'',titleDe:'',titleFr:'',titleEs:'',titleIt:'',titleRu:'',titleTr:'',titleZh:'',titleJa:'',price:'',economyPrice:'',businessPrice:'',vipPrice:'',childPrice:'',economyChildPrice:'',businessChildPrice:'',vipChildPrice:'',infantPrice:'',economyInfantPrice:'',businessInfantPrice:'',vipInfantPrice:'',additionalPersonPrice:'',duration:'',category:'',city:'',description:'',descriptionEn:'',tripDescription:'',tripDescriptionEn:'',icon:'✈️',image:'',images:[],locationUrl:'',videoUrl:'', economyDesc:'', businessDesc:'', vipDesc:'', specialRequests:[] });
         setUseTierPrices(false);
-        alert(wasEditing ? '✅ Service updated successfully!' : '✅ Service added successfully!');
-        // ✅ Always reload from Firestore after save to ensure correct state
         await reloadCurrentCity();
+        // The reload can still return the pre-save copy from the tagged cache, so
+        // put the record that was just verified back into its row.
+        setTripsData(prev => {
+          const cityTrips = prev[targetCity];
+          if (!cityTrips) return prev;
+          return {
+            ...prev,
+            [targetCity]: {
+              ...cityTrips,
+              [targetCategory]: withConfirmedRow(cityTrips[targetCategory] || [], readBackTrip),
+            },
+          };
+        });
+        alert(wasEditing ? '✅ Service updated successfully!' : '✅ Service added successfully!');
       } catch (err) {
         console.error('Error saving trip:', err);
         alert('❌ An error occurred while saving the service.');
@@ -889,7 +994,7 @@ export default function AdminServices() {
           economyAdditionalPersonPrice: useTierPrices ? (parseFloat(economyAdditionalPersonPrice) || parseFloat(additionalPersonPrice) || 0) : (parseFloat(additionalPersonPrice) || 0),
           businessAdditionalPersonPrice: useTierPrices ? (parseFloat(businessAdditionalPersonPrice) || 0) : 0,
           vipAdditionalPersonPrice: useTierPrices ? (parseFloat(vipAdditionalPersonPrice) || 0) : 0,
-          duration: duration || '3 Nights / 4 Days',
+          duration: duration || '',
           description: descriptionEn,
           descriptionAr: translatedDescriptions.descriptionAr,
           descriptionEn: descriptionEn,
@@ -933,10 +1038,38 @@ export default function AdminServices() {
           : await addPackage(category, packagePayload);
 
         if (success) {
+          // Same read-after-write rule as trips, on the saved document itself.
+          const savedPkgId = wasEditingPkg ? editingPackage.itemId : (success.id || null);
+          let savedPkg = null;
+          let pkgReadBackFailed = false;
+          if (!savedPkgId) {
+            pkgReadBackFailed = true;
+          } else {
+            try {
+              const direct = await getPackageForAdmin(targetPkgId, savedPkgId);
+              if (direct === null) pkgReadBackFailed = true;
+              else if (direct && direct.found && direct.item) savedPkg = direct.item;
+            } catch (e) {
+              pkgReadBackFailed = true;
+            }
+          }
+          const openedPkgForm = openedFormJson ? JSON.parse(openedFormJson) : null;
+          const pkgChangedKeys = editedFormKeys(packagePayload, formData, openedPkgForm);
+          const samePkgValue = (a, b) => String(a ?? '') === String(b ?? '');
+          const pkgDiffering = savedPkg ? pkgChangedKeys.filter(k => !samePkgValue(savedPkg[k], packagePayload[k])) : [];
+          if (!savedPkg || pkgDiffering.length > 0) {
+            alert(pkgReadBackFailed
+              ? 'Saved, but not confirmed: the package could not be read back just now. Your values are still in the form; check again before relying on this change.'
+              : (!savedPkg
+                ? 'Saved, but not confirmed: the package was not found when read back. Your values are still in the form; check again before relying on this change.'
+                : `Saved, but not confirmed: the read-back still shows different values for ${pkgDiffering.slice(0, 4).join(', ')}. Your values are still in the form; check again before relying on this change.`));
+            await reloadCurrentPackage();
+            return;
+          }
           alert(wasEditingPkg ? 'Package updated successfully!' : 'Package added successfully!');
           setModalOpen(false);
           setEditingPackage(null);
-          setFormData({ titleAr:'',titleEn:'',titleDe:'',titleFr:'',titleEs:'',titleIt:'',titleRu:'',titleTr:'',titleZh:'',titleJa:'',price:'',economyPrice:'',businessPrice:'',vipPrice:'',childPrice:'',economyChildPrice:'',businessChildPrice:'',vipChildPrice:'',infantPrice:'',economyInfantPrice:'',businessInfantPrice:'',vipInfantPrice:'',additionalPersonPrice:'',duration:'Full Day',category:'',city:'',description:'',descriptionEn:'',tripDescription:'',tripDescriptionEn:'',icon:'✈️',image:'',images:[],videos:[] });
+          setFormData({ titleAr:'',titleEn:'',titleDe:'',titleFr:'',titleEs:'',titleIt:'',titleRu:'',titleTr:'',titleZh:'',titleJa:'',price:'',economyPrice:'',businessPrice:'',vipPrice:'',childPrice:'',economyChildPrice:'',businessChildPrice:'',vipChildPrice:'',infantPrice:'',economyInfantPrice:'',businessInfantPrice:'',vipInfantPrice:'',additionalPersonPrice:'',duration:'',category:'',city:'',description:'',descriptionEn:'',tripDescription:'',tripDescriptionEn:'',icon:'✈️',image:'',images:[],videos:[] });
           setUseTierPrices(false);
           // A type change moves the card between tabs, so both the tab it left
           // and the tab it landed in have to be refetched.
@@ -950,6 +1083,11 @@ export default function AdminServices() {
             setSelectedPkgType(targetPkgId);
           }
           await reloadCurrentPackage();
+          // Same reason as trips: the verified record wins over a stale list.
+          setPackagesData(prev => ({
+            ...prev,
+            [targetPkgId]: withConfirmedRow(prev[targetPkgId] || [], savedPkg),
+          }));
         } else {
           alert('Error saving package.');
         }
@@ -981,12 +1119,40 @@ export default function AdminServices() {
       });
 
       try {
-        await deleteTrip(cityId, catId, tripId);
+        const response = await deleteTrip(cityId, catId, tripId);
+        // The removal above was optimistic. A delete that failed or could not be
+        // confirmed has to put the row back instead of leaving it hidden.
+        if (!response || !response.success) {
+          setLocalDeletedTripIds(prev => {
+            const next = new Set(prev);
+            next.delete(String(tripId));
+            return next;
+          });
+          await reloadCurrentCity();
+          alert(!response
+            ? 'Delete failed: the panel could not reach the server. Nothing was removed.'
+            : (response.error === 'delete_not_confirmed'
+              ? 'Delete not confirmed: the server reported the delete but the record is still stored. Nothing was removed.'
+              : (response.error === 'delete_failed'
+                ? 'Delete failed: the database could not be reached. Nothing was removed.'
+                : 'Delete failed: the record was not removed.')));
+          return;
+        }
         await reloadCurrentCity();
+        alert(response.already_absent
+          ? 'Already removed: that service was no longer in the database.'
+          : (response.tombstone === false
+            ? 'Deleted, but the deletion marker could not be written: a sample trip may reappear in this city.'
+            : 'Service deleted.'));
       } catch (err) {
         console.error('Error deleting trip:', err);
-        // Keep the local deletion even if Firebase failed – reload to sync state
+        setLocalDeletedTripIds(prev => {
+          const next = new Set(prev);
+          next.delete(String(tripId));
+          return next;
+        });
         await reloadCurrentCity();
+        alert('Delete failed: the record was not removed.');
       }
     }
   };
@@ -1003,11 +1169,24 @@ export default function AdminServices() {
           };
         });
 
-        await deletePackage(pkgId, itemUniqueId);
+        const response = await deletePackage(pkgId, itemUniqueId);
+        if (!response || !response.success) {
+          await reloadCurrentPackage();
+          alert(!response
+            ? 'Delete failed: the panel could not reach the server. Nothing was removed.'
+            : (response.error === 'delete_not_confirmed'
+              ? 'Delete not confirmed: the server reported the delete but the record is still stored. Nothing was removed.'
+              : (response.error === 'delete_failed'
+                ? 'Delete failed: the database could not be reached. Nothing was removed.'
+                : 'Delete failed: the record was not removed.')));
+          return;
+        }
         await reloadCurrentPackage();
+        alert(response.already_absent ? 'Already removed: that package was no longer in the database.' : 'Package deleted.');
       } catch (err) {
         console.error('Error deleting package:', err);
         await reloadCurrentPackage();
+        alert('Delete failed: the record was not removed.');
       }
     }
   };
@@ -1102,8 +1281,13 @@ export default function AdminServices() {
           {cities.map(city => (
             city.id === selectedCity && (
               <div key={city.id} className={`${styles.categoriesList} animate-fade-in-up`}>
-                {city.categories.map(cat => {
-                  const trips = (tripsData[city.id] && tripsData[city.id][cat.id]) || [];
+                {mergeVenueCategories(city.categories).map((cat, catIdx) => {
+                  // Restaurants and cafes are one section here, as they are on the
+                  // public city page. Both categories' items are listed together
+                  // and each item keeps its own category for edit, delete and save.
+                  const mergedIds = cat.id === 'restaurants-cafes' ? ['restaurants', 'cafes'] : [cat.id];
+                  const catForItem = (t) => (t && mergedIds.includes(t.category) ? t.category : mergedIds[0]);
+                  const trips = mergedIds.flatMap(id => (tripsData[city.id] && tripsData[city.id][id]) || []);
                   
                   return (
                     <div key={cat.id} className={styles.categorySection} style={{ marginBottom: '2.5rem' }}>
@@ -1117,8 +1301,25 @@ export default function AdminServices() {
 
                         {/* Actions */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                          {/* The merged section holds two stored categories, so Add
+                              asks which one instead of choosing for the user. */}
+                          {cat.id === 'restaurants-cafes' && ['restaurants', 'cafes'].map(venueCat => (
+                            <button
+                              key={venueCat}
+                              className="btn btn-secondary btn-sm"
+                              style={{ padding: '0.4rem 0.7rem', fontSize: '0.8rem' }}
+                              onClick={() => {
+                                setEditingTrip(null);
+                                setFormData(prev => ({ ...prev, city: city.id, category: venueCat }));
+                                setModalType('trip');
+                                setModalOpen(true);
+                              }}
+                            >
+                              ➕ {venueCat === 'restaurants' ? 'Add Restaurant' : 'Add Café'}
+                            </button>
+                          ))}
                           {/* Translate All Button - only show on first category */}
-                          {city.categories.indexOf(cat) === 0 && (
+                          {catIdx === 0 && (
                             <button
                               onClick={handleTranslateAllTrips}
                               disabled={isTranslating}
@@ -1156,6 +1357,14 @@ export default function AdminServices() {
                                 <div>
                                   <h4 style={{ color: 'var(--text-primary)', fontSize: '1rem', fontWeight: '700' }}>{trip.titleAr}</h4>
                                   <span style={{ color: 'var(--text-tertiary)', fontSize: '0.8rem', fontFamily: 'var(--font-en)' }}>{trip.titleEn}</span>
+                                  {/* In the merged section, show which stored category
+                                      this item belongs to, so Edit and Delete act on
+                                      the category it actually lives in. */}
+                                  {cat.id === 'restaurants-cafes' && (
+                                    <span style={{ display: 'inline-block', marginTop: '0.35rem', padding: '1px 8px', borderRadius: '999px', fontSize: '0.7rem', background: 'rgba(251,191,36,0.12)', color: 'var(--gold-400)' }}>
+                                      {catForItem(trip) === 'cafes' ? '☕ Café' : '🍽️ Restaurant'}
+                                    </span>
+                                  )}
                                 </div>
                                 <div style={{ textAlign: 'right', fontFamily: 'var(--font-en)' }}>
                                   <div style={{ color: 'var(--gold-600)', fontWeight: 'bold' }}>€{trip.price}</div>
@@ -1180,14 +1389,14 @@ export default function AdminServices() {
                                   <button 
                                     className="btn btn-secondary btn-sm" 
                                     style={{ padding: '2px 8px', color: 'var(--gold-400)', borderColor: 'rgba(251,191,36,0.3)', fontSize: '0.8rem' }}
-                                    onClick={() => handleEditTripClick(city.id, cat.id, trip)}
+                                    onClick={() => handleEditTripClick(city.id, catForItem(trip), trip)}
                                   >
                                     ✏️ Edit
                                   </button>
                                   <button 
                                     className="btn btn-secondary btn-sm" 
                                     style={{ padding: '2px 8px', color: 'var(--coral-600)', borderColor: 'rgba(244, 63, 94, 0.2)', fontSize: '0.8rem' }}
-                                    onClick={() => handleDeleteTrip(city.id, cat.id, trip.id)}
+                                    onClick={() => handleDeleteTrip(city.id, catForItem(trip), trip.id)}
                                   >
                                     🗑️ Delete
                                   </button>
@@ -1204,13 +1413,27 @@ export default function AdminServices() {
                             style={{ marginTop: '0.5rem' }}
                             onClick={() => {
                               setEditingTrip(null);
-                              setFormData(prev => ({ ...prev, city: city.id, category: cat.id }));
+                              setFormData(prev => ({ ...prev, city: city.id, category: cat.id === 'restaurants-cafes' ? 'restaurants' : cat.id }));
                               setModalType('trip');
                               setModalOpen(true);
                             }}
                           >
-                            ➕ Add First Service Now
+                            ➕ {cat.id === 'restaurants-cafes' ? 'Add a Restaurant' : 'Add First Service Now'}
                           </button>
+                          {cat.id === 'restaurants-cafes' && (
+                            <button
+                              className="btn btn-secondary btn-sm"
+                              style={{ marginTop: '0.5rem', marginInlineStart: '0.5rem' }}
+                              onClick={() => {
+                                setEditingTrip(null);
+                                setFormData(prev => ({ ...prev, city: city.id, category: 'cafes' }));
+                                setModalType('trip');
+                                setModalOpen(true);
+                              }}
+                            >
+                              ➕ Add a Café
+                            </button>
+                          )}
                         </div>
                       )})()}
                     </div>
@@ -1436,7 +1659,7 @@ export default function AdminServices() {
                 </div>
 
                 <div className={styles.formGroup}>
-                  <label>German Title *</label>
+                  <label>German Title</label>
                   <input
                     type="text"
                     name="titleDe"
@@ -1444,8 +1667,13 @@ export default function AdminServices() {
                     onChange={handleInputChange}
                     placeholder="Beispiel: Luxus-Yacht-Sonnenuntergangskreuzfahrt"
                     className={styles.input}
-                    required
                   />
+                  {modalType === 'trip' && editingTrip && !formData.titleDe && (
+                    <p style={{ margin: '0.35rem 0 0', fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
+                      No German title is stored for this service. Leaving it empty keeps the stored value and does
+                      not block the save; use Translate to fill it in.
+                    </p>
+                  )}
                 </div>
 
                 {/* Auto-translate notice */}
@@ -2132,6 +2360,12 @@ export default function AdminServices() {
                           </button>
                         </div>
 
+                        {formData.category === 'relaxation' && (formData.hotelRooms || []).length === 0 && (
+                          <p style={{ margin: '0 0 0.8rem 0', padding: '8px 10px', borderRadius: '6px', background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.45)', color: '#f87171', fontSize: '0.8rem' }}>
+                            This hotel has no room categories. The public page will show no room choice and no price until one is added.
+                          </p>
+                        )}
+
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                           {(formData.hotelRooms || []).map((room, rIdx) => (
                             <div key={room.id || rIdx} style={{
@@ -2161,7 +2395,7 @@ export default function AdminServices() {
                                     style={{ padding: '0.45rem 0.65rem', fontSize: '0.88rem', fontWeight: '700' }}
                                   />
                                 </div>
-                                {(formData.hotelRooms || []).length > 1 && (
+                                {(formData.hotelRooms || []).length > 0 && (
                                   <button
                                     type="button"
                                     onClick={() => {

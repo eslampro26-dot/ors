@@ -3,6 +3,9 @@
 export {
   initializeDB,
   getTrips,
+  getTripsForAdmin,
+  getTripForAdmin,
+  getPackageForAdmin,
   getAllTrips,
   addTrip,
   getPackages,

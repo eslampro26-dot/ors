@@ -19,6 +19,23 @@ function Logo() {
   );
 }
 
+// Restaurants and cafes are one section on the city page; the data keeps them
+// as two categories. The menu merges them the same way, keeping the position of
+// the first one, so the site never offers two entries for one section.
+function mergeVenueCategories(list) {
+  const hasMerged = (list || []).some(c => c.id === 'restaurants' || c.id === 'cafes');
+  const out = [];
+  let pushed = false;
+  (list || []).forEach((cat) => {
+    if (cat.id === 'restaurants' || cat.id === 'cafes') {
+      if (hasMerged && !pushed) { out.push({ ...cat, id: 'restaurants-cafes' }); pushed = true; }
+      return;
+    }
+    out.push(cat);
+  });
+  return out;
+}
+
 export default function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null);
@@ -169,7 +186,7 @@ export default function Navbar() {
                     </div>
                   </div>
                   <div className={styles.megaGrid}>
-                    {city.categories.filter(cat => isCategoryAvailable(availableCategories, city.slug, cat.id)).map((cat) => (
+                    {mergeVenueCategories(city.categories.filter(cat => isCategoryAvailable(availableCategories, city.slug, cat.id))).map((cat) => (
                       <Link
                         key={cat.id}
                         href={`/city/${city.slug}/${cat.id}`}

@@ -1,11 +1,32 @@
 import { NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
-import { getPackages, addPackage, deletePackage, updatePackage } from '@/lib/db.admin';
+import { getPackages, addPackage, deletePackage, updatePackage, readBackPackageDoc, fieldsNotStored } from '@/lib/db.admin';
 import { isAdminRequest } from '@/lib/auth';
 import { getPackagesCached, withFallback, unavailableResponse, CACHE_TAGS } from '@/lib/data-cache';
 
 
 export const dynamic = 'force-dynamic';
+
+// Fields that must never reach a public catalogue response: the agent commission
+// rates, the internal offer field, and Firestore bookkeeping. This is the same
+// list /api/trips uses, so every public surface behaves identically.
+const INTERNAL_FIELDS = [
+  'commissionTier1',
+  'commissionTier2',
+  'commissionTier3',
+  'commissionTier4',
+  'displayPrice',
+  'firestoreDocId',
+  'createdAt',
+  'specialRequests',
+];
+
+const stripInternalFields = (item) => {
+  if (!item || typeof item !== 'object') return item;
+  const out = { ...item };
+  for (const key of INTERNAL_FIELDS) delete out[key];
+  return out;
+};
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
@@ -26,7 +47,9 @@ export async function GET(request) {
     if (stale) publicHeaders['X-Data-Stale'] = '1';
     // An empty type is a valid state (nothing published yet) — 200 with an
     // empty list. A read failure is not: it returns 503 from the catch below.
-    const filtered = packages.filter(p => String(p.pkgId) === String(pkgId) && !p.deleted);
+    const filtered = packages
+      .filter(p => String(p.pkgId) === String(pkgId) && !p.deleted)
+      .map(stripInternalFields);
     return NextResponse.json(filtered, { headers: publicHeaders });
   } catch (e) {
     console.error('[api/packages] read failed:', e?.message);
@@ -45,7 +68,23 @@ export async function POST(request) {
     }
     const result = await addPackage(pkgId, packageData);
     if (!result) {
-      return NextResponse.json({ error: 'فشل إضافة الباقة' }, { status: 500 });
+      return NextResponse.json({ error: 'write_failed', message: 'فشل إضافة الباقة: تعذّر الوصول إلى قاعدة البيانات.' }, { status: 500 });
+    }
+    const addReadBack = await readBackPackageDoc(pkgId, result.id);
+    if (!addReadBack.found) {
+      return NextResponse.json({
+        error: 'write_not_confirmed',
+        message: 'تم إرسال الإضافة لكن تعذّر التأكد منها: لم نتمكن من قراءة السجل الجديد.',
+        reason: addReadBack.error || 'not_found',
+      }, { status: addReadBack.error ? 503 : 500 });
+    }
+    const addNotStored = fieldsNotStored(packageData, addReadBack.data);
+    if (addNotStored.length > 0) {
+      return NextResponse.json({
+        error: 'write_not_confirmed',
+        message: 'تم إرسال الإضافة لكن القيم المخزّنة لا تطابق ما تم إرساله.',
+        fields: addNotStored,
+      }, { status: 500 });
     }
     // Ping Search Engines dynamically
     try {
@@ -71,20 +110,43 @@ export async function PUT(request) {
     if (!pkgId || !id) {
       return NextResponse.json({ error: 'Missing pkgId or id' }, { status: 400 });
     }
-    const result = await updatePackage(pkgId, id, { ...packageData, pkgId: String(pkgId) });
-    if (result) {
-      // Ping Search Engines dynamically
-      try {
-        const { notifySearchEngines } = await import('@/lib/indexing');
-        notifySearchEngines({ url: `/packages/${pkgId}` });
-      } catch (err) {
-        console.warn('[packages API] Failed to trigger indexing notification on update:', err.message);
-      }
-      revalidateTag(CACHE_TAGS.packages);
-      return NextResponse.json({ success: true, message: 'تم تحديث الباقة بنجاح!' });
-    } else {
-      return NextResponse.json({ error: 'لم يتم العثور على الباقة أو فشل التحديث' }, { status: 404 });
+    const sentPackage = { ...packageData, pkgId: String(pkgId) };
+    const result = await updatePackage(pkgId, id, sentPackage);
+    if (!result) {
+      // Storage failure, not a missing record: the update path upserts, so a
+      // false here can only come from the write throwing.
+      return NextResponse.json({
+        error: 'write_failed',
+        message: 'لم يتم حفظ التغييرات: تعذّر الوصول إلى قاعدة البيانات. حاول مرة أخرى.',
+      }, { status: 500 });
     }
+
+    const readBack = await readBackPackageDoc(pkgId, id);
+    if (!readBack.found) {
+      return NextResponse.json({
+        error: 'write_not_confirmed',
+        message: 'تم إرسال الحفظ لكن تعذّر التأكد منه: لم نتمكن من قراءة السجل بعد الحفظ.',
+        reason: readBack.error || 'not_found',
+      }, { status: readBack.error ? 503 : 500 });
+    }
+    const notStored = fieldsNotStored(sentPackage, readBack.data);
+    if (notStored.length > 0) {
+      return NextResponse.json({
+        error: 'write_not_confirmed',
+        message: 'تم إرسال الحفظ لكن القيم المخزّنة لا تطابق ما تم إرساله.',
+        fields: notStored,
+      }, { status: 500 });
+    }
+
+    // Ping Search Engines dynamically
+    try {
+      const { notifySearchEngines } = await import('@/lib/indexing');
+      notifySearchEngines({ url: `/packages/${pkgId}` });
+    } catch (err) {
+      console.warn('[packages API] Failed to trigger indexing notification on update:', err.message);
+    }
+    revalidateTag(CACHE_TAGS.packages);
+    return NextResponse.json({ success: true, verified: true, message: 'تم تحديث الباقة بنجاح!' });
   } catch (e) {
     console.error('API Error updating package:', e);
     return NextResponse.json({ error: 'فشل تحديث الباقة' }, { status: 500 });
@@ -100,13 +162,46 @@ export async function DELETE(request) {
     if (!pkgId || !id) {
       return NextResponse.json({ error: 'Missing pkgId or id' }, { status: 400 });
     }
-    const result = await deletePackage(pkgId, id);
-    if (result) {
-      revalidateTag(CACHE_TAGS.packages);
-      return NextResponse.json({ success: true, message: 'تم حذف الباقة بنجاح!' });
-    } else {
-      return NextResponse.json({ error: 'لم يتم العثور على الباقة أو فشل الحذف' }, { status: 404 });
+    // Same rule as trips: report the delete from the state of the store after it.
+    const before = await readBackPackageDoc(pkgId, id);
+    if (before.error) {
+      return NextResponse.json({
+        error: 'delete_not_confirmed',
+        message: 'تعذّر التحقق من السجل قبل الحذف: قاعدة البيانات غير متاحة.',
+        reason: before.error,
+      }, { status: 503 });
     }
+
+    const result = await deletePackage(pkgId, id);
+    const after = await readBackPackageDoc(pkgId, id);
+
+    if (after.error) {
+      return NextResponse.json({
+        error: 'delete_not_confirmed',
+        message: 'تم إرسال الحذف لكن تعذّر التأكد منه: لم نتمكن من قراءة السجل بعد الحذف.',
+        reason: after.error,
+      }, { status: 503 });
+    }
+
+    if (after.found) {
+      return NextResponse.json({
+        error: result ? 'delete_not_confirmed' : 'delete_failed',
+        message: result
+          ? 'أبلغ النظام عن نجاح الحذف لكن السجل ما زال موجوداً. لم يتم حذف أي شيء.'
+          : 'تعذّر الوصول إلى قاعدة البيانات. لم يتم حذف أي شيء.',
+      }, { status: 500 });
+    }
+
+    revalidateTag(CACHE_TAGS.packages);
+    if (!before.found) {
+      return NextResponse.json({ success: true, already_absent: true, message: 'السجل غير موجود بالفعل.' });
+    }
+    return NextResponse.json({
+      success: true,
+      removed: true,
+      tombstone: !!result,
+      message: result ? 'تم حذف الباقة بنجاح!' : 'تم حذف السجل، لكن تعذّر تسجيل علامة الحذف.',
+    });
   } catch (e) {
     console.error('API Error deleting package:', e);
     return NextResponse.json({ error: 'فشل حذف الباقة' }, { status: 500 });

@@ -109,7 +109,8 @@ export async function computeBookingQuote(input = {}) {
   const itemTierId = String(input.itemTier || tierId);
   const category = String(input.category || '');
   const occupancy = String(input.occupancy || 'double').toLowerCase();
-  const nights = Math.max(1, Math.floor(toNum(input.nights)) || 1);
+  const nightsInput = toNum(input.nights);
+  const nights = Math.max(1, Math.floor(nightsInput) || 1);
 
   const addons = (settings?.checkoutAddons?.length ? settings.checkoutAddons : DEFAULT_CHECKOUT_ADDONS);
   const extrasLines = computeExtras(input.extrasDetails, addons, travelers);
@@ -156,21 +157,28 @@ export async function computeBookingQuote(input = {}) {
   let adultsExtraTotal = 0;
 
   if (isHotel) {
-    // ---- Hotel: room price per night x nights (mirrors packages/[id]/page.js) ----
-    const roomsList = (Array.isArray(item.hotelRooms) && item.hotelRooms.length > 0)
-      ? item.hotelRooms
-      : [{
-          id: 'standard',
-          priceSingle: toNum(activeTier?.price),
-          priceDouble: toNum(activeTier?.price) * 1.35,
-        }];
-    const activeRoom = roomsList.find(r => String(r.id) === tierId) || roomsList[0];
+    // ---- Hotel: the room's own stored nightly rate x nights ----
+    // No invented room and no fallback to the package price: a room with no rate
+    // for the chosen occupancy is rejected here rather than priced from
+    // something else. Trips and packages keep their existing rule.
+    const roomsList = (Array.isArray(item.hotelRooms) && item.hotelRooms.length > 0) ? item.hotelRooms : [];
+    const activeRoom = roomsList.find(r => String(r.id) === tierId) || roomsList[0] || null;
 
     const roomNightlyPrice = occupancy === 'single'
-      ? (toNum(activeRoom?.priceSingle) || toNum(activeRoom?.priceDouble) || toNum(activeTier?.price) || 80)
+      ? toNum(activeRoom?.priceSingle)
       : occupancy === 'triple'
-        ? (toNum(activeRoom?.priceTriple) || (toNum(activeRoom?.priceDouble) * 1.3) || (toNum(activeRoom?.priceSingle) * 1.7) || toNum(activeTier?.price) || 155)
-        : (toNum(activeRoom?.priceDouble) || (toNum(activeRoom?.priceSingle) * 1.35) || toNum(activeTier?.price) || 120);
+        ? toNum(activeRoom?.priceTriple)
+        : toNum(activeRoom?.priceDouble);
+
+    if (!(roomNightlyPrice > 0)) {
+      return { ok: false, error: 'This room has no nightly rate for the selected occupancy.' };
+    }
+
+    // An explicit non-positive night count is a bad date range, not a one-night
+    // stay. Reject it instead of silently charging one night.
+    if (input.nights !== undefined && input.nights !== null && Math.floor(nightsInput) < 1) {
+      return { ok: false, error: 'Check-out must be after check-in.' };
+    }
 
     const discountPercent = toNum(item.hotelDiscount);
     const discountedNightly = discountPercent > 0

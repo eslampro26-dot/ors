@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import Navbar from '@/components/navigation/Navbar';
+import PackageMedia from './PackageMedia';
 import { internalPackages, getLocalizedPackage } from '@/lib/data';
 import { getPackagesCached, getTripsCached } from '@/lib/data-cache';
 import { tripPath, slugifyTitle } from '@/lib/trip-url';
@@ -140,6 +141,11 @@ export default async function PackageDetailPage({ params, searchParams }) {
 
   const rooms = roomsOf(pkg);
   const isHotel = pkg.isHotel === true && !['nile-cruise', 'beach'].includes(id);
+  // A Relaxation & Cultural package sells a programme, not room categories: a
+  // seeded record can still carry hotelRooms, and the list then reads as if the
+  // package were priced by room. Room rows stay for the categories that sell
+  // rooms, and for a product that really is priced by room.
+  const showRooms = rooms.length > 0 && !(id === 'relaxation-cultural' && !isHotel);
   const nights = nightsOf(pkg);
   const roomParam = String(query.room || '');
   const room = rooms.find((r) => String(r.id) === roomParam) || rooms[0] || null;
@@ -204,15 +210,13 @@ export default async function PackageDetailPage({ params, searchParams }) {
       <section className="container">
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.5fr) minmax(0, 1fr)', gap: 'var(--space-lg)', alignItems: 'start' }}>
           <div style={{ ...panel, overflow: 'hidden' }}>
-            {image ? (
-              <div style={{ width: '100%', aspectRatio: '16 / 10', background: 'var(--bg-tertiary)' }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={image} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              </div>
-            ) : null}
+            {/* Hero image plus the same play button and video section the trip
+                page uses, from the fields the admin form already saves. Renders
+                nothing extra when the package has no video. */}
+            <PackageMedia image={image} name={name} videoUrl={pkg.videoUrl} videos={pkg.videos} />
             <div style={{ padding: '20px 22px 26px' }}>
               <span style={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>
-                {duration || 'Package'}
+                {duration}
               </span>
               <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.7rem, 3.4vw, 2.4rem)', margin: '0.35rem 0 0.7rem', color: 'var(--text-primary)' }}>
                 {name}
@@ -244,7 +248,7 @@ export default async function PackageDetailPage({ params, searchParams }) {
               </p>
             ) : null}
 
-            {rooms.length > 0 ? (
+            {showRooms ? (
               <div style={{ marginBottom: '1rem' }}>
                 <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{isHotel ? 'Choose a room' : 'Room options in this package'}</span>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>

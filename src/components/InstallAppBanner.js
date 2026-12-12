@@ -372,7 +372,9 @@ export default function InstallAppBanner() {
         transform: 'translateX(-50%)',
         width: 'calc(100% - 24px)',
         maxWidth: '460px',
-        zIndex: 99995,
+        // Below the navbar and its open menu (z-index 60) so the banner can
+        // never cover the navigation; still above page content and below modals.
+        zIndex: 45,
         background: 'rgba(10, 14, 26, 0.96)',
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)',

@@ -333,6 +333,28 @@ export async function getTrips(slug, category) {
   return [];
 }
 
+// Admin reads go through their own path so they can never be answered by the
+// shared public cache entry for /api/trips.
+// Single-record reads used to confirm a save. They hit the admin-only path and
+// read the document itself, so a warm list can never answer for a write.
+export async function getTripForAdmin(id, slug, category) {
+  if (!isClient) return null;
+  return apiCall(
+    `/api/admin/trips?id=${encodeURIComponent(id)}&slug=${encodeURIComponent(slug || '')}&category=${encodeURIComponent(category || '')}`
+  );
+}
+
+export async function getPackageForAdmin(pkgId, id) {
+  if (!isClient) return null;
+  return apiCall(`/api/admin/packages?id=${encodeURIComponent(id)}&pkgId=${encodeURIComponent(pkgId || '')}`);
+}
+
+export async function getTripsForAdmin(slug, category) {
+  if (!isClient) return fbGetTrips(slug, category);
+  const res = await apiCall(`/api/admin/trips?slug=${slug}&category=${category}`);
+  return Array.isArray(res) ? res : [];
+}
+
 export async function getAllTrips() {
   if (!isClient) return fbGetAllTrips();
 
@@ -352,16 +374,44 @@ export async function updateTrip(id, tripData) {
   return res ? (res.success === true || !!res.message) : false;
 }
 
+// Deletes need the server's own answer, including why it refused: apiCall drops
+// a non-2xx body, which would turn "delete_not_confirmed" into a bare failure.
+async function apiCallWithError(url, method, body) {
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      cache: 'no-store',
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (e) {
+      data = null;
+    }
+    if (!res.ok) {
+      if (data && typeof data === 'object' && (data.error || data.message)) return data;
+      return { error: 'http_' + res.status };
+    }
+    return data || {};
+  } catch (err) {
+    return null;
+  }
+}
+
 export async function deleteTrip(slug, category, id) {
   if (!isClient) return fbDeleteTrip(slug, category, id);
-  const res = await apiCall('/api/trips', 'DELETE', { slug, category, id });
-  return res ? res.success : false;
+  return apiCallWithError('/api/trips', 'DELETE', { slug, category, id });
 }
 
 // -- PACKAGES --
 export async function getPackages(pkgId) {
   if (!isClient) return fbGetPackages(pkgId);
-  const res = await apiCall(`/api/packages?pkgId=${pkgId}`);
+  // The panel reads its own writes: this goes through the admin-only path so it
+  // can never be answered by the shared public cache entry for /api/packages.
+  const res = await apiCall(`/api/admin/packages?pkgId=${pkgId}`);
   return Array.isArray(res) ? res : [];
 }
 
@@ -379,8 +429,7 @@ export async function updatePackage(pkgId, id, packageData) {
 
 export async function deletePackage(pkgId, id) {
   if (!isClient) return fbDeletePackage(pkgId, id);
-  const res = await apiCall('/api/packages', 'DELETE', { pkgId, id });
-  return res ? res.success : false;
+  return apiCallWithError('/api/packages', 'DELETE', { pkgId, id });
 }
 
 // -- AGENTS --
