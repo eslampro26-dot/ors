@@ -155,7 +155,8 @@ export default async function PackagePage({ params }) {
           <nav aria-label="Breadcrumb" style={{ fontSize: '0.85rem', marginBottom: '1.25rem', color: 'var(--text-tertiary)' }}>
             <Link href="/">Home</Link>
             <span> / </span>
-            <Link href="/packages">Packages</Link>
+            {/* There is no /packages index page; a link here 404s. */}
+            <span>Packages</span>
             <span> / </span>
             <span style={{ color: 'var(--text-secondary)' }}>{name}</span>
           </nav>
