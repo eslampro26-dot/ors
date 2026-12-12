@@ -472,7 +472,15 @@ export async function getTripById(tripId) {
   // addTrip also writes a composite doc (slug_category_id) whose `id` field is
   // the public id, so fall back to one equality query. Firestore bills one read
   // per document the query returns, not per document in the collection.
-  const snap = await safeGetDocs(query(collection(adb(), COL.TRIPS), where('id', '==', idStr), limit(5)));
+  // A query that fails is treated as a miss: the caller still checks the other
+  // collection, so one flaky read must not fail the whole quote.
+  let snap;
+  try {
+    snap = await safeGetDocs(query(collection(adb(), COL.TRIPS), where('id', '==', idStr), limit(5)));
+  } catch (e) {
+    console.warn('[db.admin] getTripById query failed, treating as a miss:', e?.message);
+    return null;
+  }
   if (!snap || snap.empty) return null;
   const docs = snap.docs.map(shapeDoc).filter((t) => t.deleted !== true);
   if (docs.length === 0) return null;
@@ -487,7 +495,13 @@ export async function getPackageById(packageId) {
     const pkg = shapeDoc(direct);
     if (pkg.deleted !== true) return pkg;
   }
-  const snap = await safeGetDocs(query(collection(adb(), COL.PACKAGES), where('id', '==', idStr), limit(5)));
+  let snap;
+  try {
+    snap = await safeGetDocs(query(collection(adb(), COL.PACKAGES), where('id', '==', idStr), limit(5)));
+  } catch (e) {
+    console.warn('[db.admin] getPackageById query failed, treating as a miss:', e?.message);
+    return null;
+  }
   if (!snap || snap.empty) return null;
   const docs = snap.docs.map(shapeDoc).filter((p) => p.deleted !== true);
   if (docs.length === 0) return null;
