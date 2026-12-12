@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Navbar from '@/components/navigation/Navbar';
 import { internalPackages, getLocalizedPackage, cities } from '@/lib/data';
-import { getAllTrips, getPackages } from '@/lib/db.admin';
+import { getAllTripsOrThrow, getPackagesOrThrow } from '@/lib/db.admin';
 import { tripPath } from '@/lib/trip-url';
 import { cleanTitle } from '@/lib/text';
 import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
@@ -60,13 +60,19 @@ function countLabel(items) {
 }
 
 async function loadPackageItems(id) {
-  const [liveItems, liveTrips] = await Promise.all([getPackages(id), getAllTrips()]);
-  // A quota outage must not empty these pages: fall back to the catalogue
-  // snapshot that ships with the deployment.
-  const packageItems = (liveItems && liveItems.length > 0)
+  // A quota outage must not empty these pages, but a healthy read that returns
+  // nothing must not be replaced by the snapshot either: that is how a stale
+  // copy of a package used to appear in place of the real one. So the snapshot
+  // is only used for a read that actually failed.
+  const [liveItemsRes, liveTripsRes] = await Promise.allSettled([getPackagesOrThrow(id), getAllTripsOrThrow()]);
+  const liveItems = liveItemsRes.status === 'fulfilled' ? liveItemsRes.value : null;
+  const liveTrips = liveTripsRes.status === 'fulfilled' ? liveTripsRes.value : null;
+  if (liveItemsRes.status === 'rejected') console.error('[packages] package read failed, using snapshot:', liveItemsRes.reason?.message);
+  if (liveTripsRes.status === 'rejected') console.error('[packages] trip read failed, using snapshot:', liveTripsRes.reason?.message);
+  const packageItems = Array.isArray(liveItems)
     ? liveItems
     : (catalogueSnapshot.packages || []).filter((p) => String(p.pkgId || '') === String(id));
-  const trips = (liveTrips && liveTrips.length > 0) ? liveTrips : (catalogueSnapshot.trips || []);
+  const trips = Array.isArray(liveTrips) ? liveTrips : (catalogueSnapshot.trips || []);
   const byId = new Map();
   trips.forEach((t) => { if (t && t.id) byId.set(String(t.id), t); });
 

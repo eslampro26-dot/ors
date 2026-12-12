@@ -427,7 +427,11 @@ export async function getTrips(slug, category) {
 export async function getAllTripsOrThrow() {
 
   const snapshot = await safeGetDocs(collection(adb(), COL.TRIPS));
-  if (!snapshot || snapshot.empty) return [];
+  // A failed read must throw, not look like an empty catalogue: callers fall
+  // back to the deployment snapshot on a throw, and would otherwise serve
+  // stale content in place of a package that exists.
+  if (!snapshot) throw new Error('Firestore read failed: trips');
+  if (snapshot.empty) return [];
 
   // Tombstones only suppress STATIC sample trips (see getTrips). A live
   // Firestore doc must never be hidden by a stale del_* tombstone —
@@ -589,7 +593,8 @@ export async function deleteTrip(slug, category, tripId) {
 export async function getPackagesOrThrow(pkgId) {
 
   const snapshot = await getCachedPackagesSnapshot();
-  if (!snapshot || snapshot.empty) return [];
+  if (!snapshot) throw new Error('Firestore read failed: packages');
+  if (snapshot.empty) return [];
 
   const allDocs = snapshot.docs.map(d => ({
     id: d.data.id || d.id,
@@ -620,7 +625,8 @@ export async function getPackages(pkgId) {
 export async function getAllPackagesOrThrow() {
 
   const snapshot = await getCachedPackagesSnapshot();
-  if (!snapshot || snapshot.empty) return [];
+  if (!snapshot) throw new Error('Firestore read failed: packages');
+  if (snapshot.empty) return [];
 
   const deletedIds = new Set(
     snapshot.docs
