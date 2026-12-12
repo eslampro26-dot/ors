@@ -42,8 +42,11 @@ function descriptionOf(item) {
 }
 
 function cityNameOf(items) {
+  // A trip carries its own city. A package only carries one when it is a hotel
+  // package; hotelCity is a leftover form field on everything else.
+  const hotelPkg = items.find((i) => i.kind === 'package' && i.pkg?.isHotel);
   const slug = items.find((i) => i.kind === 'trip')?.trip?.slug
-    || items.find((i) => i.kind === 'package')?.pkg?.hotelCity
+    || hotelPkg?.pkg?.hotelCity
     || '';
   const city = cities.find((c) => c.slug === slug);
   return city ? cleanTitle(city.nameEn) : '';
@@ -206,7 +209,7 @@ export default async function PackagePage({ params }) {
                           📍 {cleanTitle(source.hotelAddress)}
                         </span>
                       ) : null}
-                      {Array.isArray(source.hotelRooms) && source.hotelRooms.length > 0 ? (
+                      {source.isHotel && Array.isArray(source.hotelRooms) && source.hotelRooms.length > 0 ? (
                         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
                           {source.hotelRooms.slice(0, 4).map((room, roomIndex) => (
                             <li key={`${item.id}-room-${roomIndex}`} style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
