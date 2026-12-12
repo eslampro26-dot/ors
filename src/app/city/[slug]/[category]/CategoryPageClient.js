@@ -14,6 +14,7 @@ import ServiceReviews from '@/components/ServiceReviews';
 import DualPrice from '@/components/DualPrice';
 import { buildGoogleMapsEmbedUrl } from '@/lib/googleMaps';
 import { tripPath } from '@/lib/trip-url';
+import { tripTierExcerpt } from '@/lib/text';
 
 
 // Restaurants and cafes are places, not products: their stored 1 is a
@@ -27,7 +28,8 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
   const city = cities.find(c => c.slug === slug);
   if (!city) notFound();
   
-  const catInfo = city.categories.find(c => c.id === category);
+  const venueCategories = category === 'restaurants-cafes' ? ['restaurants', 'cafes'] : null;
+  const catInfo = city.categories.find(c => venueCategories ? venueCategories.includes(c.id) : c.id === category);
   if (!catInfo) notFound();
 
   // Localized city name stored on the booking — never the raw slug.
@@ -58,7 +60,10 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
 
     const loadTrips = async () => {
       try {
-        const data = await getTrips(slug, category);
+        const data = venueCategories
+          ? (await Promise.all(venueCategories.filter(key => city.categories.some(c => c.id === key))
+              .map(key => getTrips(slug, key)))).flat()
+          : await getTrips(slug, category);
         setTrips(data || []);
         try { sessionStorage.setItem(cacheKey, JSON.stringify(data || [])); } catch {}
         
@@ -314,18 +319,13 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
               const currentTierId = selectedTiers[trip.id] || 'economy';
               const tiers = getTripTiers(trip);
               const activeTier = tiers.find(t => t.id === currentTierId) || tiers[0];
-              // Offer price: displayPrice below the real price is the promo
-              // price the customer pays — shown big with the real price struck.
-              // Tiered trips always charge the selected tier (no offer override).
-              const offerPrice = tiers.length <= 1 && Number(trip.displayPrice) > 0 && Number(trip.displayPrice) < Number(activeTier.price)
-                ? Number(trip.displayPrice)
-                : null;
-              const chargePrice = offerPrice ?? activeTier.price;
+              // The card shows the price the customer is charged: the tier price.
+              // A stored displayPrice is not a charge and is not shown here.
               
               return (
                 <Link
                   key={trip.id}
-                  href={tripPath(trip)}
+                  href={activeTier.id === 'economy' ? tripPath(trip) : `${tripPath(trip)}?tier=${encodeURIComponent(activeTier.id)}`}
                   className="glass-card stagger-children"
                   style={{ padding: 0, overflow: 'hidden', animationDelay: `${idx * 0.1}s`, display: 'flex', flexDirection: 'column', textDecoration: 'none', color: 'inherit' }}
                   onClick={(e) => {
@@ -458,23 +458,12 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                         </h3>
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        {!isVenue && !offerPrice && (tiers.length > 1 || (trip.displayPrice && Number(trip.displayPrice) > 0)) && (
+                        {!isVenue && tiers.length > 1 && (
                           <span style={{ display: 'block', fontSize: '0.68rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '700' }}>
                             {t('common.from')}
                           </span>
                         )}
-                        {isVenue ? null : offerPrice ? (
-                          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', justifyContent: 'flex-end' }}>
-                            <DualPrice
-                              amount={offerPrice}
-                              baseCurrency={trip.currency || '€'}
-                              layout="stacked"
-                              fontSize="1.35rem"
-                              color="var(--gold-500)"
-                            />
-                            <s style={{ color: 'var(--text-tertiary)', fontSize: '0.95rem', fontFamily: 'var(--font-en)' }}>€{Number(activeTier.price).toFixed(2)}</s>
-                          </div>
-                        ) : (
+                        {isVenue ? null : (
                           <DualPrice
                             amount={activeTier.price}
                             baseCurrency={trip.currency || '€'}
@@ -542,20 +531,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
 
                     {/* Active Tier / Service Short Description */}
                     {(() => {
-                      const capLoc = locale ? locale.charAt(0).toUpperCase() + locale.slice(1) : 'En';
-                      const desc = activeTier?.descriptions?.[locale?.toLowerCase()] || 
-                                   activeTier?.descriptions?.[locale] || 
-                                   activeTier?.descriptions?.en || 
-                                   activeTier?.descriptions?.ar || 
-                                   trip[`description${capLoc}`] || 
-                                   trip[`tripDescription${capLoc}`] || 
-                                   trip.descriptionEn || 
-                                   trip.tripDescriptionEn || 
-                                   trip.description || 
-                                   trip.tripDescription || 
-                                   '';
-                      if (!desc) return null;
-                      const firstLine = desc.split(/\r?\n/)[0].trim();
+                      const firstLine = tripTierExcerpt(trip, activeTier.id, locale);
                       if (!firstLine) return null;
                       return (
                         <p style={{
@@ -641,12 +617,12 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                       </button>
                     )}
 
-                    <button
+                    {!isVenue && <span
                       className="btn btn-primary"
-                      style={{ width: '100%', display: 'inline-flex', justifyContent: 'center', pointerEvents: 'none' }}
+                      style={{ width: '100%', display: 'inline-flex', justifyContent: 'center' }}
                     >
                       {t('common.bookNow')}
-                    </button>
+                    </span>}
                   </div>
                 </Link>
               );
@@ -677,10 +653,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
         const allVideos = modalConfig.videos;
         const mdTiers = getTripTiers(mdTrip, locale);
         const mdActivePrice = mdTier?.price || mdTrip.price;
-        const mdOfferPrice = mdTiers.length <= 1 && Number(mdTrip.displayPrice) > 0 && Number(mdTrip.displayPrice) < Number(mdActivePrice)
-          ? Number(mdTrip.displayPrice)
-          : null;
-        const mdChargePrice = mdOfferPrice ?? mdActivePrice;
+        const mdChargePrice = mdActivePrice;
         const capLocale = locale ? locale.charAt(0).toUpperCase() + locale.slice(1) : 'En';
         const tripTitle = mdTrip[`title${capLocale}`] || mdTrip.titleEn || mdTrip.titleAr || '';
         const tierLabel = mdTier ? (mdTier.names?.[locale] || mdTier.names?.en || '') : '';
@@ -840,16 +813,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                   <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
                     <span>⏱️ {translateDuration(mdTrip, locale)}</span>
                     <span>⭐ {mdTrip.rating || '5.0'} ({mdTrip.reviews || '1'} {lbl('reviews')})</span>
-                    {isVenue ? null : mdOfferPrice ? (
-                      <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: '8px' }}>
-                        <DualPrice
-                          amount={mdOfferPrice}
-                          baseCurrency={mdTrip.currency || '€'}
-                          fontSize="1.15rem"
-                        />
-                        <s style={{ color: 'var(--text-tertiary)', fontSize: '0.9rem', fontFamily: 'var(--font-en)' }}>€{Number(mdActivePrice).toFixed(2)}</s>
-                      </span>
-                    ) : (
+                    {isVenue ? null : (
                       <DualPrice
                         amount={mdActivePrice}
                         baseCurrency={mdTrip.currency || '€'}
@@ -957,7 +921,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
 
                 {/* Book Now */}
                 <a
-                  href={`/checkout?tripId=${mdTrip.id}&price=${mdChargePrice}&originalPrice=${mdActivePrice}&titleAr=${encodeURIComponent(mdTiers.length > 1 ? (mdTrip.titleAr + ' - ' + (mdTier?.names?.ar || '')) : mdTrip.titleAr)}&titleEn=${encodeURIComponent(mdTiers.length > 1 ? ((mdTrip.titleEn || mdTrip.titleAr) + ' - ' + (mdTier?.names?.en || '')) : (mdTrip.titleEn || mdTrip.titleAr))}&type=trip&city=${encodeURIComponent(locCityName)}&category=${category}&tier=${mdTier?.id || 'economy'}&tierDesc=${encodeURIComponent(mdTier?.descriptions?.[locale] || mdTier?.descriptions?.en || mdTier?.descriptions?.ar || '')}&childPrice=${mdTier?.childPrice ?? mdTrip.childPrice ?? 0}&childPrice2=${mdTier?.childPrice2 ?? mdTrip.childPrice2 ?? ''}&infantPrice=${mdTier?.infantPrice ?? mdTrip.infantPrice ?? 0}&additionalPersonPrice=${mdTier?.additionalPersonPrice ?? mdTrip.additionalPersonPrice ?? 0}&extraPersonTiers=${encodeURIComponent(JSON.stringify(mdTrip.extraPersonTiers || []))}&allowedRequests=${encodeURIComponent(JSON.stringify(mdTrip.specialRequests || []))}&policy=${encodeURIComponent(mdTrip.customCancellationPolicy || '')}`}
+                  href={`/checkout?tripId=${mdTrip.id}&price=${mdChargePrice}&titleAr=${encodeURIComponent(mdTiers.length > 1 ? (mdTrip.titleAr + ' - ' + (mdTier?.names?.ar || '')) : mdTrip.titleAr)}&titleEn=${encodeURIComponent(mdTiers.length > 1 ? ((mdTrip.titleEn || mdTrip.titleAr) + ' - ' + (mdTier?.names?.en || '')) : (mdTrip.titleEn || mdTrip.titleAr))}&type=trip&city=${encodeURIComponent(locCityName)}&category=${category}&tier=${mdTier?.id || 'economy'}&tierDesc=${encodeURIComponent(mdTiers.length > 1 ? tripTierExcerpt(mdTrip, mdTier?.id, locale) : '')}&childPrice=${mdTier?.childPrice ?? mdTrip.childPrice ?? 0}&childPrice2=${mdTier?.childPrice2 ?? mdTrip.childPrice2 ?? ''}&infantPrice=${mdTier?.infantPrice ?? mdTrip.infantPrice ?? 0}&additionalPersonPrice=${mdTier?.additionalPersonPrice ?? mdTrip.additionalPersonPrice ?? 0}&extraPersonTiers=${encodeURIComponent(JSON.stringify(mdTrip.extraPersonTiers || []))}&allowedRequests=${encodeURIComponent(JSON.stringify(mdTrip.specialRequests || []))}&policy=${encodeURIComponent(mdTrip.customCancellationPolicy || '')}`}
                   className="btn btn-primary"
                   style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.6rem', padding: '15px', fontSize: '1.05rem', fontWeight: '800', borderRadius: '12px', boxShadow: '0 4px 20px rgba(201,162,39,0.3)', textDecoration: 'none' }}
                 >

@@ -118,7 +118,7 @@ export default function EntertainmentPage() {
   const dateOf = (e) => e.date || e.startDate || e.eventDate || '';
   const locOf = (e) => e.location || e.city || e.venue || '';
   const imgOf = (e) => e.image || (Array.isArray(e.images) ? e.images[0] : '') || '';
-  const priceOf = (e) => e.price ?? e.displayPrice ?? null;
+  const priceOf = (e) => e.price ?? null;
   const linkOf = (e) => e.url || e.link || e.bookingUrl || '';
 
   return (

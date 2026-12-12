@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';
 
 const TEXTS = {
@@ -162,6 +163,8 @@ const TEXTS = {
 };
 
 export default function InstallAppBanner() {
+  const pathname = usePathname();
+  const isManagement = pathname === '/orluxus-management' || pathname?.startsWith('/orluxus-management/');
   const { locale } = useLanguage();
   const t = TEXTS[locale] || TEXTS.en;
   const isRtl = locale === 'ar';
@@ -174,7 +177,7 @@ export default function InstallAppBanner() {
   const [isIosNonSafari, setIsIosNonSafari] = useState(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (isManagement || typeof window === 'undefined') return;
 
     // 1. Check if already running as installed PWA (standalone)
     const isStandalone =
@@ -285,7 +288,7 @@ export default function InstallAppBanner() {
       window.removeEventListener('open-pwa-install', handleCustomTrigger);
       clearTimeout(fallbackTimer);
     };
-  }, []);
+  }, [isManagement]);
 
   const handleInstallClick = useCallback(async () => {
     const activePrompt = deferredPrompt || (typeof window !== 'undefined' ? window.__deferredPwaPrompt : null);
@@ -318,7 +321,7 @@ export default function InstallAppBanner() {
     }
   }, []);
 
-  if (!isVisible || isInstalled) return null;
+  if (isManagement || !isVisible || isInstalled) return null;
 
   const hasDirectPrompt = Boolean(deferredPrompt || (typeof window !== 'undefined' && window.__deferredPwaPrompt));
 

@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Navbar from '@/components/navigation/Navbar';
 import { internalPackages, getLocalizedPackage, cities } from '@/lib/data';
-import { getPackagesCached, getTripsCached } from '@/lib/data-cache';
-import { tripPath } from '@/lib/trip-url';
+import { getPackagesCached } from '@/lib/data-cache';
+import { slugifyTitle } from '@/lib/trip-url';
 import { cleanTitle } from '@/lib/text';
 import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
 
@@ -11,14 +11,22 @@ export const dynamic = 'force-dynamic';
 
 const SITE_URL = 'https://www.orluxus.com';
 
-// A package page lists what the package actually contains. A package that was
-// seeded from a trip shows that trip, because the trip is the product. A
-// package created in the admin panel has no trip behind it: the package
-// document is the product, so it is shown from its own fields instead of being
-// thrown away.
+// A package document has no slug of its own: the readable part comes from the
+// English title and a short suffix from the package id keeps two packages with
+// the same title apart. The card links to /packages/<pkgId>/<slug>.
+function packageSlug(pkg) {
+  const base = slugifyTitle(pkg?.titleEn || pkg?.title || 'package');
+  const id = String(pkg?.id || pkg?.firestoreDocId || '');
+  const suffix = id.replace(/[^a-zA-Z0-9]/g, '').slice(-6).toLowerCase();
+  return suffix ? `${base}-${suffix}` : base;
+}
+
+function packagePath(pkgId, pkg) {
+  return `/packages/${pkgId}/${packageSlug(pkg)}`;
+}
 
 function priceOf(item) {
-  const candidates = [item.price, item.economyPrice, item.displayPrice]
+  const candidates = [item.price, item.economyPrice]
     .map((v) => Number(v))
     .filter((n) => Number.isFinite(n) && n > 0);
   if (candidates.length > 0) return Math.min(...candidates);
@@ -42,66 +50,32 @@ function descriptionOf(item) {
 }
 
 function cityNameOf(items) {
-  // A trip carries its own city. A package only carries one when it is a hotel
-  // package; hotelCity is a leftover form field on everything else.
-  const hotelPkg = items.find((i) => i.kind === 'package' && i.pkg?.isHotel);
-  const slug = items.find((i) => i.kind === 'trip')?.trip?.slug
-    || hotelPkg?.pkg?.hotelCity
-    || '';
-  const city = cities.find((c) => c.slug === slug);
+  const hotel = items.find(item => item.pkg?.isHotel)?.pkg;
+  const city = cities.find(c => c.slug === hotel?.hotelCity);
   return city ? cleanTitle(city.nameEn) : '';
 }
 
 function countLabel(items) {
-  const n = items.length;
-  if (items.every((i) => i.kind === 'package')) return `${n} ${n === 1 ? 'package' : 'packages'}`;
-  if (items.every((i) => i.kind === 'trip')) return `${n} ${n === 1 ? 'trip' : 'trips'}`;
-  return `${n} offers`;
+  return `${items.length} ${items.length === 1 ? 'package' : 'packages'}`;
 }
 
 async function loadPackageItems(id) {
-  // Read the catalogue through the same tagged cache as the city pages. Reading
-  // the two whole collections on every request is what drained the Firestore
-  // quota, and when the read fails this page used to show the deployment
-  // snapshot in place of the live package. The snapshot is now only used when
-  // the cached read itself fails.
-  const [pkgsRes, tripsRes] = await Promise.allSettled([getPackagesCached(), getTripsCached()]);
-  if (pkgsRes.status === 'rejected') console.error('[packages] package read failed, using snapshot:', pkgsRes.reason?.message);
-  if (tripsRes.status === 'rejected') console.error('[packages] trip read failed, using snapshot:', tripsRes.reason?.message);
-  const allPackages = pkgsRes.status === 'fulfilled' ? pkgsRes.value : null;
-  const packageItems = Array.isArray(allPackages)
-    ? allPackages.filter((p) => p && !p.deleted && String(p.pkgId || '') === String(id))
-    : (catalogueSnapshot.packages || []).filter((p) => String(p.pkgId || '') === String(id));
-  const trips = tripsRes.status === 'fulfilled' && Array.isArray(tripsRes.value)
-    ? tripsRes.value
-    : (catalogueSnapshot.trips || []);
-  const byId = new Map();
-  trips.forEach((t) => { if (t && t.id) byId.set(String(t.id), t); });
-
-  const items = [];
-  const seen = new Set();
-  (packageItems || []).forEach((item) => {
-    if (!item || item.deleted) return;
-    const sourceId = item.seededFromTrip || item.tripId || item.sourceTripId;
-    if (sourceId) {
-      // A copy of a trip follows the trip: when the trip is gone the copy goes
-      // with it, so deleting a trip still removes it from every package.
-      const trip = byId.get(String(sourceId));
-      if (!trip || trip.deleted) return;
-      const key = `trip:${trip.id}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-      items.push({ kind: 'trip', id: String(trip.id), trip });
-      return;
-    }
-    // A package created in the admin panel. It has no trip to resolve, and it
-    // is a real product, so it renders from the package document itself.
-    const key = `pkg:${item.id || item.firestoreDocId}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    items.push({ kind: 'package', id: String(item.id || item.firestoreDocId), pkg: item });
-  });
-  return items;
+  let packages;
+  try {
+    packages = await getPackagesCached();
+  } catch (error) {
+    console.error('[packages] package read failed, using snapshot:', error?.message);
+    packages = catalogueSnapshot.packages || [];
+  }
+  const items = new Map();
+  for (const pkg of packages || []) {
+    // Written by scripts/seed-packages.mjs only for copies of city trips.
+    // Exclude these from the package listings, not from city pages or storage.
+    if (!pkg || pkg.deleted || pkg.seededFromTrip || String(pkg.pkgId || '') !== String(id)) continue;
+    const key = String(pkg.id || pkg.firestoreDocId || '');
+    if (key && !items.has(key)) items.set(key, { id: key, pkg });
+  }
+  return [...items.values()];
 }
 
 export async function generateMetadata({ params }) {
@@ -182,13 +156,10 @@ export default async function PackagePage({ params }) {
         </div>
       </header>
 
-      <section className="container">
-        {isEmpty ? (
-          <p style={{ color: 'var(--text-secondary)' }}>Nothing is listed in this package yet.</p>
-        ) : (
+      {!isEmpty && <section className="container">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 'var(--space-lg)' }}>
           {items.map((item) => {
-            const source = item.kind === 'trip' ? item.trip : item.pkg;
+            const source = item.pkg;
             const price = priceOf(source);
             const duration = durationOf(source);
             const image = imageOf(source);
@@ -201,56 +172,65 @@ export default async function PackagePage({ params }) {
                 </div>
                 <div style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: '6px', flex: 1 }}>
                   <span style={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>
-                    {duration || (item.kind === 'package' ? 'Package' : 'Trip')}
+                    {duration || 'Package'}
                   </span>
                   <span style={{ fontFamily: 'var(--font-title)', fontSize: '1.02rem', lineHeight: 1.3, fontWeight: 700, color: 'var(--text-primary)' }}>
                     {title}
                   </span>
-                  {item.kind === 'package' ? (
-                    <>
-                      {descriptionOf(source) ? (
-                        <span style={{ fontSize: '0.85rem', lineHeight: 1.5, color: 'var(--text-secondary)' }}>
-                          {descriptionOf(source).slice(0, 220)}{descriptionOf(source).length > 220 ? '…' : ''}
-                        </span>
-                      ) : null}
-                      {source.isHotel && source.hotelAddress ? (
-                        <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
-                          📍 {cleanTitle(source.hotelAddress)}
-                        </span>
-                      ) : null}
-                      {source.isHotel && Array.isArray(source.hotelRooms) && source.hotelRooms.length > 0 ? (
-                        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                          {source.hotelRooms.slice(0, 4).map((room, roomIndex) => (
-                            <li key={`${item.id}-room-${roomIndex}`} style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
-                              {cleanTitle(room.nameEn || room.nameAr || 'Room')}
-                              {Number(room.priceDouble) > 0 ? ` · €${Number(room.priceDouble)} / night` : ''}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </>
+                  {descriptionOf(source) ? (
+                    <span style={{ fontSize: '0.85rem', lineHeight: 1.5, color: 'var(--text-secondary)' }}>
+                      {descriptionOf(source).slice(0, 220)}{descriptionOf(source).length > 220 ? '…' : ''}
+                    </span>
+                  ) : null}
+                  {source.isHotel && source.hotelAddress ? (
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
+                      📍 {cleanTitle(source.hotelAddress)}
+                    </span>
+                  ) : null}
+                  {source.isHotel && Array.isArray(source.hotelRooms) && source.hotelRooms.length > 0 ? (
+                    <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      {source.hotelRooms.slice(0, 4).map((room, roomIndex) => (
+                        <li key={`${item.id}-room-${roomIndex}`} style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
+                          {cleanTitle(room.nameEn || room.nameAr || 'Room')}
+                          {Number(room.priceDouble) > 0 ? ` · €${Number(room.priceDouble)} / night` : ''}
+                        </li>
+                      ))}
+                    </ul>
                   ) : null}
                   {price ? (
                     <span style={{ marginTop: 'auto', paddingTop: '6px', color: 'var(--emerald-600)', fontWeight: 800, fontSize: '1.05rem' }}>
-                      {item.kind === 'trip' ? `from €${price}` : `€${price}`}
+                      {`€${price}`}
                     </span>
                   ) : null}
+
+                  <span
+                    style={{
+                      marginTop: '10px',
+                      display: 'block',
+                      textAlign: 'center',
+                      background: 'rgba(201,162,39,0.08)',
+                      border: '1px solid rgba(201,162,39,0.4)',
+                      color: 'var(--gold-600)',
+                      fontSize: '0.8rem',
+                      fontWeight: '700',
+                      letterSpacing: '0.3px',
+                      padding: '7px 14px',
+                      borderRadius: '8px',
+                    }}
+                  >
+                    {'\u{1F50D}'} View Details
+                  </span>
                 </div>
               </>
             );
-            return item.kind === 'trip' ? (
-              <Link key={item.id} href={tripPath(item.trip)} style={cardStyle}>
+            return (
+              <Link key={item.id} href={packagePath(id, source)} style={cardStyle}>
                 {body}
               </Link>
-            ) : (
-              <div key={item.id} style={cardStyle}>
-                {body}
-              </div>
             );
           })}
         </div>
-        )}
-      </section>
+      </section>}
     </main>
   );
 }

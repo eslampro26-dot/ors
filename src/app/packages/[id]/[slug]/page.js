@@ -1,0 +1,338 @@
+import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
+import Navbar from '@/components/navigation/Navbar';
+import { internalPackages, getLocalizedPackage } from '@/lib/data';
+import { getPackagesCached, getTripsCached } from '@/lib/data-cache';
+import { tripPath, slugifyTitle } from '@/lib/trip-url';
+import { cleanTitle } from '@/lib/text';
+import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
+
+export const dynamic = 'force-dynamic';
+
+const SITE_URL = 'https://www.orluxus.com';
+
+// A package created in the admin panel is a product with no page of its own:
+// the card on /packages/<pkgId> was a plain div, so it could not be opened or
+// booked. This is that product page. A package that is only a copy of a trip
+// already has a product page (the trip page), so this route sends visitors
+// there instead of publishing a second page for the same product.
+
+function packageSlug(pkg) {
+  const base = slugifyTitle(pkg?.titleEn || pkg?.title || 'package');
+  const id = String(pkg?.id || pkg?.firestoreDocId || '');
+  const suffix = id.replace(/[^a-zA-Z0-9]/g, '').slice(-6).toLowerCase();
+  return suffix ? `${base}-${suffix}` : base;
+}
+
+function priceOf(item) {
+  const candidates = [item.price, item.economyPrice]
+    .map((v) => Number(v))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  if (candidates.length > 0) return Math.min(...candidates);
+  return null;
+}
+
+function imageOf(item) {
+  // No stock photo: a package without an image shows no image, rather than a
+  // picture of something that is not in the package.
+  const raw = item.image || (Array.isArray(item.images) ? item.images[0] : '') || '';
+  if (typeof raw !== 'string' || !raw || raw.startsWith('data:')) return '';
+  return raw;
+}
+
+function descriptionOf(item) {
+  const raw = item.descriptionEn || item.tripDescriptionEn || item.description || item.tripDescription || '';
+  return typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : '';
+}
+
+function roomsOf(pkg) {
+  return Array.isArray(pkg?.hotelRooms) ? pkg.hotelRooms.filter(Boolean) : [];
+}
+
+function nightsOf(pkg) {
+  const explicit = Number(pkg?.hotelNights || pkg?.nights);
+  if (Number.isFinite(explicit) && explicit > 0) return Math.floor(explicit);
+  const match = String(pkg?.duration || '').match(/(\d+)\s*night/i);
+  if (match) {
+    const n = Number(match[1]);
+    if (Number.isFinite(n) && n > 0) return Math.floor(n);
+  }
+  return 1;
+}
+
+function roomNightly(room, occupancy) {
+  const single = Number(room?.priceSingle) || 0;
+  const double = Number(room?.priceDouble) || 0;
+  const triple = Number(room?.priceTriple) || 0;
+  if (occupancy === 'single') return single || double || triple || 0;
+  if (occupancy === 'triple') return triple || Math.round(double * 1.3) || Math.round(single * 1.7) || 0;
+  return double || Math.round(single * 1.35) || triple || 0;
+}
+
+async function loadItem(pkgId, slug) {
+  // Same tagged reads as the package page, and the same snapshot fallback only
+  // when the cached read itself fails.
+  const [pkgsRes, tripsRes] = await Promise.allSettled([getPackagesCached(), getTripsCached()]);
+  const allPackages = pkgsRes.status === 'fulfilled' && Array.isArray(pkgsRes.value)
+    ? pkgsRes.value
+    : (catalogueSnapshot.packages || []);
+  const trips = tripsRes.status === 'fulfilled' && Array.isArray(tripsRes.value)
+    ? tripsRes.value
+    : (catalogueSnapshot.trips || []);
+  const byId = new Map();
+  trips.forEach((t) => { if (t && t.id) byId.set(String(t.id), t); });
+
+  const candidates = (allPackages || []).filter((p) => p && !p.deleted && String(p.pkgId || '') === String(pkgId));
+  for (const p of candidates) {
+    const sourceId = p.seededFromTrip || p.tripId || p.sourceTripId;
+    if (sourceId) {
+      const trip = byId.get(String(sourceId));
+      if (!trip || trip.deleted) continue;
+      if (String(slug) === packageSlug(trip)) return { kind: 'trip', trip, pkgId };
+      continue;
+    }
+    if (String(slug) === packageSlug(p)) return { kind: 'package', pkg: p, pkgId };
+  }
+  return null;
+}
+
+export async function generateMetadata({ params }) {
+  const { id, slug } = await params;
+  const category = internalPackages.find((p) => p.id === id);
+  const found = category ? await loadItem(id, slug) : null;
+  if (!category || !found) {
+    return { title: 'Not found | ORLUXUS', robots: { index: false, follow: true } };
+  }
+  const source = found.kind === 'trip' ? found.trip : found.pkg;
+  const name = cleanTitle(source.titleEn || source.title || '') || cleanTitle(getLocalizedPackage(category, 'en').name || id);
+  const canonical = `${SITE_URL}/packages/${id}/${slug}`;
+  const description = (descriptionOf(source) || `${name}, curated by ORLUXUS.`).slice(0, 300);
+  const image = imageOf(source);
+  return {
+    title: `${name} | ORLUXUS`,
+    description,
+    metadataBase: new URL(SITE_URL),
+    alternates: { canonical, languages: { en: canonical, 'x-default': canonical } },
+    openGraph: {
+      title: name,
+      description,
+      url: canonical,
+      type: 'website',
+      images: [{ url: image.startsWith('http') ? image : `${SITE_URL}${image}` }],
+    },
+  };
+}
+
+export default async function PackageDetailPage({ params, searchParams }) {
+  const { id, slug } = await params;
+  const query = (await searchParams) || {};
+  const category = internalPackages.find((p) => p.id === id);
+  if (!category) notFound();
+
+  const found = await loadItem(id, slug);
+  if (!found) notFound();
+  if (found.kind === 'trip') redirect(tripPath(found.trip));
+
+  const pkg = found.pkg;
+  const name = cleanTitle(pkg.titleEn || pkg.title || '');
+  const categoryName = cleanTitle(getLocalizedPackage(category, 'en').name || id);
+  const canonicalPath = `/packages/${id}/${packageSlug(pkg)}`;
+
+  const rooms = roomsOf(pkg);
+  const isHotel = pkg.isHotel === true && !['nile-cruise', 'beach'].includes(id);
+  const nights = nightsOf(pkg);
+  const roomParam = String(query.room || '');
+  const room = rooms.find((r) => String(r.id) === roomParam) || rooms[0] || null;
+  const occParam = String(query.occupancy || '').toLowerCase();
+  const occupancy = ['single', 'double', 'triple'].includes(occParam) ? occParam : 'double';
+  const nightly = isHotel ? roomNightly(room, occupancy) : 0;
+  const total = isHotel ? (nightly ? nightly * nights : null) : priceOf(pkg);
+  const duration = cleanTitle(pkg.duration || pkg.durationEn || '');
+  const image = imageOf(pkg);
+  const description = descriptionOf(pkg);
+
+  const bookParams = new URLSearchParams();
+  bookParams.set('type', isHotel ? 'hotel' : 'package');
+  bookParams.set('itemId', String(pkg.id || pkg.firestoreDocId || ''));
+  bookParams.set('category', isHotel ? 'hotels' : 'packages');
+  if (isHotel) {
+    bookParams.set('tier', String(room?.id || ''));
+    bookParams.set('occupancy', occupancy);
+    bookParams.set('nights', String(nights));
+  }
+  if (name) bookParams.set('titleEn', name);
+  if (pkg.titleAr) bookParams.set('titleAr', pkg.titleAr);
+  const bookHref = `/checkout?${bookParams.toString()}`;
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name,
+    description: description || `${name}, curated by ORLUXUS.`,
+    image: image.startsWith('http') ? image : `${SITE_URL}${image}`,
+    brand: { '@type': 'Brand', name: 'ORLUXUS' },
+    url: `${SITE_URL}${canonicalPath}`,
+    // No availability claim: the catalogue does not publish stock, so the
+    // structured data carries the price only.
+    ...(total ? { offers: { '@type': 'Offer', price: String(total), priceCurrency: 'EUR', url: `${SITE_URL}${canonicalPath}` } } : {}),
+  };
+
+  const panel = {
+    background: 'var(--surface-card)',
+    border: '1px solid var(--border-subtle)',
+    borderRadius: 'var(--radius-md)',
+    boxShadow: 'var(--shadow-sm)',
+  };
+
+  return (
+    <main style={{ minHeight: '100vh', background: 'var(--bg-primary)', paddingBottom: '4rem' }}>
+      <Navbar />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+
+      <header style={{ paddingTop: 'calc(var(--nav-height) + 2.5rem)', paddingBottom: '1.25rem' }}>
+        <div className="container">
+          <nav aria-label="Breadcrumb" style={{ fontSize: '0.85rem', color: 'var(--text-tertiary)' }}>
+            <Link href="/">Home</Link>
+            <span> / </span>
+            <Link href={`/packages/${id}`}>{categoryName}</Link>
+            <span> / </span>
+            <span style={{ color: 'var(--text-secondary)' }}>{name}</span>
+          </nav>
+        </div>
+      </header>
+
+      <section className="container">
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.5fr) minmax(0, 1fr)', gap: 'var(--space-lg)', alignItems: 'start' }}>
+          <div style={{ ...panel, overflow: 'hidden' }}>
+            {image ? (
+              <div style={{ width: '100%', aspectRatio: '16 / 10', background: 'var(--bg-tertiary)' }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={image} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              </div>
+            ) : null}
+            <div style={{ padding: '20px 22px 26px' }}>
+              <span style={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>
+                {duration || 'Package'}
+              </span>
+              <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.7rem, 3.4vw, 2.4rem)', margin: '0.35rem 0 0.7rem', color: 'var(--text-primary)' }}>
+                {name}
+              </h1>
+              {description ? (
+                <p style={{ margin: 0, color: 'var(--text-secondary)', lineHeight: 1.75, whiteSpace: 'pre-line' }}>{description}</p>
+              ) : null}
+            </div>
+          </div>
+
+          <aside style={{ ...panel, padding: '22px' }}>
+            {(isHotel ? nightly : total) ? (
+              <>
+                <span style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>
+                  {isHotel ? 'From, per night' : 'Price'}
+                </span>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', margin: '0.35rem 0 0.9rem' }}>
+                  <span style={{ fontFamily: 'var(--font-title)', fontSize: '2rem', fontWeight: 800, color: 'var(--emerald-600)' }}>
+                    {isHotel ? `€${nightly}` : `€${total}`}
+                  </span>
+                  {isHotel ? <span style={{ color: 'var(--text-tertiary)', fontSize: '0.9rem' }}>/ night</span> : null}
+                </div>
+              </>
+            ) : null}
+
+            {isHotel ? (
+              <p style={{ margin: '0 0 0.9rem', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.92rem' }}>
+                {nights} {nights === 1 ? 'night' : 'nights'}{total ? ` · €${total} total` : ''}
+              </p>
+            ) : null}
+
+            {rooms.length > 0 ? (
+              <div style={{ marginBottom: '1rem' }}>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{isHotel ? 'Choose a room' : 'Room options in this package'}</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
+                  {rooms.map((r) => {
+                    const active = isHotel && String(r.id) === String(room?.id);
+                    const label = cleanTitle(r.nameEn || r.nameAr || '');
+                    const nightlyPrice = isHotel ? roomNightly(r, occupancy) : 0;
+                    const roomNote = cleanTitle(r.descriptionEn || '');
+                    const content = (
+                      <>
+                        <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                          {label ? <span>{label}</span> : null}
+                          {!nightlyPrice && roomNote ? (
+                            <span style={{ fontSize: '0.76rem', color: 'var(--text-tertiary)' }}>{roomNote}</span>
+                          ) : null}
+                        </span>
+                        {nightlyPrice ? (
+                          <span style={{ color: 'var(--emerald-600)', fontWeight: 700, whiteSpace: 'nowrap' }}>{`€${nightlyPrice} / night`}</span>
+                        ) : null}
+                      </>
+                    );
+                    const rowStyle = {
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      padding: '8px 10px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: `1px solid ${active ? 'var(--gold-500)' : 'var(--border-subtle)'}`,
+                      background: active ? 'rgba(212,175,55,0.08)' : 'transparent',
+                      textDecoration: 'none',
+                      color: 'var(--text-primary)',
+                      fontSize: '0.86rem',
+                    };
+                    return isHotel ? (
+                      <Link key={String(r.id || label)} href={`${canonicalPath}?room=${encodeURIComponent(String(r.id || ''))}&occupancy=${occupancy}`} style={rowStyle}>
+                        {content}
+                      </Link>
+                    ) : (
+                      <div key={String(r.id || label)} style={rowStyle}>{content}</div>
+                    );
+                  })}
+                </div>
+                {isHotel ? (
+                  <div style={{ display: 'flex', gap: '6px', marginTop: '10px', flexWrap: 'wrap' }}>
+                    {['single', 'double', 'triple'].map((occ) => (
+                      <Link
+                        key={occ}
+                        href={`${canonicalPath}?room=${encodeURIComponent(String(room?.id || ''))}&occupancy=${occ}`}
+                        style={{
+                          padding: '5px 12px',
+                          borderRadius: '9999px',
+                          border: `1px solid ${occ === occupancy ? 'var(--gold-500)' : 'var(--border-subtle)'}`,
+                          background: occ === occupancy ? 'rgba(212,175,55,0.12)' : 'transparent',
+                          textDecoration: 'none',
+                          color: 'var(--text-primary)',
+                          fontSize: '0.82rem',
+                          textTransform: 'capitalize',
+                        }}
+                      >
+                        {occ}
+                      </Link>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {(isHotel ? nightly : total) ? (
+              <Link
+                href={bookHref}
+                style={{
+                  display: 'block',
+                  textAlign: 'center',
+                  padding: '14px 18px',
+                  borderRadius: 'var(--radius-md)',
+                  background: 'var(--gradient-gold)',
+                  color: '#fff',
+                  fontWeight: 800,
+                  letterSpacing: '0.4px',
+                  textDecoration: 'none',
+                }}
+              >
+                Book this package
+              </Link>
+            ) : null}
+          </aside>
+        </div>
+      </section>
+    </main>
+  );
+}

@@ -93,8 +93,7 @@ export default async function sitemap() {
     addPage(`/city/${tourCity}/tours`, 0.85);
   });
 
-  // 5. Packages: only the ones that actually contain trips. A package page with
-  // nothing in it answers 404, so it must not be advertised.
+  // 5. Advertise only package types with a genuine package in the listing.
   let packageDocs = [];
   try {
     packageDocs = await getPackagesCached();
@@ -103,7 +102,7 @@ export default async function sitemap() {
   }
   const packageIdsWithItems = new Set(
     (packageDocs || [])
-      .filter((p) => p && !p.deleted)
+      .filter((p) => p && !p.deleted && !p.seededFromTrip)
       .map((p) => String(p.pkgId || p.id || ''))
       .filter(Boolean)
   );

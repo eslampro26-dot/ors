@@ -139,8 +139,7 @@ export async function POST(request) {
     // applied for verified hotel bookings; the client figure is never trusted.
     const finalAmount = isHotel ? hotelVariant : afterDiscount;
 
-    // Never silently charge more than the customer saw: if the server-recomputed
-    // total exceeds the client-displayed EUR total, reject and show the new price.
+    // Reject in either direction so the shown total and the persisted total agree.
     const clientTotalEur = toNonNeg(body.clientTotalEur);
     // A zero/missing client total means the checkout could not price the item —
     // never let it slip past the overcharge guard below.
@@ -150,7 +149,7 @@ export async function POST(request) {
         code: 'PRICE_CHANGED',
       }, { status: 409 });
     }
-    if (finalAmount > clientTotalEur + 0.02) {
+    if (Math.abs(finalAmount - clientTotalEur) > 0.02) {
       return NextResponse.json({
         error: `The price has changed to €${finalAmount.toFixed(2)}. Please review the new total and try again.`,
         code: 'PRICE_CHANGED',
@@ -215,6 +214,9 @@ export async function POST(request) {
     clean.tier = body.tier ? String(body.tier) : '';
     clean.category = body.category ? String(body.category) : '';
     clean.priceBreakdown = quote.breakdown || null;
+    clean.adultPrice = (quote.basePrice + (quote.breakdown?.adultsExtraTotal || 0)) / travelers;
+    clean.childPrice = children > 0 ? quote.breakdown.childrenTotal / children : (quote.breakdown?.childPrice || 0);
+    clean.infantPrice = quote.breakdown?.infantPrice || 0;
 
     // Opaque single-use-style view token: the success page resolves the
     // booking by ref+token so customer PII never travels in the URL.

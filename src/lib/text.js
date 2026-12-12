@@ -5,3 +5,18 @@ export function cleanTitle(value) {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+// Only catalog wording; never imply amenities from a generic tier fallback.
+export function tripTierExcerpt(trip, tierId, locale = 'en') {
+  const cap = locale.charAt(0).toUpperCase() + locale.slice(1);
+  const candidates = tierId === 'business' ? [trip.businessDesc] : tierId === 'vip' ? [trip.vipDesc] : [
+    trip[`tripDescription${cap}`], trip.economyDesc, trip[`description${cap}`],
+    trip.tripDescriptionEn, trip.descriptionEn, trip.tripDescription, trip.description,
+  ];
+  for (const value of candidates) {
+    if (typeof value !== 'string') continue;
+    const first = value.trim().split(/\r?\n/)[0].trim();
+    if (first) return first;
+  }
+  return '';
+}

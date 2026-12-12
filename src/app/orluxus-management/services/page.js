@@ -414,7 +414,10 @@ export default function AdminServices() {
       hotelDiscount: String(item.hotelDiscount || ''),
       hotelCancellationPolicy: item.hotelCancellationPolicy || item.customCancellationPolicy || '',
       customCancellationPolicy: item.customCancellationPolicy || item.hotelCancellationPolicy || '',
-      hotelRooms: Array.isArray(item.hotelRooms) && item.hotelRooms.length > 0 ? item.hotelRooms : prev.hotelRooms
+      // Rooms come from the record being edited, never from whatever the form
+      // held before: falling back to prev.hotelRooms copied one package's rooms
+      // into another package on save.
+      hotelRooms: Array.isArray(item.hotelRooms) ? item.hotelRooms : []
     }));
     setModalOpen(true);
   };
@@ -485,13 +488,9 @@ export default function AdminServices() {
       hotelAddress: trip.hotelAddress || '',
       hotelDiscount: trip.hotelDiscount || '',
       hotelCancellationPolicy: trip.hotelCancellationPolicy || '',
-      hotelRooms: trip.hotelRooms || [
-        { id: 'standard', nameAr: 'غرفة قياسية (Standard Room)', nameEn: 'Standard Room', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'شاملة الإفطار وواي فاي مجاني', descriptionEn: 'Breakfast included, Free Wi-Fi' },
-        { id: 'deluxe', nameAr: 'غرفة ديلوكس (Deluxe Room)', nameEn: 'Deluxe Room', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'إطلالة جزئية على البحر أو المسبح، إفطار فاخر', descriptionEn: 'Partial sea/pool view, luxury breakfast' },
-        { id: 'sea_view', nameAr: 'غرفة إطلالة بانورامية على البحر (Sea View)', nameEn: 'Sea View Suite', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'إطلالة أمامية مباشرة، شرفة خاصة، خدمة غرف VIP', descriptionEn: 'Direct sea view, private balcony, VIP service' },
-        { id: 'family_suite', nameAr: 'جناح عائلي (Family Suite)', nameEn: 'Family Suite', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'غرفتان وصالة، شامل الإفطار والعشاء العائلي', descriptionEn: '2 bedrooms + lounge, half board' },
-        { id: 'royal_suite', nameAr: 'جناح ملكي (Royal Suite)', nameEn: 'Royal Suite', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'فخامة ملكية، جاكوزي خاص، نقل مجاني من المطار', descriptionEn: 'Royal luxury, private jacuzzi, free airport transfer' }
-      ]
+      // No seeded rooms: an empty list, so saving a trip never invents rooms
+      // the operator did not enter.
+      hotelRooms: Array.isArray(trip.hotelRooms) ? trip.hotelRooms : []
     });
     setModalOpen(true);
   };
@@ -850,6 +849,9 @@ export default function AdminServices() {
       }
 
       try {
+        const targetPkgId = editingPackage
+          ? String(formData.category || editingPackage.pkgId || category)
+          : String(category);
         const packagePayload = {
           titleAr: effectiveTitleAr,
           titleEn: effectiveTitleEn,
@@ -862,6 +864,10 @@ export default function AdminServices() {
           titleZh: translatedTitles.titleZh,
           titleJa: translatedTitles.titleJa,
           price: basePrice,
+          // The package form has the same "Display Starting From" field as the
+          // trip form; it was simply never sent, so a package offer price was
+          // dropped on save and the field came back empty on the next open.
+          displayPrice: formData.displayPrice ? (parseFloat(formData.displayPrice) || null) : null,
           enableTiers: useTierPrices,
           economyPrice: useTierPrices ? (parseFloat(economyPrice) || basePrice) : basePrice,
           businessPrice: useTierPrices ? (parseFloat(businessPrice) || null) : null,
@@ -900,7 +906,7 @@ export default function AdminServices() {
           images: images || [],
           videos: formData.videos || [],
           // Hotel Specific Payload attributes
-          isHotel: category === 'relaxation',
+          isHotel: targetPkgId === 'relaxation',
           hotelRating: formData.hotelRating || '5',
           hotelCity: formData.hotelCity || 'hurghada',
           hotelAddress: formData.hotelAddress || '',
@@ -921,8 +927,9 @@ export default function AdminServices() {
         };
 
         const wasEditingPkg = !!editingPackage;
+        const previousPkgId = wasEditingPkg ? String(editingPackage.pkgId || category) : '';
         const success = wasEditingPkg
-          ? await updatePackage(editingPackage.pkgId || category, editingPackage.itemId, { ...packagePayload, id: editingPackage.itemId })
+          ? await updatePackage(targetPkgId, editingPackage.itemId, { ...packagePayload, pkgId: targetPkgId, id: editingPackage.itemId })
           : await addPackage(category, packagePayload);
 
         if (success) {
@@ -931,6 +938,17 @@ export default function AdminServices() {
           setEditingPackage(null);
           setFormData({ titleAr:'',titleEn:'',titleDe:'',titleFr:'',titleEs:'',titleIt:'',titleRu:'',titleTr:'',titleZh:'',titleJa:'',price:'',economyPrice:'',businessPrice:'',vipPrice:'',childPrice:'',economyChildPrice:'',businessChildPrice:'',vipChildPrice:'',infantPrice:'',economyInfantPrice:'',businessInfantPrice:'',vipInfantPrice:'',additionalPersonPrice:'',duration:'Full Day',category:'',city:'',description:'',descriptionEn:'',tripDescription:'',tripDescriptionEn:'',icon:'✈️',image:'',images:[],videos:[] });
           setUseTierPrices(false);
+          // A type change moves the card between tabs, so both the tab it left
+          // and the tab it landed in have to be refetched.
+          if (wasEditingPkg && previousPkgId && previousPkgId !== targetPkgId) {
+            setPackagesData(prev => {
+              const next = { ...prev };
+              delete next[previousPkgId];
+              delete next[targetPkgId];
+              return next;
+            });
+            setSelectedPkgType(targetPkgId);
+          }
           await reloadCurrentPackage();
         } else {
           alert('Error saving package.');
@@ -1142,14 +1160,8 @@ export default function AdminServices() {
                                 <div style={{ textAlign: 'right', fontFamily: 'var(--font-en)' }}>
                                   <div style={{ color: 'var(--gold-600)', fontWeight: 'bold' }}>€{trip.price}</div>
                                   {Number(trip.displayPrice) > 0 && (
-                                    <div style={{
-                                      fontSize: '0.72rem',
-                                      fontWeight: 600,
-                                      color: Number(trip.displayPrice) < Number(trip.price) ? 'var(--emerald-400)' : 'var(--coral-600)',
-                                    }}>
-                                      {Number(trip.displayPrice) < Number(trip.price)
-                                        ? `Site: from €${trip.displayPrice}`
-                                        : `Site ignores €${trip.displayPrice}`}
+                                    <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-tertiary)' }}>
+                                      Offer field €{trip.displayPrice} stored, not charged
                                     </div>
                                   )}
                                 </div>
@@ -1264,8 +1276,15 @@ export default function AdminServices() {
                             <h4 style={{ color: 'var(--text-primary)', fontSize: '1.1rem', fontWeight: '700', marginTop: '0.5rem' }}>{item.titleAr}</h4>
                             <span style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem', fontFamily: 'var(--font-en)' }}>{item.titleEn}</span>
                           </div>
-                          <div style={{ color: 'var(--gold-600)', fontWeight: 'bold', fontSize: '1.1rem', fontFamily: 'var(--font-en)' }}>
-                            €{item.price}
+                          <div style={{ textAlign: 'right', fontFamily: 'var(--font-en)' }}>
+                            <div style={{ color: 'var(--gold-600)', fontWeight: 'bold', fontSize: '1.1rem' }}>
+                              €{item.price}
+                            </div>
+                            {Number(item.displayPrice) > 0 && (
+                              <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-tertiary)' }}>
+                                Offer field €{item.displayPrice} stored, not charged
+                              </div>
+                            )}
                           </div>
                         </div>
 
@@ -1459,7 +1478,7 @@ export default function AdminServices() {
                 </div>
               )}
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '1rem' }}>
                 {/* Duration */}
                 <div className={styles.formGroup}>
                   <label>Duration</label>
@@ -1491,26 +1510,26 @@ export default function AdminServices() {
 
                 {/* Display "Starting From" Price (Showcase Only) */}
                 <div className={styles.formGroup}>
-                  <label style={{ color: 'var(--gold-400)' }}>🏷️ Display &quot;Starting From&quot; Price (€) <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>(the customer pays this when it is below the base price)</span></label>
+                  <label style={{ color: 'var(--gold-400)' }}>🏷️ Display &quot;Starting From&quot; Price (€) <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>(stored only — the customer is charged the base price)</span></label>
                   <input 
                     type="number" 
                     name="displayPrice" 
                     value={formData.displayPrice || ''} 
                     onChange={handleInputChange}
-                    placeholder="e.g. 29 (shows From €29 on card)"
+                    placeholder="e.g. 29 (stored only, not charged)"
                     className={styles.input}
                     min="0"
                   />
-                  {Number(formData.price) > 0 && Number(formData.displayPrice) >= Number(formData.price) && (
-                    <p style={{ margin: '4px 0 0', fontSize: '0.75rem', color: 'var(--coral-600)' }}>
-                      ⚠️ Not lower than the base price (€{formData.price}), so the site ignores it and charges the base price.
+                  {Number(formData.price) > 0 && Number(formData.displayPrice) > 0 && (
+                    <p style={{ margin: '4px 0 0', fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
+                      Stored with the record. The site shows and charges the base price (€{formData.price}); this field does not change what the customer pays.
                     </p>
                   )}
                 </div>
               </div>
 
               {/* Child, 2nd+ Child, Infant, Additional Person Prices — always visible */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.8rem', padding: '0.8rem 1rem', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.8rem', padding: '0.8rem 1rem', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
                 <div className={styles.formGroup} style={{ margin: 0 }}>
                   <label style={{ fontSize: '0.82rem', color: 'var(--emerald-400)' }}>👶 1st Child Price (€) <span style={{ color: 'var(--text-tertiary)', fontSize: '0.75rem' }}>Ages 2-12</span></label>
                   <input
@@ -1650,7 +1669,7 @@ export default function AdminServices() {
                   )}
 
                   {useTierPrices && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.8rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.8rem' }}>
                       <div className={styles.formGroup} style={{ margin: 0 }}>
                         <label style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>💰 Economy (€)</label>
                         <input
@@ -1691,7 +1710,7 @@ export default function AdminServices() {
                   )}
 
                   {useTierPrices && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.8rem', marginTop: '0.8rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.8rem', marginTop: '0.8rem' }}>
                       <div className={styles.formGroup} style={{ margin: 0 }}>
                         <label style={{ color: 'var(--emerald-400)', fontSize: '0.85rem' }}>👶 Economy Child (€)</label>
                         <input
@@ -1732,7 +1751,7 @@ export default function AdminServices() {
                   )}
 
                   {useTierPrices && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.8rem', marginTop: '0.8rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.8rem', marginTop: '0.8rem' }}>
                       <div className={styles.formGroup} style={{ margin: 0 }}>
                         <label style={{ color: 'var(--pink-400)', fontSize: '0.85rem' }}>👼 Economy Infant (€)</label>
                         <input
@@ -1773,7 +1792,7 @@ export default function AdminServices() {
                   )}
 
                   {useTierPrices && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.8rem', marginTop: '0.8rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.8rem', marginTop: '0.8rem' }}>
                       <div className={styles.formGroup} style={{ margin: 0 }}>
                         <label style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>👤 Economy Extra Person (€)</label>
                         <input
@@ -1908,7 +1927,7 @@ export default function AdminServices() {
                 <p style={{ margin: '0 0 0.8rem 0', fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
                   Set fixed commission % per service/hotel for all 4 partner tiers (automatically credited to partner profile upon confirmed booking).
                 </p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.8rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '0.8rem' }}>
                   <div className={styles.formGroup} style={{ margin: 0 }}>
                     <label style={{ fontSize: '0.82rem', color: '#fb923c' }}>🥉 Tier 1 (Bronze %)</label>
                     <input
@@ -1970,8 +1989,10 @@ export default function AdminServices() {
 
               {modalType === 'package' ? (
                 <>
-                  {/* Hotel Specific Configuration if adding in relaxation (Hotels) */}
-                  {formData.category === 'relaxation' && (
+                  {/* Hotel fields stay with Hotels; the room editor is offered for
+                      the package types that sell rooms too. Room prices are not
+                      priced differently by this: the quote path is unchanged. */}
+                  {['relaxation', 'nile-cruise', 'beach'].includes(formData.category) && (
                     <div style={{
                       padding: '1.25rem',
                       background: 'rgba(201, 162, 39, 0.05)',
@@ -1992,6 +2013,9 @@ export default function AdminServices() {
                         </div>
                       </div>
 
+                      {/* Hotel-only fields */}
+                      {formData.category === 'relaxation' && (
+                        <>
                       {/* City Target & Star Rating */}
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
                         <div className={styles.formGroup} style={{ margin: 0 }}>
@@ -2041,7 +2065,7 @@ export default function AdminServices() {
                       </div>
 
                       {/* Hotel Address / Location Details */}
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
                         <div className={styles.formGroup} style={{ margin: 0 }}>
                           <label style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>📌 Hotel Address / Area</label>
                           <input
@@ -2081,6 +2105,9 @@ export default function AdminServices() {
                           rows="2"
                         ></textarea>
                       </div>
+
+                        </>
+                      )}
 
                       {/* Editable Room Categories */}
                       <div style={{ borderTop: '1px solid rgba(201, 162, 39, 0.25)', paddingTop: '1rem' }}>
@@ -2317,7 +2344,7 @@ export default function AdminServices() {
                     </label>
 
                     {useTierPrices && (
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.8rem' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.8rem' }}>
                         <div className={styles.formGroup} style={{ margin: 0 }}>
                           <label style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>💰 Economy (€)</label>
                           <input
@@ -2358,7 +2385,7 @@ export default function AdminServices() {
                     )}
 
                     {useTierPrices && (
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.8rem', marginTop: '0.8rem' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.8rem', marginTop: '0.8rem' }}>
                         <div className={styles.formGroup} style={{ margin: 0 }}>
                           <label style={{ color: 'var(--emerald-400)', fontSize: '0.85rem' }}>👶 Economy Child (€)</label>
                           <input
@@ -2399,7 +2426,7 @@ export default function AdminServices() {
                     )}
 
                     {useTierPrices && (
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.8rem', marginTop: '0.8rem' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.8rem', marginTop: '0.8rem' }}>
                         <div className={styles.formGroup} style={{ margin: 0 }}>
                           <label style={{ color: 'var(--pink-400)', fontSize: '0.85rem' }}>👼 Economy Infant (€)</label>
                           <input

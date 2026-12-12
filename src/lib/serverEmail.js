@@ -28,8 +28,9 @@ export function buildBookingInvoiceHTML(data) {
   const isConfirmed = status === 'Confirmed' || status === 'مؤكد' || paymentType === 'paytabs' || paymentType === 'card';
   const isBank = paymentType === 'bank_transfer';
   const isOnsite = paymentType === 'onsite' || paymentType === 'cash';
-  const paymentStatus = isConfirmed ? 'PAID & CONFIRMED' : (isBank ? 'PENDING BANK TRANSFER' : (isOnsite ? 'PAY ON ARRIVAL' : 'CONFIRMED'));
-  const paymentColor = (isBank || isOnsite) ? '#b45309' : '#10b981';
+  const paymentStatus = isOnsite
+    ? (isConfirmed ? 'BOOKING CONFIRMED · PAY ON ARRIVAL' : 'PAY ON ARRIVAL')
+    : (isConfirmed ? 'PAID & CONFIRMED' : (isBank ? 'PENDING BANK TRANSFER' : 'CONFIRMED'));
 
   const invoiceNo = String(txId || data.id || Date.now().toString()).replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase();
   // Full customer-facing reference — must exactly match what /api/booking-lookup accepts
@@ -38,6 +39,11 @@ export function buildBookingInvoiceHTML(data) {
   const numAdults = Number(travelers) || 1;
   const numChildren = Number(children) || 0;
   const numInfants = Number(infants) || 0;
+  const travelerSummary = [
+    `${numAdults} ${numAdults === 1 ? 'Adult' : 'Adults'}`,
+    numChildren > 0 && `${numChildren} ${numChildren === 1 ? 'Child' : 'Children'}`,
+    numInfants > 0 && `${numInfants} ${numInfants === 1 ? 'Infant' : 'Infants'}`,
+  ].filter(Boolean).join(' + ');
   const adultPriceVal = Number(adultPrice) || (originalAmount / numAdults) || 0;
   const childPriceVal = Number(childPrice) || 0;
   const infantPriceVal = Number(infantPrice) || 0;
@@ -84,7 +90,7 @@ export function buildBookingInvoiceHTML(data) {
     <div class="header">
       <h1>ORLUXUS</h1>
       <p>Luxury Travel & VIP Excursions</p>
-      <div class="badge ${isConfirmed ? 'badge-success' : 'badge-pending'}">
+      <div class="badge ${isConfirmed && !isOnsite ? 'badge-success' : 'badge-pending'}">
         ✓ ${paymentStatus}
       </div>
     </div>
@@ -110,7 +116,7 @@ export function buildBookingInvoiceHTML(data) {
         </tr>
         <tr>
           <td class="info-label">Travelers:</td>
-          <td class="info-val">${numAdults} Adults ${numChildren > 0 ? `+ ${numChildren} Children` : ''}</td>
+          <td class="info-val">${travelerSummary}</td>
         </tr>
         ${pickupLocation ? `
         <tr>
@@ -142,6 +148,7 @@ export function buildBookingInvoiceHTML(data) {
             const fmt = (v) => currSymbol === '€' || currSymbol === '$' || currSymbol === '£' ? `${currSymbol}${Number(v || 0).toFixed(2)}` : `${Number(v || 0).toFixed(2)} ${currSymbol}`;
             const personTotal = adultTotal + childTotal + infantTotal;
             const extrasAmt = Number(originalAmount) - personTotal;
+            const payable = finalAmount ?? originalAmount;
 
             return `
           <tr>
@@ -177,8 +184,8 @@ export function buildBookingInvoiceHTML(data) {
             </td>
             <td style="padding-top: 10px; text-align:right; font-weight:bold; font-size:18px; color:${isOnsite ? '#f59e0b' : '#10b981'};">
               ${data.original_currency && data.original_currency !== 'EGP' && data.final_egp_amount
-                ? `${data.original_amount} ${data.original_currency} <span style="font-size:13px; color:#8b949e; display:block;">(${Number(data.final_egp_amount).toLocaleString()} EGP)</span>`
-                : (bCurr === 'EGP' ? `${Number(finalAmount || originalAmount).toFixed(2)} EGP` : fmt(finalAmount || originalAmount))}
+                ? `${fmt(payable)} <span style="font-size:13px; color:#8b949e; display:block;">(${Number(data.final_egp_amount).toLocaleString()} EGP)</span>`
+                : fmt(payable)}
             </td>
           </tr>
             `;

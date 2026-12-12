@@ -34,18 +34,19 @@ function isPerPersonAddon(addon) {
     || addon.id === 'lunch';
 }
 
-function computeExtrasTotal(extrasDetails, addons, travelers) {
-  if (!Array.isArray(extrasDetails) || extrasDetails.length === 0) return 0;
-  let total = 0;
+function computeExtras(extrasDetails, addons, travelers) {
+  if (!Array.isArray(extrasDetails)) return [];
+  const lines = [];
   for (const detail of extrasDetails) {
     const addon = addons.find(a => String(a.id) === String(detail?.id));
     if (!addon) continue; // unknown addon ids contribute nothing — cannot inflate price
     // Add-on prices are stored in euros - the number the admin typed is what
     // the customer pays. No conversion.
     const rate = toNum(addon.price);
-    total += isPerPersonAddon(addon) ? rate * travelers : rate;
+    const qty = isPerPersonAddon(addon) ? travelers : 1;
+    lines.push({ id: String(addon.id), qty, rate: round2(rate), total: round2(rate * qty) });
   }
-  return total;
+  return lines;
 }
 
 /**
@@ -111,15 +112,23 @@ export async function computeBookingQuote(input = {}) {
   const nights = Math.max(1, Math.floor(toNum(input.nights)) || 1);
 
   const addons = (settings?.checkoutAddons?.length ? settings.checkoutAddons : DEFAULT_CHECKOUT_ADDONS);
-  const extrasTotal = computeExtrasTotal(input.extrasDetails, addons, travelers);
+  const extrasLines = computeExtras(input.extrasDetails, addons, travelers);
+  const extrasTotal = extrasLines.reduce((sum, line) => sum + line.total, 0);
 
-  const isHotel = input.itemType === 'hotel'
+  // Room rows may describe accommodation included in a package. Respect an
+  // explicit catalog flag; keep legacy inference only for older records.
+  const packageType = String(item.pkgId || '');
+  const isNonHotelPackage = collection === 'packages' && (
+    item.isHotel === false || packageType === 'nile-cruise' || packageType === 'beach'
+  );
+  const isHotel = !isNonHotelPackage && (input.itemType === 'hotel'
     || category === 'hotels'
     || (collection === 'packages' && (
-      (Array.isArray(item.hotelRooms) && item.hotelRooms.length > 0)
+      item.isHotel === true
+      || (Array.isArray(item.hotelRooms) && item.hotelRooms.length > 0)
       || toNum(item.hotelDiscount) > 0
       || toNum(item.pricePerNight) > 0
-    ));
+    )));
 
   const resolvedCategory = category || (collection === 'packages' ? 'packages' : '');
 
@@ -171,13 +180,8 @@ export async function computeBookingQuote(input = {}) {
   } else {
     // ---- Trip / package item: tiered per-person pricing ----
     basePrice = toNum(activeTier?.price ?? item.price);
-    // Offer price: a promotional displayPrice below the real price becomes the
-    // chargeable base for single-price items only. Tiered trips always charge
-    // the selected tier — the offer never overrides tier pricing.
-    const offerPrice = toNum(item.displayPrice);
-    if (tiers.length <= 1 && offerPrice > 0 && offerPrice < basePrice) {
-      basePrice = offerPrice;
-    }
+    // The stored displayPrice is not a discount. Separate promo codes are
+    // applied to the canonical total by the booking service.
     if (basePrice <= 0) {
       return { ok: false, error: 'Item has no configured price.' };
     }
@@ -228,6 +232,7 @@ export async function computeBookingQuote(input = {}) {
       travelers, children, infants, tierId, itemTierId, occupancy, nights,
       childPrice: round2(childPrice), childPrice2: round2(childPrice2),
       infantPrice: round2(infantPrice), extrasTotal: round2(extrasTotal),
+      childrenTotal: round2(childrenTotal), infantsTotal: round2(infantsTotal), extrasLines,
       adultsExtraTotal: round2(adultsExtraTotal),
     },
   };

@@ -314,6 +314,10 @@
 }
 
 /* Mobile Toggle */
+.mobileClose {
+  display: none;
+}
+
 .mobileToggle {
   display: none;
   background: var(--bg-glass);
@@ -449,6 +453,30 @@
     transform: translateX(0) !important;
     visibility: visible !important;
     pointer-events: auto !important;
+  }
+
+  .mobileClose {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: sticky;
+    top: 0;
+    align-self: flex-end;
+    width: 42px;
+    height: 42px;
+    margin: 0 0 0.5rem auto;
+    border-radius: 50%;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-size: 1.05rem;
+    line-height: 1;
+    cursor: pointer;
+    z-index: 5;
+  }
+
+  :global([dir="rtl"]) .mobileClose {
+    margin: 0 auto 0.5rem 0;
   }
 
   .mobileToggle {

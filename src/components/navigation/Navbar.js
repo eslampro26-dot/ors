@@ -95,6 +95,16 @@ export default function Navbar() {
 
         {/* Desktop Navigation */}
         <div className={`${styles.navLinks} ${mobileOpen ? styles.navLinksOpen : ''}`}>
+          {/* The drawer covers the header on a phone, so it needs its own close
+              control instead of relying on the hamburger behind it. */}
+          <button
+            type="button"
+            className={styles.mobileClose}
+            aria-label={locale === 'ar' ? 'إغلاق القائمة' : 'Close menu'}
+            onClick={() => setMobileOpen(false)}
+          >
+            <span aria-hidden="true">✕</span>
+          </button>
           {/* 1. Home */}
           <Link href="/" className={styles.navLink} onClick={() => setMobileOpen(false)}>
             {t('nav.home')}

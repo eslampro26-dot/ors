@@ -9,7 +9,9 @@ export async function generateMetadata({ params }) {
   const { slug, category } = await params;
   const city = cities.find(c => c.slug === slug);
   if (!city) notFound();
-  if (!city.categories?.some((c) => c.id === category)) notFound();
+  const mergedVenues = category === 'restaurants-cafes';
+  const supported = city.categories?.some(c => mergedVenues ? ['restaurants', 'cafes'].includes(c.id) : c.id === category);
+  if (!supported) notFound();
 
   const locale = 'en';
 
@@ -23,8 +25,11 @@ export async function generateMetadata({ params }) {
 
   if (!meta) {
     const canonical = `${SITE_URL}/city/${slug}/${category}`;
-    const fallbackTitle = `${city.nameEn} ${category.replace(/-/g, ' ')} | ORLUXUS`;
-    const fallbackDescription = `Book the best ${category.replace(/-/g, ' ')} in ${city.nameEn} with ORLUXUS. Competitive prices, family-friendly experiences, instant booking.`;
+    const label = mergedVenues ? 'Restaurants & Cafés' : category.replace(/-/g, ' ');
+    const fallbackTitle = `${city.nameEn} ${label} | ORLUXUS`;
+    const fallbackDescription = mergedVenues
+      ? `Explore restaurants and cafés in ${city.nameEn}.`
+      : `Book the best ${label} in ${city.nameEn} with ORLUXUS. Competitive prices, family-friendly experiences, instant booking.`;
     return {
       title: fallbackTitle,
       description: fallbackDescription,

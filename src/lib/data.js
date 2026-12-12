@@ -228,7 +228,7 @@ export const internalPackages = [
   {
     id: "relaxation",
     names: {
-      en: "Relaxation Packages", ar: "باقات الاسترخاء", de: "Entspannungspakete", fr: "Formules Détente",
+      en: "Hotel", ar: "باقات الاسترخاء", de: "Entspannungspakete", fr: "Formules Détente",
       es: "Paquetes de Relajación", it: "Pacchetti Relax", ru: "Пакеты для отдыха", tr: "Dinlenme Paketleri",
       zh: "休闲度假套餐", ja: "リラクゼーションパック"
     },

@@ -71,7 +71,7 @@ export async function PUT(request) {
     if (!pkgId || !id) {
       return NextResponse.json({ error: 'Missing pkgId or id' }, { status: 400 });
     }
-    const result = await updatePackage(pkgId, id, packageData);
+    const result = await updatePackage(pkgId, id, { ...packageData, pkgId: String(pkgId) });
     if (result) {
       // Ping Search Engines dynamically
       try {

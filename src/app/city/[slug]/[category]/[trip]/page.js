@@ -4,7 +4,7 @@ import { cities, getCategoryName, getTripTiers } from '@/lib/data';
 import { getTripsCached } from '@/lib/data-cache';
 import { findTripBySlug, tripPath } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
-import { cleanTitle } from '@/lib/text';
+import { cleanTitle, tripTierExcerpt } from '@/lib/text';
 
 // Places, not products: no price, no offer, no booking handoff.
 const VENUE_CATEGORIES = new Set(['restaurants', 'cafes']);
@@ -47,10 +47,7 @@ export async function generateMetadata({ params }) {
   const isVenue = VENUE_CATEGORIES.has(String(category || '').toLowerCase());
   const tiers = getTripTiers(trip);
   const tierPrices = tiers.map((t) => Number(t.price) || 0).filter(Boolean);
-  const promo = tiers.length <= 1 && Number(trip.displayPrice) > 0 && Number(trip.displayPrice) < Math.min(...tierPrices)
-    ? Number(trip.displayPrice)
-    : null;
-  const fromPrice = promo ?? Math.min(...tierPrices);
+  const fromPrice = Math.min(...tierPrices);
   const canonical = `${SITE_URL}/city/${slug}/${category}/${tripSlugParam}`;
   const description = (trip.tripDescriptionEn || `Book ${title} in ${cityName} with ORLUXUS.`).slice(0, 158);
   const pageTitle = !isVenue && Number.isFinite(fromPrice) && fromPrice > 0
@@ -75,7 +72,7 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export default async function TripPage({ params }) {
+export default async function TripPage({ params, searchParams }) {
   const { slug, category, trip: tripSlugParam } = await params;
   const city = cities.find((c) => c.slug === slug);
   if (!city) notFound();
@@ -91,15 +88,14 @@ export default async function TripPage({ params }) {
   const title = cleanTitle(trip.titleEn || trip.title || 'Trip');
   const isVenue = VENUE_CATEGORIES.has(String(category || '').toLowerCase());
   const tiers = getTripTiers(trip);
-  const tier = tiers[0];
-  // Same offer logic as the category cards: a displayPrice below the tier price
-  // is the price the customer actually pays, with the tier price struck through.
+  const selectedTier = (await searchParams)?.tier;
+  const tier = tiers.find((choice) => choice.id === selectedTier) || tiers[0];
+  const tierName = tier?.names?.en || 'Standard';
+  // The price shown is the price charged: the tier price. A stored displayPrice
+  // is not a charge, so it is not shown as one.
   const tierPrice = Number(tier?.price) || 0;
-  const offerPrice = tiers.length <= 1 && Number(trip.displayPrice) > 0 && Number(trip.displayPrice) < tierPrice
-    ? Number(trip.displayPrice)
-    : null;
   // A venue has no price to show: the stored 1 is a placeholder.
-  const price = isVenue ? 0 : (offerPrice ?? tierPrice);
+  const price = isVenue ? 0 : tierPrice;
   const duration = trip.duration || '';
   const description = trip.tripDescriptionEn || '';
   const meetingPoint = trip.locationUrl || '';
@@ -118,7 +114,7 @@ export default async function TripPage({ params }) {
   if (price > 0) {
     faqs.push({
       q: `How much does ${title} cost?`,
-      a: `The standard price is €${price} per person. Child and infant prices, where the operator offers them, are shown at checkout before payment.`,
+      a: `The ${tierName.toLowerCase()} price is €${price} per person. Child and infant prices, where the operator offers them, are shown at checkout before payment.`,
     });
   }
   if (meetingPoint) {
@@ -137,16 +133,17 @@ export default async function TripPage({ params }) {
   const checkoutParams = new URLSearchParams({
     tripId: String(trip.id || ''),
     price: String(price),
-    originalPrice: String(tierPrice || price),
     titleEn: title,
     titleAr: trip.titleAr || title,
     type: 'trip',
     city: cityName,
     category,
     tier: tier?.id || 'economy',
-    tierDesc: tier?.descriptions?.en || '',
+    tierDesc: tiers.length > 1 ? tripTierExcerpt(trip, tier?.id) : '',
     childPrice: String(tier?.childPrice ?? trip.childPrice ?? 0),
     infantPrice: String(tier?.infantPrice ?? trip.infantPrice ?? 0),
+    childPrice2: String(tier?.childPrice2 ?? trip.childPrice2 ?? ''),
+    extraPersonTiers: JSON.stringify(trip.extraPersonTiers || []),
     additionalPersonPrice: String(tier?.additionalPersonPrice ?? trip.additionalPersonPrice ?? 0),
     allowedRequests: JSON.stringify(extras),
     policy: trip.customCancellationPolicy || '',
@@ -193,7 +190,7 @@ export default async function TripPage({ params }) {
         <p style={{ fontSize: '1.05rem', marginBottom: '1.5rem', opacity: 0.9 }}>
           {cityName} · {categoryName}
           {duration ? ` · ${duration}` : ''}
-          {price > 0 ? ` · from €${price} per person` : ''}
+          {price > 0 ? ` · €${price} per person` : ''}
         </p>
 
         {images[0] && (
@@ -210,8 +207,19 @@ export default async function TripPage({ params }) {
 
         <section style={{ marginBottom: '1.75rem', maxWidth: '820px' }}>
           <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{isVenue ? 'Good to know' : 'Price and what you get'}</h2>
+          {!isVenue && tiers.length > 1 && (
+            <nav aria-label="Price tiers" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+              {tiers.map(choice => (
+                <Link key={choice.id} href={`?tier=${encodeURIComponent(choice.id)}`}
+                  aria-current={choice.id === tier?.id ? 'true' : undefined}
+                  className={choice.id === tier?.id ? 'btn btn-primary' : 'btn btn-secondary'}>
+                  {choice.names?.en || choice.id} · €{choice.price}
+                </Link>
+              ))}
+            </nav>
+          )}
           <ul style={{ lineHeight: 1.9, paddingLeft: '1.2rem' }}>
-            {price > 0 && <li>Standard price: €{price} per person</li>}
+            {price > 0 && <li>{tierName} price: €{price} per person</li>}
             {duration && <li>{isVenue ? 'Opening hours' : 'Duration'}: {duration}</li>}
             {tier?.childPrice > 0 && <li>Child price: €{tier.childPrice}</li>}
             {tier?.infantPrice > 0 && <li>Infant price: €{tier.infantPrice}</li>}

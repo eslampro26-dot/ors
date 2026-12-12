@@ -38,6 +38,7 @@ export async function POST(request) {
       originalAmount: quote.originalAmount,
       basePrice: quote.basePrice,
       isHotel: quote.isHotel,
+      breakdown: quote.breakdown,
     });
   } catch (e) {
     return NextResponse.json({ ok: false, error: 'Quote failed.' }, { status: 500 });

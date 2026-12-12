@@ -106,14 +106,6 @@ function CheckoutContent() {
   // Parse query parameters
   const tripId = searchParams.get('tripId') || searchParams.get('itemId') || '';
   const itemTierParam = searchParams.get('itemTier') || '';
-  const paramBasePrice = parseFloat(searchParams.get('price') || '0');
-  // The URL price is only a hint. The catalogue price is fetched from the server
-  // below and replaces it, so the customer never sees a number the server will
-  // not charge.
-  const [basePrice, setBasePrice] = useState(paramBasePrice);
-  // Real (pre-offer) price carried alongside an offer price — shown struck.
-  const originalPriceParam = parseFloat(searchParams.get('originalPrice') || '0');
-  const hasOfferPrice = originalPriceParam > basePrice && basePrice > 0;
   const titleAr = searchParams.get('titleAr') || '';
   const titleEn = searchParams.get('titleEn') || '';
   const type = searchParams.get('type') || 'trip';
@@ -144,44 +136,31 @@ function CheckoutContent() {
   const [pickupLocation, setPickupLocation] = useState('');
   const [selectedExtras, setSelectedExtras] = useState({});
 
-  // Server price: replaces the ?price= hint with the catalogue price for the
-  // selected tier, travellers and add-ons. Read-only; the booking API recomputes
-  // the same quote again when the booking is created.
+  // Do not show an actionable total calculated from a query-string price.
+  // Key the quote to the current choices so an older response cannot enable payment.
+  const quoteKey = JSON.stringify({
+    itemId: tripId, itemType: type, tier, itemTier: itemTierParam, category,
+    occupancy: hotelOccupancy, nights: hotelNights, travelers, children, infants,
+    extrasDetails: Object.keys(selectedExtras).filter(id => selectedExtras[id]).sort().map(id => ({ id })),
+  });
+  const [quoteState, setQuoteState] = useState(null);
+  const currentQuote = quoteState?.key === quoteKey ? quoteState.quote : null;
+  const quoteReady = Boolean(currentQuote?.ok);
+  const quoteFailed = quoteState?.key === quoteKey && !quoteReady;
+  const basePrice = quoteReady ? Number(currentQuote.basePrice) : 0;
   useEffect(() => {
-    const itemId = tripId || searchParams.get('itemId') || '';
-    if (!itemId) return undefined;
-    let cancelled = false;
-    const extrasDetails = Object.keys(selectedExtras || {})
-      .filter((id) => selectedExtras[id])
-      .map((id) => ({ id }));
+    if (!tripId) return undefined;
+    const controller = new AbortController();
     fetch('/api/booking-quote', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        itemId,
-        itemType: type,
-        tier,
-        itemTier: itemTierParam,
-        category,
-        occupancy: hotelOccupancy,
-        nights: hotelNights,
-        travelers,
-        children,
-        infants,
-        extrasDetails,
-      }),
-    })
-      .then((r) => r.json())
-      .then((q) => {
-        if (cancelled || !q || !q.ok) return;
-        const serverBase = Number(q.basePrice);
-        if (Number.isFinite(serverBase) && serverBase > 0) {
-          setBasePrice((prev) => (Math.abs(prev - serverBase) > 0.009 ? serverBase : prev));
-        }
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [tripId, searchParams, type, tier, itemTierParam, category, hotelOccupancy, hotelNights, travelers, children, infants, selectedExtras]);
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: quoteKey, signal: controller.signal,
+    }).then(res => res.json()).then(quote => {
+      if (!controller.signal.aborted) setQuoteState({ key: quoteKey, quote });
+    }).catch(() => {
+      if (!controller.signal.aborted) setQuoteState({ key: quoteKey, quote: null });
+    });
+    return () => controller.abort();
+  }, [tripId, quoteKey]);
   const [specialRequests, setSpecialRequests] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [cancellationAccepted, setCancellationAccepted] = useState(false);
@@ -203,6 +182,8 @@ function CheckoutContent() {
   // Payment State
   const [checkoutStep, setCheckoutStep] = useState('details'); // details, payment, success, failed
   const [paymentTab, setPaymentTab] = useState('now'); // now, later
+  // Keep the unfinished wallet flow unavailable until the provider integration is verified.
+  const showGooglePay = false;
   const [selectedPayMethod, setSelectedPayMethod] = useState('card'); // card, paypal, apple_pay, google_pay
   const [isSimulatingPayment, setIsSimulatingPayment] = useState(false);
   const [paymentTxId, setPaymentTxId] = useState('');
@@ -294,7 +275,8 @@ function CheckoutContent() {
     const isTransfer = addon.id === 'transfer' || addon.nameEn?.toLowerCase().includes('transfer') || addon.nameAr?.includes('انتقال');
     return !isTransfer && (addon.unit === 'person' || addon.nameEn?.toLowerCase().includes('/ person') || addon.nameAr?.includes('للفرد') || addon.id === 'lunch');
   };
-  const addonTotal = (addon) => Number(addon.price || 0) * (isPerPersonAddon(addon) ? travelers : 1);
+  const addonTotal = (addon) => currentQuote?.breakdown?.extrasLines?.find(line => line.id === String(addon.id))?.total
+    ?? Number(addon.price || 0) * (isPerPersonAddon(addon) ? travelers : 1);
 
   // Helpers to format selected extras
   const getSelectedExtrasList = () => {
@@ -329,14 +311,6 @@ function CheckoutContent() {
     return list.map(item => item.name).join(', ');
   };
 
-  const getSelectedExtrasCost = () => {
-    const list = getSelectedExtrasList();
-    return list.reduce((sum, item) => sum + item.total, 0);
-  };
-
-  // Price Calculations
-  const extrasTotal = getSelectedExtrasCost();
-
   // Helper: Send booking confirmation email
   const sendBookingEmail = async (bookingData) => {
     try {
@@ -362,97 +336,32 @@ function CheckoutContent() {
   };
 
   
-  // Resolve additional person price, child price, and infant price from query params or settings
-  const paramChildPrice = parseFloat(searchParams.get('childPrice'));
-  const paramChildPrice2 = parseFloat(searchParams.get('childPrice2'));
-  const paramInfantPrice = parseFloat(searchParams.get('infantPrice'));
-  const paramAddPersonPrice = parseFloat(searchParams.get('additionalPersonPrice'));
-
-  let additionalPersonPrice = (!isNaN(paramAddPersonPrice) && paramAddPersonPrice > 0) ? paramAddPersonPrice : basePrice;
-  if (isNaN(paramAddPersonPrice) && settings?.additionalPrices) {
-    const resolvedCategory = category || (type === 'package' ? 'packages' : '');
-    if (resolvedCategory && settings.additionalPrices[resolvedCategory]) {
-      const tierPrices = settings.additionalPrices[resolvedCategory];
-      const configuredPrice = parseFloat(tierPrices[tier]);
-      if (!isNaN(configuredPrice) && configuredPrice > 0) {
-        additionalPersonPrice = configuredPrice;
-      }
-    }
-  }
-
-  let childPrice = (!isNaN(paramChildPrice) && paramChildPrice >= 0) ? paramChildPrice : 0;
-  if (isNaN(paramChildPrice) && settings?.childPrices) {
-    const resolvedCategory = category || (type === 'package' ? 'packages' : '');
-    if (resolvedCategory && settings.childPrices[resolvedCategory]) {
-      const cp = parseFloat(settings.childPrices[resolvedCategory][tier]);
-      if (!isNaN(cp)) childPrice = cp;
-    }
-  }
-
-  const childPrice2 = (!isNaN(paramChildPrice2) && paramChildPrice2 >= 0) ? paramChildPrice2 : childPrice;
-
-  // Flexible children total: 1st child uses childPrice, 2nd+ children use childPrice2
-  const childrenTotal = children <= 0
-    ? 0
-    : (children === 1 ? childPrice : childPrice + (childPrice2 * (children - 1)));
-
-  let infantPrice = (!isNaN(paramInfantPrice) && paramInfantPrice >= 0) ? paramInfantPrice : 0;
-  if (isNaN(paramInfantPrice) && settings?.infantPrices) {
-    const resolvedCategory = category || (type === 'package' ? 'packages' : '');
-    if (resolvedCategory && settings.infantPrices[resolvedCategory]) {
-      const ip = parseFloat(settings.infantPrices[resolvedCategory][tier]);
-      if (!isNaN(ip)) infantPrice = ip;
-    }
-  }
-
-  // Parse optional per-person tiers for 3rd, 4th, 5th... adult
-  let extraPersonTiers = [];
-  try {
-    const rawTiers = searchParams.get('extraPersonTiers');
-    if (rawTiers) {
-      const parsed = JSON.parse(rawTiers);
-      if (Array.isArray(parsed)) extraPersonTiers = parsed.map(Number).filter(n => !isNaN(n) && n >= 0);
-    }
-  } catch {}
-
-  let adultsExtraTotal = 0;
-  for (let p = 2; p <= travelers; p++) {
-    if (p === 2) {
-      adultsExtraTotal += additionalPersonPrice;
-    } else {
-      const tierIdx = p - 3;
-      const tierRate = extraPersonTiers[tierIdx] !== undefined
-        ? extraPersonTiers[tierIdx]
-        : (extraPersonTiers.length > 0 ? extraPersonTiers[extraPersonTiers.length - 1] : additionalPersonPrice);
-      adultsExtraTotal += tierRate;
-    }
-  }
-
-  // Calculate total:
-  // - For Hotels: basePrice already covers the selected room, occupancy (Single/Double/Triple), and nightsCount (never multiply by travelers).
-  // - For Trips: first person pays basePrice, 2nd+ pay tiered/additionalPersonPrice, children & infants extra.
-  const originalTotal = isHotelBooking
-    ? basePrice + childrenTotal + (infantPrice * infants) + extrasTotal
-    : (travelers <= 1
-        ? basePrice + childrenTotal + (infantPrice * infants) + extrasTotal
-        : basePrice + adultsExtraTotal + childrenTotal + (infantPrice * infants) + extrasTotal);
+  const breakdown = currentQuote?.breakdown || {};
+  const childrenTotal = Number(breakdown.childrenTotal) || 0;
+  const childPrice = Number(breakdown.childPrice) || 0;
+  const infantPrice = Number(breakdown.infantPrice) || 0;
+  const adultFare = basePrice + (Number(breakdown.adultsExtraTotal) || 0);
+  const additionalPersonPrice = travelers > 0 ? adultFare / travelers : 0;
+  const quoteCanProceed = quoteReady && Object.keys(selectedExtras).filter(id => selectedExtras[id])
+    .every(id => breakdown.extrasLines?.some(line => line.id === id));
+  const originalTotal = quoteReady ? Number(currentQuote.originalAmount) : 0;
 
   let discountAmount = 0;
   if (promoDetails) {
     if (promoDetails.discountType === 'percentage') {
       discountAmount = originalTotal * (promoDetails.discountValue / 100);
     } else {
-      discountAmount = isHotelBooking ? promoDetails.discountValue : (promoDetails.discountValue * travelers); // fixed per room or per traveler
+      discountAmount = currentQuote?.isHotel ? promoDetails.discountValue : (promoDetails.discountValue * travelers); // fixed per room or per traveler
     }
   }
   // Clamp discount
-  discountAmount = Math.min(originalTotal, discountAmount);
+  discountAmount = Number(Math.min(originalTotal, discountAmount).toFixed(2));
   const subtotalAfterDiscount = Math.max(0, originalTotal - discountAmount);
-  const hotelTaxAmount = isHotelBooking ? Number((subtotalAfterDiscount * 0.14).toFixed(2)) : 0;
+  const hotelTaxAmount = currentQuote?.isHotel ? Math.round(subtotalAfterDiscount * 14) / 100 : 0;
   // priceOverride holds the server-corrected total after a PRICE_CHANGED
   // rejection, so the displayed total and any re-submit match the record.
-  const totalAmount = priceOverride != null
-    ? Number(priceOverride)
+  const totalAmount = priceOverride?.key === quoteKey && priceOverride?.promo === promoDetails?.code
+    ? Number(priceOverride.value)
     : Number((subtotalAfterDiscount + hotelTaxAmount).toFixed(2));
 
   // Canonical item reference sent with every booking — the server recomputes
@@ -465,8 +374,6 @@ function CheckoutContent() {
     category,
     occupancy: hotelOccupancy,
     nights: hotelNights,
-    childPrice2,
-    extraPersonTiers,
     currency,
     clientTotalEur: totalAmount,
   };
@@ -476,7 +383,7 @@ function CheckoutContent() {
     setSubmitError('');
     // Never allow a €0 (or negative) booking to reach the server — a missing
     // or malformed ?price= param must not produce a submittable zero total.
-    if (!(totalAmount > 0)) {
+    if (!quoteCanProceed || !(totalAmount > 0)) {
       const err = new Error('Unable to determine the booking total. Please go back and reselect the item.');
       err.bookingResponse = { error: err.message };
       throw err;
@@ -494,7 +401,7 @@ function CheckoutContent() {
         // Stay on checkout: show the server-corrected total inline and let
         // the customer re-submit. Never navigate to a success/invoice view.
         setSubmitError(json.error || 'The price has changed. Please review and try again.');
-        if (Number(json.newTotal) > 0) setPriceOverride(Number(json.newTotal));
+        if (Number(json.newTotal) > 0) setPriceOverride({ key: quoteKey, promo: promoDetails?.code, value: Number(json.newTotal) });
       } else {
         setSubmitError(json?.error || 'Booking could not be created. Please try again.');
       }
@@ -556,6 +463,11 @@ function CheckoutContent() {
   // Handle Details Form Submission
   const handleProceedToPayment = (e) => {
     e.preventDefault();
+    if (!quoteCanProceed) {
+      setFormErrors({ quote: 'We could not verify the price or a selected extra. Remove the unavailable extra or retry.' });
+      return;
+    }
+
     const errors = {};
     if (!(customerName.trim().length >= 3 && /[a-zA-Z\u0600-\u06FF]/.test(customerName))) {
       errors.name = locale === 'ar' ? 'الاسم يجب أن يكون 3 أحرف على الأقل' : 'Name must be at least 3 characters';
@@ -677,6 +589,7 @@ function CheckoutContent() {
 
   // Google Pay Payment
   const handleGooglePayPayment = async () => {
+    if (!showGooglePay) return;
     setIsSimulatingPayment(true);
     const txId = `googlepay-tx-${Date.now()}`;
     const bookingId = `BK-${Date.now().toString().slice(-6)}`;
@@ -2194,7 +2107,6 @@ function CheckoutContent() {
                   <span style={{ color: 'var(--text-secondary)' }}>{translate('basePrice')}</span>
                   <span style={{ fontWeight: 'bold', color: 'var(--text-primary)', fontFamily: 'var(--font-en)' }}>
                     €{basePrice}
-                    {hasOfferPrice && <s style={{ color: 'var(--text-tertiary)', fontWeight: 400, marginLeft: '8px' }}>€{originalPriceParam.toFixed(2)}</s>}
                   </span>
                 </div>
 
@@ -2475,7 +2387,7 @@ function CheckoutContent() {
                     </button>
 
                     {/* Google Pay Option */}
-                    <button
+                    {showGooglePay && <button
                       type="button"
                       onClick={() => {
                         if (settings?.googlePayEnabled !== false) {
@@ -2506,7 +2418,7 @@ function CheckoutContent() {
                           {isAr ? 'متوقف حالياً' : 'Unavailable'}
                         </span>
                       )}
-                    </button>
+                    </button>}
 
                   </div>
 
@@ -2969,7 +2881,7 @@ function CheckoutContent() {
                   )}
 
                   {/* GOOGLE PAY SUB-VIEW */}
-                  {selectedPayMethod === 'google_pay' && (
+                  {showGooglePay && selectedPayMethod === 'google_pay' && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
                       {/* Header */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -3198,9 +3110,6 @@ function CheckoutContent() {
                 <div style={{ textAlign: 'right' }}>
                   <span style={{ fontWeight: 'bold', color: 'var(--text-primary)', fontFamily: 'var(--font-en)', display: 'block' }}>
                     {currency === 'EGP' ? `€${basePrice.toFixed(2)}` : `${currencyDetails?.symbol || '€'}${convert(basePrice).toLocaleString()}`}
-                    {!isHotelBooking && hasOfferPrice && (
-                      <s style={{ color: 'var(--text-tertiary)', fontWeight: 400, marginLeft: '8px', fontSize: '0.85em' }}>€{originalPriceParam.toFixed(2)}</s>
-                    )}
                   </span>
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
                     approx. {getEgpSettlement(convert(basePrice), currency).egpAmount.toLocaleString()} EGP
@@ -3293,7 +3202,7 @@ function CheckoutContent() {
               <span style={{ fontWeight: 'bold', fontSize: '1.1rem', color: 'var(--text-primary)' }}>{translate('totalDue')}</span>
               <div style={{ textAlign: 'right' }}>
                 <div style={{ fontFamily: 'var(--font-en)', fontWeight: '800', fontSize: '2rem', color: 'var(--gold-500)' }}>
-                  {currency === 'EGP' ? `€${totalAmount.toFixed(2)}` : `${currencyDetails?.symbol || '€'}${convertedTotal.toLocaleString()}`}
+                  {quoteCanProceed ? (currency === 'EGP' ? `€${totalAmount.toFixed(2)}` : `${currencyDetails?.symbol || '€'}${convertedTotal.toLocaleString()}`) : (quoteFailed ? 'Price unavailable' : 'Checking price…')}
                 </div>
                 <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: '600' }}>
                   approx. <span style={{ color: '#10b981', fontWeight: 'bold' }}>{finalEgpAmount.toLocaleString()} EGP</span>
@@ -3315,6 +3224,7 @@ function CheckoutContent() {
             <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem', fontSize: '0.9rem' }}>{translate('subtitle')}</p>
 
             <form onSubmit={handleProceedToPayment} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+              {formErrors.quote && <p role="alert" style={{ color: 'var(--coral-600)' }}>{formErrors.quote}</p>}
               
               {/* Full Name */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
