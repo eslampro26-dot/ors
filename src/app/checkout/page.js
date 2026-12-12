@@ -10,7 +10,6 @@ import { createPaytabsPayment } from '@/lib/paytabs';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import { useSettings } from '@/hooks/useSettings';
-import { EUR_TO_EGP_RATE } from '@/lib/currency';
 import DafahSimulatedGateway from '@/components/DafahSimulatedGateway';
 import TranslatedText from '@/components/TranslatedText';
 import LegalPoliciesModal from '@/components/LegalPoliciesModal';
@@ -289,14 +288,13 @@ function CheckoutContent() {
 
   const paypalEmail = settings?.paypalEmail || 'info@orluxus.com';
 
-  // checkoutAddons prices are stored in EGP — the catalog total is EUR, so
-  // every add-on is converted at the fixed site rate before it is added.
+  // checkoutAddons prices are stored in euros: the number the admin typed is
+  // what the customer pays, with no conversion.
   const isPerPersonAddon = (addon) => {
     const isTransfer = addon.id === 'transfer' || addon.nameEn?.toLowerCase().includes('transfer') || addon.nameAr?.includes('انتقال');
     return !isTransfer && (addon.unit === 'person' || addon.nameEn?.toLowerCase().includes('/ person') || addon.nameAr?.includes('للفرد') || addon.id === 'lunch');
   };
-  const addonEgpTotal = (addon) => Number(addon.price || 0) * (isPerPersonAddon(addon) ? travelers : 1);
-  const addonEurTotal = (addon) => addonEgpTotal(addon) / EUR_TO_EGP_RATE;
+  const addonTotal = (addon) => Number(addon.price || 0) * (isPerPersonAddon(addon) ? travelers : 1);
 
   // Helpers to format selected extras
   const getSelectedExtrasList = () => {
@@ -306,10 +304,8 @@ function CheckoutContent() {
       if (selectedExtras[addon.id]) {
         const isPerPerson = isPerPersonAddon(addon);
         const qty = isPerPerson ? travelers : 1;
-        const rateEgp = Number(addon.price || 0);
-        const rate = rateEgp / EUR_TO_EGP_RATE;
+        const rate = Number(addon.price || 0);
         const total = rate * qty;
-        const totalEgp = rateEgp * qty;
         let name = locale === 'ar' ? (addon.nameAr || addon.nameEn) : locale === 'de' ? (addon.nameDe || addon.nameEn) : (addon.nameEn || addon.nameAr);
         if (!name) name = addon.nameEn || addon.nameAr || addon.id;
         list.push({
@@ -320,9 +316,7 @@ function CheckoutContent() {
           nameDe: addon.nameDe || addon.nameEn || addon.id,
           qty: qty,
           rate: rate,
-          total: total,
-          rateEgp: rateEgp,
-          totalEgp: totalEgp
+          total: total
         });
       }
     });
@@ -2240,7 +2234,7 @@ function CheckoutContent() {
                         }[addon.id] || addon.nameEn) : (locale === 'ar' ? (addon.nameAr || addon.nameEn) : (addon.nameEn || addon.nameAr))}
                       </span>
                       <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-en)' }}>
-                        +{addonEgpTotal(addon).toLocaleString()} EGP · ≈ €{addonEurTotal(addon).toFixed(2)}
+                        +€{addonTotal(addon).toFixed(2)}
                       </span>
                     </div>
                   ) : null
@@ -3261,7 +3255,7 @@ function CheckoutContent() {
                       }[addon.id] || addon.nameEn) : (locale === 'ar' ? (addon.nameAr || addon.nameEn) : (addon.nameEn || addon.nameAr))}
                     </span>
                     <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-en)' }}>
-                      +{addonEgpTotal(addon).toLocaleString()} EGP · ≈ €{addonEurTotal(addon).toFixed(2)}
+                      +€{addonTotal(addon).toFixed(2)}
                     </span>
                   </div>
                 ) : null
@@ -3622,11 +3616,10 @@ function CheckoutContent() {
                               <TranslatedText text={name} />
                               {' '}
                               {(() => {
-                                const egpTotal = addonEgpTotal(addon);
                                 if (isPerPersonAddon(addon) && travelers > 1) {
-                                  return `(+${egpTotal.toLocaleString()} EGP ≈ €${addonEurTotal(addon).toFixed(2)} = ${addon.price.toLocaleString()} EGP × ${travelers})`;
+                                  return `(+€${addonTotal(addon).toFixed(2)} = €${Number(addon.price || 0).toLocaleString()} × ${travelers})`;
                                 }
-                                return `(+${egpTotal.toLocaleString()} EGP ≈ €${addonEurTotal(addon).toFixed(2)})`;
+                                return `(+€${addonTotal(addon).toFixed(2)})`;
                               })()}
                             </span>
                           </label>

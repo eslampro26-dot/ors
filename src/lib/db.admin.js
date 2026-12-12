@@ -453,6 +453,47 @@ export async function getAllTripsOrThrow() {
   return dedupeByContent([...byId.values()]);
 }
 
+// One item by id, without reading the whole collection. The booking quote used
+// to read every trip and every package to price a single item; a document read
+// plus at most one field query bills a handful of reads instead of 154.
+function shapeDoc(snap) {
+  const data = snap.data() || {};
+  return { id: data.id || snap.id, firestoreDocId: snap.id, ...data };
+}
+
+export async function getTripById(tripId) {
+  const idStr = String(tripId || '');
+  if (!idStr) return null;
+  const direct = await safeGetDoc(doc(adb(), COL.TRIPS, idStr));
+  if (direct && direct.exists()) {
+    const trip = shapeDoc(direct);
+    if (trip.deleted !== true) return trip;
+  }
+  // addTrip also writes a composite doc (slug_category_id) whose `id` field is
+  // the public id, so fall back to one equality query. Firestore bills one read
+  // per document the query returns, not per document in the collection.
+  const snap = await safeGetDocs(query(collection(adb(), COL.TRIPS), where('id', '==', idStr), limit(5)));
+  if (!snap || snap.empty) return null;
+  const docs = snap.docs.map(shapeDoc).filter((t) => t.deleted !== true);
+  if (docs.length === 0) return null;
+  return docs.find((t) => String(t.firestoreDocId) === idStr) || docs[0];
+}
+
+export async function getPackageById(packageId) {
+  const idStr = String(packageId || '');
+  if (!idStr) return null;
+  const direct = await safeGetDoc(doc(adb(), COL.PACKAGES, idStr));
+  if (direct && direct.exists()) {
+    const pkg = shapeDoc(direct);
+    if (pkg.deleted !== true) return pkg;
+  }
+  const snap = await safeGetDocs(query(collection(adb(), COL.PACKAGES), where('id', '==', idStr), limit(5)));
+  if (!snap || snap.empty) return null;
+  const docs = snap.docs.map(shapeDoc).filter((p) => p.deleted !== true);
+  if (docs.length === 0) return null;
+  return docs.find((p) => String(p.firestoreDocId) === idStr) || docs[0];
+}
+
 export async function getAllTrips() {
   try {
     return await getAllTripsOrThrow();

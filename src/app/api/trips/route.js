@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
-import { getTrips, getAllTrips, getAllPackages, addTrip, updateTrip, deleteTrip } from '@/lib/db.admin';
+import { addTrip, updateTrip, deleteTrip } from '@/lib/db.admin';
 import { isAdminRequest } from '@/lib/auth';
 import { getTripsCached, getPackagesCached, withFallback, unavailableResponse, CACHE_TAGS } from '@/lib/data-cache';
 
@@ -75,13 +75,16 @@ export async function GET(request) {
   const all = searchParams.get('all');
   const id = searchParams.get('id');
 
-  // Admin sessions keep the uncached, full-document path (commission tiers,
-  // firestore ids) and must never be stored by a shared cache.
+  // Admin sessions get the full documents (commission tiers, firestore ids) and
+  // must never be stored by a shared cache - but they read the same tagged
+  // catalogue as the public pages instead of re-reading whole collections per
+  // request. An admin save calls revalidateTag, so the panel still shows its own
+  // edit immediately.
   if (isAdminRequest(request)) {
     const noStore = { 'Cache-Control': 'no-store' };
     try {
       if (id) {
-        const [trips, packages] = await Promise.all([getAllTrips(), getAllPackages()]);
+        const [trips, packages] = await Promise.all([getTripsCached(), getPackagesCached()]);
         const match = [...(trips || []), ...(packages || [])].find(t =>
           String(t.id) === String(id) || String(t.firestoreDocId) === String(id)
         );
@@ -89,10 +92,18 @@ export async function GET(request) {
         return NextResponse.json(match, { headers: noStore });
       }
       if (all === 'true') {
-        return NextResponse.json((await getAllTrips()) || [], { headers: noStore });
+        return NextResponse.json((await getTripsCached()) || [], { headers: noStore });
       }
       if (slug && category) {
-        return NextResponse.json((await getTrips(slug, category)) || [], { headers: noStore });
+        const cleanSlug = String(slug).toLowerCase();
+        const cleanCat = String(category).toLowerCase();
+        const trips = (await getTripsCached()) || [];
+        const matches = trips.filter(t =>
+          t && !t.deleted &&
+          String(t.slug || '').toLowerCase() === cleanSlug &&
+          String(t.category || '').toLowerCase() === cleanCat
+        );
+        return NextResponse.json(matches, { headers: noStore });
       }
       return NextResponse.json({ error: 'Missing slug or category' }, { status: 400, headers: noStore });
     } catch (e) {

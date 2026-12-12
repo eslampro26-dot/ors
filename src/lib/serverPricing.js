@@ -3,9 +3,9 @@
 // Replicates the checkout pricing formula against canonical catalog data
 // (trip/package documents + settings), so client-supplied amounts are never trusted.
 
-import { getAllTrips, getAllPackages, getSettings } from '@/lib/db.admin';
+import { getTripById, getPackageById, getSettings } from '@/lib/db.admin';
 import { getTripTiers } from '@/lib/data';
-import { calculateEgpSettlement, EUR_TO_EGP_RATE } from '@/lib/currency';
+import { calculateEgpSettlement } from '@/lib/currency';
 
 const toNum = (v) => {
   const n = Number(v);
@@ -40,10 +40,9 @@ function computeExtrasTotal(extrasDetails, addons, travelers) {
   for (const detail of extrasDetails) {
     const addon = addons.find(a => String(a.id) === String(detail?.id));
     if (!addon) continue; // unknown addon ids contribute nothing — cannot inflate price
-    // Add-on prices are stored in EGP; the booking total is EUR, so convert
-    // at the fixed site rate (same rate the client checkout uses).
-    const rateEgp = toNum(addon.price);
-    const rate = rateEgp / EUR_TO_EGP_RATE;
+    // Add-on prices are stored in euros - the number the admin typed is what
+    // the customer pays. No conversion.
+    const rate = toNum(addon.price);
     total += isPerPersonAddon(addon) ? rate * travelers : rate;
   }
   return total;
@@ -57,12 +56,13 @@ async function resolveItem(itemId) {
   const idStr = String(itemId || '');
   if (!idStr) return { item: null, collection: null };
 
-  const [trips, packages] = await Promise.all([getAllTrips(), getAllPackages()]);
-
-  const trip = trips.find(t => String(t.id) === idStr);
+  // Read the one item that was asked for. The old version read the whole trips
+  // and packages collections on every quote, which is what drained the daily
+  // read quota; the resolved document is the same one, so pricing is unchanged.
+  const trip = await getTripById(idStr);
   if (trip) return { item: trip, collection: 'trips' };
 
-  const pkg = packages.find(p => String(p.id) === idStr || String(p.firestoreDocId) === idStr);
+  const pkg = await getPackageById(idStr);
   if (pkg) return { item: pkg, collection: 'packages' };
 
   return { item: null, collection: null };

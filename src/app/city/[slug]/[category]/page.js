@@ -1,5 +1,5 @@
 import { cities } from '@/lib/data';
-import { getTrips } from '@/lib/db.admin';
+import { getTripsCached } from '@/lib/data-cache';
 import { notFound } from 'next/navigation';
 import CategoryPageClient from './CategoryPageClient';
 
@@ -23,9 +23,18 @@ export default async function CategoryPage({ params }) {
 
   let initialTrips = null;
   try {
-    const trips = mergedFrom
-      ? (await Promise.all(mergedFrom.map(cat => getTrips(slug, cat)))).flat()
-      : await getTrips(slug, category);
+    // One shared, tagged catalogue read instead of a whole-collection Firestore
+    // read per request. Same filter the old getTrips(slug, category) applied:
+    // live, not deleted, same city, same category (two categories for the
+    // merged restaurants & cafes section).
+    const allTrips = await getTripsCached();
+    const wanted = mergedFrom || [String(category).toLowerCase()];
+    const cleanSlug = String(slug).toLowerCase();
+    const trips = (allTrips || []).filter(t =>
+      t && !t.deleted &&
+      String(t.slug || '').toLowerCase() === cleanSlug &&
+      wanted.includes(String(t.category || '').toLowerCase())
+    );
     // Never ship base64 data: URIs through the RSC payload — same rule as /api/trips.
     initialTrips = (trips || []).map(t => {
       const out = { ...t };
