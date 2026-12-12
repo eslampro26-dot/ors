@@ -1,7 +1,6 @@
 import { cities, internalPackages } from '@/lib/data';
 import { getTripsCached, getPackagesCached } from '@/lib/data-cache';
 import { tripPath } from '@/lib/trip-url';
-import { packagePath } from '@/lib/package-url';
 import { BLOG_ARTICLES } from '@/lib/blog-articles';
 import { cityArticles } from '@/lib/cityArticles';
 
@@ -110,18 +109,6 @@ export default async function sitemap() {
   );
   internalPackages.forEach((pkg) => {
     if (pkg.id && packageIdsWithItems.has(String(pkg.id))) addPage(`/packages/${pkg.id}`, 0.9);
-  });
-
-  // 5b. One URL per package created in the admin panel: those are products with
-  // their own page. A package that is only a copy of a trip is served by that
-  // trip's page, and an empty package renders the not-found body, so neither is
-  // advertised here.
-  (packageDocs || []).forEach((p) => {
-    if (!p || p.deleted) return;
-    if (p.seededFromTrip || p.tripId || p.sourceTripId) return;
-    const pkgId = String(p.pkgId || '');
-    if (!pkgId || !internalPackages.some((ip) => ip.id === pkgId)) return;
-    addPage(packagePath(pkgId, p), 0.8);
   });
 
   // 6. Live trips and category pages that actually have offers

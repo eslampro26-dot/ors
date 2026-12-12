@@ -1533,10 +1533,7 @@ function CheckoutContent() {
     const infantPriceParam = Number(rec.infantPrice) || 0;
 
     const isBank = paymentTypeParam === 'bank_transfer';
-    // A Pay Later booking is stored as paymentType 'cash', not 'onsite'. Treat
-    // both as pay-on-arrival: the customer has paid nothing yet, so the invoice
-    // must never say the payment was confirmed.
-    const isOnsite = paymentTypeParam === 'onsite' || paymentTypeParam === 'cash';
+    const isOnsite = paymentTypeParam === 'onsite';
     
     return (
       <main style={{ minHeight: '100vh', paddingBottom: '5rem', background: 'transparent' }}>
@@ -1726,7 +1723,7 @@ function CheckoutContent() {
                 </p>
                 {pickupParam && <p style={{ margin: '0 0 0.3rem 0', fontSize: '0.9rem', color: '#475569' }}>📍 {locale === 'ar' ? 'نقطة الالتقاط' : 'Pickup'}: {pickupParam}</p>}
                 <p style={{ margin: '0 0 0.3rem 0', fontSize: '0.9rem', color: (isBank || isOnsite) ? '#f59e0b' : '#10b981', fontWeight: 'bold' }}>
-                  {locale === 'ar' ? 'طريقة الدفع' : 'Gateway'}: {isBank ? (locale === 'ar' ? 'تحويل بنكي' : 'Bank Transfer') : (isOnsite ? (locale === 'ar' ? 'دفع عند الوصول' : 'Cash on Arrival') : (paymentTypeParam === 'card' ? 'Dafah Credit Card' : paymentTypeParam.toUpperCase()))}
+                  {locale === 'ar' ? 'طريقة الدفع' : 'Gateway'}: {isBank ? (locale === 'ar' ? 'تحويل بنكي' : 'Bank Transfer') : (isOnsite ? (locale === 'ar' ? 'دفع عند الوصول' : 'Cash on Site') : (paymentTypeParam === 'card' ? 'Dafah Credit Card' : paymentTypeParam.toUpperCase()))}
                 </p>
                 {promoParam && <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>🤝 {locale === 'ar' ? 'كود الوكيل' : 'Agent Code'}: <strong style={{ color: '#0f172a' }}>{promoParam.toUpperCase()}</strong></p>}
               </div>
