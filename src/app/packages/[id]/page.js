@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Navbar from '@/components/navigation/Navbar';
 import { internalPackages, getLocalizedPackage, cities } from '@/lib/data';
-import { getAllTripsOrThrow, getPackagesOrThrow } from '@/lib/db.admin';
+import { getPackagesCached, getTripsCached } from '@/lib/data-cache';
 import { tripPath } from '@/lib/trip-url';
 import { cleanTitle } from '@/lib/text';
 import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
@@ -60,19 +60,21 @@ function countLabel(items) {
 }
 
 async function loadPackageItems(id) {
-  // A quota outage must not empty these pages, but a healthy read that returns
-  // nothing must not be replaced by the snapshot either: that is how a stale
-  // copy of a package used to appear in place of the real one. So the snapshot
-  // is only used for a read that actually failed.
-  const [liveItemsRes, liveTripsRes] = await Promise.allSettled([getPackagesOrThrow(id), getAllTripsOrThrow()]);
-  const liveItems = liveItemsRes.status === 'fulfilled' ? liveItemsRes.value : null;
-  const liveTrips = liveTripsRes.status === 'fulfilled' ? liveTripsRes.value : null;
-  if (liveItemsRes.status === 'rejected') console.error('[packages] package read failed, using snapshot:', liveItemsRes.reason?.message);
-  if (liveTripsRes.status === 'rejected') console.error('[packages] trip read failed, using snapshot:', liveTripsRes.reason?.message);
-  const packageItems = Array.isArray(liveItems)
-    ? liveItems
+  // Read the catalogue through the same tagged cache as the city pages. Reading
+  // the two whole collections on every request is what drained the Firestore
+  // quota, and when the read fails this page used to show the deployment
+  // snapshot in place of the live package. The snapshot is now only used when
+  // the cached read itself fails.
+  const [pkgsRes, tripsRes] = await Promise.allSettled([getPackagesCached(), getTripsCached()]);
+  if (pkgsRes.status === 'rejected') console.error('[packages] package read failed, using snapshot:', pkgsRes.reason?.message);
+  if (tripsRes.status === 'rejected') console.error('[packages] trip read failed, using snapshot:', tripsRes.reason?.message);
+  const allPackages = pkgsRes.status === 'fulfilled' ? pkgsRes.value : null;
+  const packageItems = Array.isArray(allPackages)
+    ? allPackages.filter((p) => p && !p.deleted && String(p.pkgId || '') === String(id))
     : (catalogueSnapshot.packages || []).filter((p) => String(p.pkgId || '') === String(id));
-  const trips = Array.isArray(liveTrips) ? liveTrips : (catalogueSnapshot.trips || []);
+  const trips = tripsRes.status === 'fulfilled' && Array.isArray(tripsRes.value)
+    ? tripsRes.value
+    : (catalogueSnapshot.trips || []);
   const byId = new Map();
   trips.forEach((t) => { if (t && t.id) byId.set(String(t.id), t); });
 
