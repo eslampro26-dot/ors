@@ -229,9 +229,10 @@ export default function Navbar() {
               }
             }}
             className={`${styles.navLink} ${styles.installBtn}`}
+            aria-label="Install App"
           >
             <span>📲</span>
-            <span>{locale === 'ar' ? 'تثبيت التطبيق' : 'Install App'}</span>
+            <span className={styles.installLabel}>{locale === 'ar' ? 'تثبيت التطبيق' : 'Install App'}</span>
           </button>
           )}
         </div>

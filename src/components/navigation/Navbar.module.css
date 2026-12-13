@@ -34,11 +34,11 @@
   max-width: var(--container-wide);
   width: 100%;
   margin: 0 auto;
-  padding: 0 var(--space-xl);
+  padding: 0 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-sm);
+  gap: 6px;
 }
 
 /* Logo */
@@ -67,7 +67,7 @@
 
 .logoTextString {
   font-family: var(--font-title);
-  font-size: 1.3rem;
+  font-size: 1.15rem;
   font-weight: 700;
   letter-spacing: 2px;
   transition: color 0.4s ease;
@@ -93,9 +93,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 9px 10px;
+  padding: 9px 7px;
   border-radius: var(--radius-full);
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-weight: 600;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   white-space: nowrap;
@@ -375,24 +375,12 @@
 }
 
 /* ======================== RESPONSIVE ======================== */
-@media (max-width: 1400px) {
-  .navContainer {
-    gap: 6px;
-    padding: 0 16px;
-  }
-
-  .navLinks {
-    gap: 0;
-  }
-
-  .navLink {
-    padding: 9px 7px;
-    font-size: 0.76rem;
-  }
-
-  .logoTextString {
-    font-size: 1.15rem;
-    letter-spacing: 1px;
+/* The install button keeps its icon only once the longest labels (German,
+   Russian) would otherwise push the right-hand actions off the edge: the
+   button itself stays, with its accessible name. */
+@media (max-width: 1360px) {
+  .installLabel {
+    display: none;
   }
 }
 
