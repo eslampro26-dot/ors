@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { reportFetchOutcome } from '@/lib/dataStatus';
-import { internalPackages, getLocalizedPackage, getTripTiers, translateDuration, cities } from '@/lib/data';
+import { internalPackages, getLocalizedPackage, getLocalizedCity, getTripTiers, translateDuration, cities } from '@/lib/data';
 import Link from 'next/link';
 import Navbar from '@/components/navigation/Navbar';
 import { notFound } from 'next/navigation';
@@ -244,7 +244,7 @@ export default function HotelFlow({ id }) {
                   <option value="all" style={{ background: '#0a0e1a' }}>{isRtl ? '🌟 جميع المدن والمنتجعات' : '🌟 All Cities & Resorts'}</option>
                   {cities.map(c => (
                     <option key={c.id} value={c.id} style={{ background: '#0a0e1a' }}>
-                      {c.nameAr || c.name} ({c.name})
+                      {getLocalizedCity(c, locale).name}
                     </option>
                   ))}
                 </select>
@@ -472,7 +472,7 @@ export default function HotelFlow({ id }) {
                     <div style={{ position: 'relative', width: '100%', height: '240px', borderRadius: '12px', overflow: 'hidden' }}>
                       <img
                         src={item.image || (item.images && item.images[0]) || '/egypt_bg.jpg'}
-                        alt={item.titleAr || item.titleEn}
+                        alt={item.titleEn || item.titleAr || 'Hotel'}
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
                       {discountPercent > 0 && (
@@ -549,9 +549,11 @@ export default function HotelFlow({ id }) {
                         <h3 style={{ fontSize: '1.4rem', color: 'var(--text-primary)', fontWeight: '800', margin: 0 }}>
                           <TranslatedText text={item.titleEn || item.titleAr} />
                         </h3>
-                        <span style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>
-                          ({isRtl ? item.titleEn : item.titleAr})
-                        </span>
+                        {isRtl && item.titleAr && item.titleAr !== item.titleEn && (
+                          <span style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>
+                            ({item.titleAr})
+                          </span>
+                        )}
                       </div>
                       {item.hotelAddress && (
                         <p style={{ margin: '4px 0 0 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>

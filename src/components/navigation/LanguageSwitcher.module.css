@@ -56,11 +56,15 @@
 }
 
 /* ===== Dropdown Panel ===== */
+/* Anchored to the right edge of the trigger: the switcher is the right-most
+   control in the header, so a centred 280px menu ran past the viewport edge on
+   desktop. */
 .dropdown {
   position: absolute;
   top: calc(100% + 10px);
-  left: 50%;
-  transform: translateX(-50%) translateY(-8px);
+  right: 0;
+  left: auto;
+  transform: translateY(-8px);
   min-width: 280px;
   background: var(--bg-glass-strong);
   backdrop-filter: blur(24px);
@@ -89,7 +93,7 @@
   opacity: 1;
   visibility: visible;
   pointer-events: all;
-  transform: translateX(-50%) translateY(0);
+  transform: translateY(0);
 }
 
 .dropdownHeader {

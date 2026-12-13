@@ -7,14 +7,23 @@ import { SUPPORTED_LOCALES } from '@/lib/i18n';
 const LanguageContext = createContext(null);
 
 /**
- * Detects the best locale for the user on first visit.
- * Priority: saved localStorage → saved cookie → URL path segment → browser language → 'en'
- * Modified to prioritize user's explicit choice over automatic detection
+ * Detects the locale for the user on first visit.
+ * Only a language the visitor picked themselves is restored; otherwise English.
  */
 function detectInitialLocale() {
-  // English only on the web. The site used to follow localStorage, a NEXT_LOCALE
-  // cookie, the URL or the browser language, so an Arabic browser landed on an
-  // Arabic site with no way back except a legal page.
+  if (typeof window === 'undefined') return 'en';
+
+  // Only a language the visitor picked themselves is restored. The site does
+  // not follow the browser language or the URL, so nobody lands in a language
+  // they never chose. Arabic is not in SUPPORTED_LOCALES, so a legacy 'ar'
+  // value can never bring an Arabic site back.
+  const savedLocale = localStorage.getItem('orluxus_locale');
+  if (savedLocale && SUPPORTED_LOCALES.includes(savedLocale)) {
+    return savedLocale;
+  }
+  if (savedLocale) {
+    localStorage.removeItem('orluxus_locale');
+  }
   return 'en';
 }
 
@@ -38,12 +47,14 @@ export function LanguageProvider({ children }) {
   }, []);
 
   const setLocale = (newLocale) => {
-    // English only: nothing else is applied, and nothing is persisted.
-    if (newLocale !== 'en') return;
-    setLocaleState('en');
-    document.documentElement.lang = 'en';
+    if (!SUPPORTED_LOCALES.includes(newLocale)) return;
+
+    setLocaleState(newLocale);
+    localStorage.setItem('orluxus_locale', newLocale);
+
+    document.documentElement.lang = newLocale;
     document.documentElement.dir = 'ltr';
-    document.documentElement.dataset.locale = 'en';
+    document.documentElement.dataset.locale = newLocale;
     document.body.style.fontFamily = 'var(--font-en)';
     document.body.style.direction = 'ltr';
   };

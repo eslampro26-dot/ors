@@ -25,6 +25,11 @@
   box-shadow: var(--shadow-md), inset 0 -1px 0 rgba(212, 175, 55, 0.12);
 }
 
+/* The container is capped at --container-wide (1440px), so the full-size
+   spacing of ten nav links plus the logo plus the right-hand actions (about
+   1720px) can never fit: above the 1400px tier it pushed the actions — the
+   language switcher, My Booking, the menu button — off the right edge. The
+   spacing below is the compressed one the site already used under 1366px. */
 .navContainer {
   max-width: var(--container-wide);
   width: 100%;
@@ -33,7 +38,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-lg);
+  gap: var(--space-sm);
 }
 
 /* Logo */
@@ -54,7 +59,7 @@
 }
 
 .logoImage {
-  height: 36px;
+  height: 32px;
   width: auto;
   max-width: 200px;
   object-fit: contain;
@@ -62,7 +67,7 @@
 
 .logoTextString {
   font-family: var(--font-title);
-  font-size: 1.5rem;
+  font-size: 1.3rem;
   font-weight: 700;
   letter-spacing: 2px;
   transition: color 0.4s ease;
@@ -80,7 +85,7 @@
 .navLinks {
   display: flex;
   align-items: center;
-  gap: var(--space-xs);
+  gap: 2px;
 }
 
 .navLink {
@@ -88,9 +93,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 16px;
+  padding: 9px 10px;
   border-radius: var(--radius-full);
-  font-size: var(--font-size-sm);
+  font-size: 0.8rem;
   font-weight: 600;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   white-space: nowrap;
@@ -370,29 +375,24 @@
 }
 
 /* ======================== RESPONSIVE ======================== */
-/* Laptops / small desktops: compress nav spacing so the language
-   switcher and actions never get pushed off-screen (fixes ~1280px overflow) */
-@media (max-width: 1366px) {
+@media (max-width: 1400px) {
   .navContainer {
-    gap: var(--space-sm);
+    gap: 6px;
+    padding: 0 16px;
   }
 
   .navLinks {
-    gap: 2px;
+    gap: 0;
   }
 
   .navLink {
-    padding: 9px 10px;
-    font-size: 0.8rem;
-    gap: 4px;
-  }
-
-  .logoImage {
-    height: 32px;
+    padding: 9px 7px;
+    font-size: 0.76rem;
   }
 
   .logoTextString {
-    font-size: 1.3rem;
+    font-size: 1.15rem;
+    letter-spacing: 1px;
   }
 }
 

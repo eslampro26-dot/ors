@@ -52,7 +52,11 @@ export async function GET(request) {
     // read-back that silently reverted the edit. If the authoritative read is
     // unavailable the panel is told so.
     const packages = await getPackagesCached();
-    const filtered = (packages || []).filter(p => String(p.pkgId) === String(pkgId) && !p.deleted);
+    // A copy seeded out of a city trip is a city service, not a package; the
+    // panel must not count it as one.
+    const filtered = (packages || []).filter(
+      p => String(p.pkgId) === String(pkgId) && !p.deleted && !p.seededFromTrip
+    );
     return NextResponse.json(filtered, {
       headers: { 'Cache-Control': 'private, no-store, max-age=0' },
     });

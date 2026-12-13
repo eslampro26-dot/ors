@@ -47,8 +47,11 @@ export async function GET(request) {
     if (stale) publicHeaders['X-Data-Stale'] = '1';
     // An empty type is a valid state (nothing published yet) — 200 with an
     // empty list. A read failure is not: it returns 503 from the catch below.
+    // seededFromTrip marks a document scripts/seed-packages.mjs copied out of a
+    // city trip. Those are city services, not packages: the package pages and
+    // the sitemap already skip them, so the API must not hand them out either.
     const filtered = packages
-      .filter(p => String(p.pkgId) === String(pkgId) && !p.deleted)
+      .filter(p => String(p.pkgId) === String(pkgId) && !p.deleted && !p.seededFromTrip)
       .map(stripInternalFields);
     return NextResponse.json(filtered, { headers: publicHeaders });
   } catch (e) {
