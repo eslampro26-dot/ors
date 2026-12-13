@@ -138,6 +138,10 @@ export async function POST(request) {
     // finalAmount is always computed here in EUR. The 14% hotel-tax variant is
     // applied for verified hotel bookings; the client figure is never trusted.
     const finalAmount = isHotel ? hotelVariant : afterDiscount;
+    // The tax actually applied to this booking, in EUR: what the customer pays
+    // minus the after-discount subtotal. Stored on the booking so the commission
+    // base is read, never reconstructed.
+    const taxAmount = isHotel ? round2(finalAmount - afterDiscount) : 0;
 
     // Reject in either direction so the shown total and the persisted total agree.
     const clientTotalEur = toNonNeg(body.clientTotalEur);
@@ -189,6 +193,9 @@ export async function POST(request) {
     clean.originalAmount = originalAmount;
     clean.discountAmount = discountAmount;
     clean.finalAmount = finalAmount;
+    clean.taxAmount = taxAmount;
+    clean.taxRate = isHotel ? 0.14 : 0;
+    clean.taxSource = 'checkout';
     clean.promoCode = promoCode || '';
     clean.agentId = agentId;
     clean.agentName = agentName || '';

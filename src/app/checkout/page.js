@@ -3274,8 +3274,14 @@ function CheckoutContent() {
                 {formErrors.email && <span style={{ color: '#f87171', fontSize: '0.8rem' }}>{formErrors.email}</span>}
               </div>
 
-              {/* Phone & WhatsApp Grid */}
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
+              {/* Phone & WhatsApp Grid.
+                  A wrapping flex row left the second cell of each row empty at
+                  the form's width, which is the dead space between these fields:
+                  it wrapped to two rows of 82px inside a 570px column. A grid
+                  with an auto-fit minimum keeps them side by side while there is
+                  room and stacks them with no empty cell when there is not.
+                  Same fields, same order. */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
                 {/* Phone */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: '1 1 200px' }}>
                   <label style={{ fontWeight: '600', color: 'var(--text-primary)', fontSize: '0.9rem' }}>{translate('phoneLabel')}</label>

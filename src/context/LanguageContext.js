@@ -6,6 +6,20 @@ import { SUPPORTED_LOCALES } from '@/lib/i18n';
 
 const LanguageContext = createContext(null);
 
+// The same choice is also kept in a cookie so server-rendered pages (trip and
+// package pages) can read it: they never see localStorage. Writing it here, and
+// once on mount, also migrates an existing localStorage choice into the cookie
+// so nobody's language resets.
+const LOCALE_COOKIE = 'orluxus_locale';
+
+function writeLocaleCookie(locale) {
+  try {
+    document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+  } catch (e) {
+    // A blocked cookie must not break the client-side language switch.
+  }
+}
+
 /**
  * Detects the locale for the user on first visit.
  * Only a language the visitor picked themselves is restored; otherwise English.
@@ -38,6 +52,7 @@ export function LanguageProvider({ children }) {
     }
 
     const currentLoc = detected || 'en';
+    writeLocaleCookie(currentLoc);
     // Apply HTML attributes immediately
     const direction = ['ar'].includes(currentLoc) ? 'rtl' : 'ltr';
     document.documentElement.lang = currentLoc;
@@ -51,6 +66,7 @@ export function LanguageProvider({ children }) {
 
     setLocaleState(newLocale);
     localStorage.setItem('orluxus_locale', newLocale);
+    writeLocaleCookie(newLocale);
 
     document.documentElement.lang = newLocale;
     document.documentElement.dir = 'ltr';

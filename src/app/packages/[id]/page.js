@@ -1,13 +1,15 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Navbar from '@/components/navigation/Navbar';
-import { internalPackages, getLocalizedPackage, cities } from '@/lib/data';
+import { internalPackages, getLocalizedPackage, cities, translateDuration } from '@/lib/data';
 import { getPackagesCached } from '@/lib/data-cache';
 import { slugifyTitle } from '@/lib/trip-url';
 import { cleanTitle } from '@/lib/text';
 import { offerPriceOf } from '@/lib/offers';
 import { resolvedPackagePrice, packagePriceSource } from '@/lib/rooms';
 import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
+import { getServerLocale, localizedField } from '@/lib/serverLocale';
+import { detailLabel, countLabel } from '@/lib/detailLabels';
 import HotelFlow from './HotelFlow';
 
 export const dynamic = 'force-dynamic';
@@ -36,10 +38,6 @@ function priceOf(item) {
   return null;
 }
 
-function durationOf(item) {
-  return cleanTitle(item.duration || item.durationEn || '');
-}
-
 function imageOf(item) {
   const raw = item.image || (Array.isArray(item.images) ? item.images[0] : '') || '';
   // Legacy documents still hold base64 images; those never reach the page.
@@ -58,8 +56,9 @@ function cityNameOf(items) {
   return city ? cleanTitle(city.nameEn) : '';
 }
 
-function countLabel(items) {
-  return `${items.length} ${items.length === 1 ? 'package' : 'packages'}`;
+/** The package set's own name in the visitor's language, from the stored fields. */
+function packageName(pkg, locale) {
+  return cleanTitle(localizedField(pkg, 'name', locale) || getLocalizedPackage(pkg, locale).name || '');
 }
 
 async function loadPackageItems(id) {
@@ -83,19 +82,21 @@ async function loadPackageItems(id) {
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
+  const locale = await getServerLocale();
+  const t = (key, values) => detailLabel(locale, key, values);
   const pkg = internalPackages.find((p) => p.id === id);
   if (!pkg) return { title: 'Not found | ORLUXUS' };
-  const locPkg = getLocalizedPackage(pkg, 'en');
   const items = await loadPackageItems(id);
-  const name = cleanTitle(locPkg.name || id);
+  const name = packageName(pkg, locale) || cleanTitle(id);
   const cityName = cityNameOf(items);
   const isEmptyMeta = items.length === 0;
+  const count = countLabel(locale, items.length, 'package');
   const title = isEmptyMeta
     ? `${name} | ORLUXUS`
-    : `${name}${cityName ? ` in ${cityName}` : ''}: ${countLabel(items)} | ORLUXUS`;
+    : `${name}${cityName ? ` in ${cityName}` : ''}: ${count} | ORLUXUS`;
   const description = isEmptyMeta
-    ? `${name}, curated by ORLUXUS.`
-    : `${name}: ${countLabel(items)}${cityName ? ` in ${cityName}` : ''}, each with its own price, duration and what is included.`;
+    ? `${name}, ${t('curatedBy')}.`
+    : `${name}: ${t(cityName ? 'summaryCity' : 'summary', { count, city: cityName, eachWith: t('eachWith') })}`;
   const canonical = `${SITE_URL}/packages/${id}`;
   return {
     title,
@@ -110,6 +111,8 @@ export async function generateMetadata({ params }) {
 
 export default async function PackagePage({ params }) {
   const { id } = await params;
+  const locale = await getServerLocale();
+  const t = (key, values) => detailLabel(locale, key, values);
   const pkg = internalPackages.find((p) => p.id === id);
   if (!pkg) notFound();
 
@@ -119,8 +122,7 @@ export default async function PackagePage({ params }) {
 
   const items = await loadPackageItems(id);
 
-  const locPkg = getLocalizedPackage(pkg, 'en');
-  const name = cleanTitle(locPkg.name || id);
+  const name = packageName(pkg, locale) || cleanTitle(id);
   const cityName = cityNameOf(items);
   const isEmpty = items.length === 0;
 
@@ -142,23 +144,23 @@ export default async function PackagePage({ params }) {
       <header style={{ paddingTop: 'calc(var(--nav-height) + 3rem)', paddingBottom: '2rem' }}>
         <div className="container">
           <nav aria-label="Breadcrumb" style={{ fontSize: '0.85rem', marginBottom: '1.25rem', color: 'var(--text-tertiary)' }}>
-            <Link href="/">Home</Link>
+            <Link href="/">{t('home')}</Link>
             <span> / </span>
             {/* There is no /packages index page; a link here 404s. */}
-            <span>Packages</span>
+            <span>{t('packages')}</span>
             <span> / </span>
             <span style={{ color: 'var(--text-secondary)' }}>{name}</span>
           </nav>
           <span style={{ color: 'var(--gold-600)', fontWeight: 700, letterSpacing: '2px', textTransform: 'uppercase', fontSize: '0.72rem' }}>
-            {cityName ? `Curated by ORLUXUS in ${cityName}` : 'Curated by ORLUXUS'}
+            {cityName ? t('curatedByIn', { city: cityName }) : t('curatedBy')}
           </span>
           <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.9rem, 4vw, 2.8rem)', margin: '0.5rem 0 0.75rem', color: 'var(--text-primary)' }}>
             {name}
           </h1>
           <p style={{ color: 'var(--text-secondary)', maxWidth: '720px', lineHeight: 1.7, margin: 0 }}>
             {isEmpty
-              ? 'Nothing is listed in this package yet.'
-              : `${countLabel(items)}${cityName ? ` in ${cityName}` : ''}, each with its own price, duration and inclusions.`}
+              ? t('nothingListed')
+              : t(cityName ? 'summaryCity' : 'summary', { count: countLabel(locale, items.length, 'package'), city: cityName, eachWith: t('eachWith') })}
           </p>
         </div>
       </header>
@@ -168,9 +170,10 @@ export default async function PackagePage({ params }) {
           {items.map((item) => {
             const source = item.pkg;
             const price = priceOf(source);
-            const duration = durationOf(source);
+            const duration = translateDuration(source, locale);
             const image = imageOf(source);
-            const title = cleanTitle(source.titleEn || source.title || '');
+            const title = cleanTitle(localizedField(source, 'title', locale) || source.titleEn || source.title || '');
+            const cardText = localizedField(source, 'description', locale) || descriptionOf(source);
             const body = (
               <>
                 <div style={{ position: 'relative', width: '100%', aspectRatio: '4 / 3', background: 'var(--bg-tertiary)' }}>
@@ -184,9 +187,9 @@ export default async function PackagePage({ params }) {
                   <span style={{ fontFamily: 'var(--font-title)', fontSize: '1.02rem', lineHeight: 1.3, fontWeight: 700, color: 'var(--text-primary)' }}>
                     {title}
                   </span>
-                  {descriptionOf(source) ? (
+                  {cardText ? (
                     <span style={{ fontSize: '0.85rem', lineHeight: 1.5, color: 'var(--text-secondary)' }}>
-                      {descriptionOf(source).slice(0, 220)}{descriptionOf(source).length > 220 ? '…' : ''}
+                      {cardText.slice(0, 220)}{cardText.length > 220 ? '…' : ''}
                     </span>
                   ) : null}
                   {source.isHotel && source.hotelAddress ? (
@@ -198,8 +201,8 @@ export default async function PackagePage({ params }) {
                     <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
                       {source.hotelRooms.slice(0, 4).map((room, roomIndex) => (
                         <li key={`${item.id}-room-${roomIndex}`} style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
-                          {cleanTitle(room.nameEn || room.nameAr || 'Room')}
-                          {Number(room.priceDouble) > 0 ? ` · €${Number(room.priceDouble)} / night` : ''}
+                          {cleanTitle(localizedField(room, 'name', locale) || room.nameEn || room.nameAr || t('room'))}
+                          {Number(room.priceDouble) > 0 ? ` · €${Number(room.priceDouble)} ${t('perNightShort')}` : ''}
                         </li>
                       ))}
                     </ul>
@@ -212,13 +215,13 @@ export default async function PackagePage({ params }) {
                     const fromRooms = !price && packagePriceSource(source) === 'rooms';
                     return (
                       <span style={{ marginTop: 'auto', paddingTop: '6px', color: 'var(--emerald-600)', fontWeight: 800, fontSize: '1.05rem' }}>
-                        {fromRooms ? `from €${resolved}` : `€${resolved}`}
+                        {fromRooms ? t('fromPrice', { price: resolved }) : `€${resolved}`}
                       </span>
                     );
                   })()}
                   {offerPriceOf(source, price) !== null ? (
                     <span style={{ alignSelf: 'flex-start', padding: '1px 8px', borderRadius: '999px', background: 'rgba(201,162,39,0.14)', border: '1px solid rgba(201,162,39,0.45)', color: 'var(--gold-600)', fontSize: '0.72rem', fontWeight: 700 }}>
-                      {`Offer €${offerPriceOf(source, price)}`}
+                      {t('offerBadge', { price: offerPriceOf(source, price) })}
                     </span>
                   ) : null}
 
@@ -237,7 +240,7 @@ export default async function PackagePage({ params }) {
                       borderRadius: '8px',
                     }}
                   >
-                    {'\u{1F50D}'} View Details
+                    {'\u{1F50D}'} {t('viewDetails')}
                   </span>
                 </div>
               </>

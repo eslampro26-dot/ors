@@ -1158,6 +1158,8 @@ async function freezeCommissionOnRef(bookingRef, booking) {
       serviceCommissionAmount: result.amount,
       commissionBaseAmount: result.base,
       commissionBaseKind: result.baseKind,
+      commissionTaxAmount: result.taxAmount,
+      commissionBaseSource: result.baseSource,
       commissionServiceId: result.serviceId,
       agentTierAtConfirmation: result.agentTier,
       commissionRateSource: result.rateSource,

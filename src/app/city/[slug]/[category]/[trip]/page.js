@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { cities, getCategoryName, getTripTiers } from '@/lib/data';
+import { cities, getCategoryName, getTripTiers, translateDuration } from '@/lib/data';
 import { getTripsCached } from '@/lib/data-cache';
 import { findTripBySlug, tripPath } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
 import { cleanTitle, tripTierExcerpt } from '@/lib/text';
 import { offerPriceOf } from '@/lib/offers';
+import { getServerLocale, localizedField } from '@/lib/serverLocale';
+import { detailLabel } from '@/lib/detailLabels';
 
 // Places, not products: no price, no offer, no booking handoff.
 const VENUE_CATEGORIES = new Set(['restaurants', 'cafes']);
@@ -84,14 +86,18 @@ export default async function TripPage({ params, searchParams }) {
   const { trip, trips } = await loadTrip(slug, category, tripSlugParam);
   if (!trip) notFound();
 
+  // The visitor's language, read from the cookie the switcher writes: a server
+  // component cannot see the client's language context.
+  const locale = await getServerLocale();
+  const t = (key, params) => detailLabel(locale, key, params);
   const cityName = city.nameEn;
-  const categoryName = getCategoryName(category, 'en');
-  const title = cleanTitle(trip.titleEn || trip.title || 'Trip');
+  const categoryName = getCategoryName(category, locale);
+  const title = cleanTitle(localizedField(trip, 'title', locale) || trip.titleEn || trip.title || 'Trip');
   const isVenue = VENUE_CATEGORIES.has(String(category || '').toLowerCase());
   const tiers = getTripTiers(trip);
   const selectedTier = (await searchParams)?.tier;
   const tier = tiers.find((choice) => choice.id === selectedTier) || tiers[0];
-  const tierName = tier?.names?.en || 'Standard';
+  const tierName = tier?.names?.[locale] || tier?.names?.en || 'Standard';
   // The price shown is the price charged: the tier price. A stored displayPrice
   // is not a charge, so it is shown next to that price as the offer, never in
   // its place.
@@ -99,8 +105,8 @@ export default async function TripPage({ params, searchParams }) {
   // A venue has no price to show: the stored 1 is a placeholder.
   const price = isVenue ? 0 : tierPrice;
   const offerPrice = isVenue ? null : offerPriceOf(trip, tierPrice);
-  const duration = trip.duration || '';
-  const description = trip.tripDescriptionEn || '';
+  const duration = translateDuration(trip, locale) || trip.duration || '';
+  const description = localizedField(trip, 'tripDescription', locale) || trip.tripDescriptionEn || '';
   const meetingPoint = trip.locationUrl || '';
   const extras = Array.isArray(trip.specialRequests) ? trip.specialRequests : [];
   // Largest rendition first. `trip.image` is the 600px card variant; the gallery
@@ -118,28 +124,13 @@ export default async function TripPage({ params, searchParams }) {
 
   const faqs = [];
   if (duration) {
-    faqs.push({
-      q: `How long does ${title} take?`,
-      a: `It runs for ${duration}. Pickup and drop-off are confirmed with you before you pay.`,
-    });
+    faqs.push({ q: t('faqDurationQ', { title }), a: t('faqDurationA', { duration }) });
   }
   if (price > 0) {
-    faqs.push({
-      q: `How much does ${title} cost?`,
-      a: `The ${tierName.toLowerCase()} price is €${price} per person. Child and infant prices, where the operator offers them, are shown at checkout before payment.`,
-    });
+    faqs.push({ q: t('faqPriceQ', { title }), a: t('standardPrice', { tier: tierName, price }) });
   }
   if (meetingPoint) {
-    faqs.push({
-      q: `Where does ${title} start?`,
-      a: `The meeting point is listed on this page with a map link. Tell us your hotel when you book and we confirm the pickup point.`,
-    });
-  }
-  if (extras.length > 0) {
-    faqs.push({
-      q: `Can I add extras to ${title}?`,
-      a: `Yes. Extras such as special requests can be selected during checkout, subject to the operator's availability on your date.`,
-    });
+    faqs.push({ q: t('faqMeetingQ', { title }), a: t('faqMeetingA') });
   }
 
   const checkoutParams = new URLSearchParams({
@@ -192,7 +183,7 @@ export default async function TripPage({ params, searchParams }) {
 
       <div className="container" style={{ paddingTop: 'calc(var(--nav-height) + 2.5rem)', paddingBottom: '4rem' }}>
         <nav aria-label="Breadcrumb" style={{ fontSize: '0.85rem', marginBottom: '1.5rem', opacity: 0.8 }}>
-          <Link href="/">Home</Link> / <Link href={`/city/${slug}`}>{cityName}</Link> /{' '}
+          <Link href="/">{t('home')}</Link> / <Link href={`/city/${slug}`}>{cityName}</Link> /{' '}
           <Link href={`/city/${slug}/${category}`}>{categoryName}</Link>
         </nav>
 
@@ -202,7 +193,7 @@ export default async function TripPage({ params, searchParams }) {
         <p style={{ fontSize: '1.05rem', marginBottom: '1.5rem', opacity: 0.9 }}>
           {cityName} · {categoryName}
           {duration ? ` · ${duration}` : ''}
-          {price > 0 ? ` · €${price} per person` : ''}
+          {price > 0 ? ` · €${price} ${t('perPerson')}` : ''}
         </p>
 
         {images[0] && (
@@ -212,53 +203,52 @@ export default async function TripPage({ params, searchParams }) {
 
         {description && (
           <section style={{ marginBottom: '1.75rem', maxWidth: '820px' }}>
-            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{isVenue ? 'About this place' : 'About this trip'}</h2>
+            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{isVenue ? t('aboutThisPlace') : t('aboutThisTrip')}</h2>
             <p style={{ lineHeight: 1.8 }}>{description}</p>
           </section>
         )}
 
         <section style={{ marginBottom: '1.75rem', maxWidth: '820px' }}>
-          <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{isVenue ? 'Good to know' : 'Price and what you get'}</h2>
+          <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{isVenue ? t('goodToKnow') : t('priceAndWhatYouGet')}</h2>
           {!isVenue && tiers.length > 1 && (
             <nav aria-label="Price tiers" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
               {tiers.map(choice => (
                 <Link key={choice.id} href={`?tier=${encodeURIComponent(choice.id)}`}
                   aria-current={choice.id === tier?.id ? 'true' : undefined}
                   className={choice.id === tier?.id ? 'btn btn-primary' : 'btn btn-secondary'}>
-                  {choice.names?.en || choice.id} · €{choice.price}
+                  {choice.names?.[locale] || choice.names?.en || choice.id} · €{choice.price}
                 </Link>
               ))}
             </nav>
           )}
           <ul style={{ lineHeight: 1.9, paddingLeft: '1.2rem' }}>
-            {price > 0 && <li>{tierName} price: €{price} per person</li>}
-            {offerPrice !== null && <li>Offer price: €{offerPrice} (the price you pay is the {tierName.toLowerCase()} price above)</li>}
-            {duration && <li>{isVenue ? 'Opening hours' : 'Duration'}: {duration}</li>}
-            {tier?.childPrice > 0 && <li>Child price: €{tier.childPrice}</li>}
-            {tier?.infantPrice > 0 && <li>Infant price: €{tier.infantPrice}</li>}
-            {extras.length > 0 && <li>Optional extras can be requested during checkout</li>}
+            {price > 0 && <li>{t('standardPrice', { tier: tierName, price })}</li>}
+            {offerPrice !== null && <li>{t('offerPrice', { price: offerPrice })}</li>}
+            {duration && <li>{t('duration')}: {duration}</li>}
+            {tier?.childPrice > 0 && <li>{t('childPrice', { price: tier.childPrice })}</li>}
+            {tier?.infantPrice > 0 && <li>{t('infantPrice', { price: tier.infantPrice })}</li>}
+            {extras.length > 0 && <li>{t('optionalExtras')}</li>}
           </ul>
         </section>
 
         {meetingPoint && (
           <section style={{ marginBottom: '1.75rem', maxWidth: '820px' }}>
-            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>Meeting point</h2>
+            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{t('meetingPoint')}</h2>
             <p style={{ lineHeight: 1.8 }}>
-              <a href={meetingPoint} target="_blank" rel="noopener noreferrer">Open the meeting point on the map</a>
-              {' '}— we confirm the pickup point with you after you book.
+              <a href={meetingPoint} target="_blank" rel="noopener noreferrer">{t('openMeetingPoint')}</a>
             </p>
           </section>
         )}
 
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '2.5rem' }}>
           {/* A venue has no price to charge, so it has no checkout handoff. */}
-          {!isVenue && <Link href={checkoutHref} className="btn btn-primary">Book this trip</Link>}
-          <Link href={`/city/${slug}/${category}`} className="btn btn-secondary">See all {categoryName.toLowerCase()} in {cityName}</Link>
+          {!isVenue && <Link href={checkoutHref} className="btn btn-primary">{t('bookThisTrip')}</Link>}
+          <Link href={`/city/${slug}/${category}`} className="btn btn-secondary">{t('seeAll', { category: categoryName, city: cityName })}</Link>
         </div>
 
         {faqs.length > 0 && (
           <section style={{ marginBottom: '2.5rem', maxWidth: '820px' }}>
-            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.8rem' }}>Questions people ask</h2>
+            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.8rem' }}>{t('questionsPeopleAsk')}</h2>
             {faqs.map((f) => (
               <div key={f.q} style={{ marginBottom: '1rem' }}>
                 <h3 style={{ fontSize: '1.05rem', marginBottom: '0.3rem' }}>{f.q}</h3>
@@ -270,11 +260,11 @@ export default async function TripPage({ params, searchParams }) {
 
         {related.length > 0 && (
           <section>
-            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.8rem' }}>More {categoryName.toLowerCase()} in {cityName}</h2>
+            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.8rem' }}>{t('moreIn', { category: categoryName, city: cityName })}</h2>
             <ul style={{ lineHeight: 2 }}>
               {related.map((t) => (
                 <li key={t.id}>
-                  <Link href={tripPath(t)}>{t.titleEn || t.title}</Link>
+                  <Link href={tripPath(t)}>{localizedField(t, 'title', locale) || t.titleEn || t.title}</Link>
                 </li>
               ))}
             </ul>

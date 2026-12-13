@@ -4,7 +4,8 @@
 // The rules the admin asked for:
 //   1. Each service carries its own commission rate (four rates, one per
 //      partner tier, stored on the trip/package document).
-//   2. The commission is calculated on the booking total after discount.
+//   2. The commission is calculated on the booking total after discount and
+//      without the tax the checkout charged.
 //   3. The rate is the one that applied when the booking was confirmed, so a
 //      later tier change or a price edit cannot rewrite a settled commission.
 //
@@ -60,24 +61,67 @@ export function resolveServiceForBooking(booking, services) {
   }) || null;
 }
 
-// Total after discount: what the customer actually owes. Promo discount is
-// already subtracted by the booking service; for hotels the stored final amount
-// also carries the 14% tax, which is reported back as baseKind so the panel can
-// say what the commission was calculated on.
+// The hotel tax the checkout adds, as a rate of the after-discount subtotal.
+// The booking route applies the same rule and stores the euro amount it charged.
+export const HOTEL_TAX_RATE = 0.14;
+
+/**
+ * The tax actually charged on a booking, and where that number came from.
+ * New bookings carry `taxAmount`, written by the booking route from the same
+ * quote the customer paid. A booking confirmed before that field existed is
+ * derived with the checkout's own rule (hotels only, 14% of the after-discount
+ * subtotal) and reported as derived, so the panel can say so instead of
+ * presenting a reconstructed figure as recorded.
+ * @returns {{amount:number, source:'stored'|'derived_from_checkout_rule'|'none'}}
+ */
+export function taxAmountOf(booking) {
+  if (!booking) return { amount: 0, source: 'none' };
+  const stored = Number(booking.taxAmount);
+  const hasStored = booking.taxAmount !== undefined && booking.taxAmount !== null && booking.taxAmount !== ''
+    && Number.isFinite(stored) && stored >= 0;
+  if (hasStored) return { amount: Math.round(stored * 100) / 100, source: 'stored' };
+
+  // No stored tax: only a hotel booking carries one, at the checkout's own rate.
+  // A non-hotel booking is charged no tax, so its total is already the base.
+  if (booking.itemType === 'hotel') {
+    const original = Number(booking.originalAmount);
+    const discount = Number(booking.discountAmount || 0);
+    const afterDiscount = Math.round(((Number.isFinite(original) ? original : 0) - (Number.isFinite(discount) ? discount : 0)) * 100) / 100;
+    if (afterDiscount > 0) {
+      return {
+        amount: Math.round(afterDiscount * HOTEL_TAX_RATE * 100) / 100,
+        source: 'derived_from_checkout_rule',
+      };
+    }
+  }
+  return { amount: 0, source: 'none' };
+}
+
+// The commission base: what the customer paid after discount, without the tax
+// the checkout charged. Tax is collected for the state, not earned by the
+// service, so it never carries commission.
 export function commissionBaseOf(booking) {
-  if (!booking) return { amount: 0, kind: 'none' };
+  if (!booking) return { amount: 0, kind: 'none', taxAmount: 0, taxSource: 'none' };
+  const tax = taxAmountOf(booking);
   const final = Number(booking.finalAmount);
   if (Number.isFinite(final) && final > 0) {
     return {
-      amount: Math.round(final * 100) / 100,
-      kind: booking.itemType === 'hotel' ? 'total_with_tax_after_discount' : 'total_after_discount',
+      amount: Math.max(0, Math.round((final - tax.amount) * 100) / 100),
+      kind: tax.amount > 0 ? 'total_after_discount_excl_tax' : 'total_after_discount',
+      taxAmount: tax.amount,
+      taxSource: tax.source,
     };
   }
   const fallback = Number(booking.originalAmount) - Number(booking.discountAmount || 0);
   if (Number.isFinite(fallback) && fallback > 0) {
-    return { amount: Math.round(fallback * 100) / 100, kind: 'total_after_discount' };
+    return {
+      amount: Math.round(fallback * 100) / 100,
+      kind: 'total_after_discount',
+      taxAmount: tax.amount,
+      taxSource: tax.source,
+    };
   }
-  return { amount: 0, kind: 'none' };
+  return { amount: 0, kind: 'none', taxAmount: tax.amount, taxSource: tax.source };
 }
 
 export function rateForServiceAndTier(service, tier) {
@@ -124,6 +168,9 @@ export function computeBookingCommission({ booking, services, agent }) {
     amount: Math.round(base.amount * (rate / 100) * 100) / 100,
     base: base.amount,
     baseKind: base.kind,
+    taxAmount: base.taxAmount,
+    taxSource: base.taxSource,
+    baseSource: base.taxSource,
     serviceId: service ? String(service.id || '') : String(booking.itemId || ''),
     agentTier,
     rateSource,

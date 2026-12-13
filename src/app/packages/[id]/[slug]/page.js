@@ -2,13 +2,15 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import Navbar from '@/components/navigation/Navbar';
 import PackageMedia from './PackageMedia';
-import { internalPackages, getLocalizedPackage } from '@/lib/data';
+import { internalPackages, getLocalizedPackage, translateDuration } from '@/lib/data';
 import { getPackagesCached, getTripsCached } from '@/lib/data-cache';
 import { tripPath, slugifyTitle } from '@/lib/trip-url';
 import { cleanTitle } from '@/lib/text';
 import { offerPriceOf } from '@/lib/offers';
 import { hasRealRoomRates, lowestRoomRate } from '@/lib/rooms';
 import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
+import { getServerLocale, localizedField } from '@/lib/serverLocale';
+import { detailLabel, countLabel } from '@/lib/detailLabels';
 
 export const dynamic = 'force-dynamic';
 
@@ -101,15 +103,18 @@ async function loadItem(pkgId, slug) {
 
 export async function generateMetadata({ params }) {
   const { id, slug } = await params;
+  const locale = await getServerLocale();
+  const t = (key, values) => detailLabel(locale, key, values);
   const category = internalPackages.find((p) => p.id === id);
   const found = category ? await loadItem(id, slug) : null;
   if (!category || !found) {
     return { title: 'Not found | ORLUXUS', robots: { index: false, follow: true } };
   }
   const source = found.kind === 'trip' ? found.trip : found.pkg;
-  const name = cleanTitle(source.titleEn || source.title || '') || cleanTitle(getLocalizedPackage(category, 'en').name || id);
+  const name = cleanTitle(localizedField(source, 'title', locale) || source.titleEn || source.title || '')
+    || cleanTitle(localizedField(category, 'name', locale) || getLocalizedPackage(category, locale).name || id);
   const canonical = `${SITE_URL}/packages/${id}/${slug}`;
-  const description = (descriptionOf(source) || `${name}, curated by ORLUXUS.`).slice(0, 300);
+  const description = (localizedField(source, 'description', locale) || descriptionOf(source) || `${name}, ${t('curatedBy')}.`).slice(0, 300);
   const image = imageOf(source);
   return {
     title: `${name} | ORLUXUS`,
@@ -128,6 +133,8 @@ export async function generateMetadata({ params }) {
 
 export default async function PackageDetailPage({ params, searchParams }) {
   const { id, slug } = await params;
+  const locale = await getServerLocale();
+  const t = (key, values) => detailLabel(locale, key, values);
   const query = (await searchParams) || {};
   const category = internalPackages.find((p) => p.id === id);
   if (!category) notFound();
@@ -137,8 +144,8 @@ export default async function PackageDetailPage({ params, searchParams }) {
   if (found.kind === 'trip') redirect(tripPath(found.trip));
 
   const pkg = found.pkg;
-  const name = cleanTitle(pkg.titleEn || pkg.title || '');
-  const categoryName = cleanTitle(getLocalizedPackage(category, 'en').name || id);
+  const name = cleanTitle(localizedField(pkg, 'title', locale) || pkg.titleEn || pkg.title || '');
+  const categoryName = cleanTitle(localizedField(category, 'name', locale) || getLocalizedPackage(category, locale).name || id);
   const canonicalPath = `/packages/${id}/${packageSlug(pkg)}`;
 
   const rooms = roomsOf(pkg);
@@ -164,9 +171,9 @@ export default async function PackageDetailPage({ params, searchParams }) {
   // its cheapest room rate, so that is the number the page shows.
   const roomOnlyNightly = !isHotel && !ownPrice && pricedRooms ? lowestRoomRate(rooms) : 0;
   const total = isHotel ? (nightly ? nightly * nights : null) : ownPrice;
-  const duration = cleanTitle(pkg.duration || pkg.durationEn || '');
+  const duration = translateDuration(pkg, locale);
   const image = imageOf(pkg);
-  const description = descriptionOf(pkg);
+  const description = localizedField(pkg, 'description', locale) || descriptionOf(pkg);
 
   const bookParams = new URLSearchParams();
   bookParams.set('type', isHotel ? 'hotel' : 'package');
@@ -185,7 +192,7 @@ export default async function PackageDetailPage({ params, searchParams }) {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name,
-    description: description || `${name}, curated by ORLUXUS.`,
+    description: description || `${name}, ${t('curatedBy')}.`,
     image: image.startsWith('http') ? image : `${SITE_URL}${image}`,
     brand: { '@type': 'Brand', name: 'ORLUXUS' },
     url: `${SITE_URL}${canonicalPath}`,
@@ -209,7 +216,7 @@ export default async function PackageDetailPage({ params, searchParams }) {
       <header style={{ paddingTop: 'calc(var(--nav-height) + 2.5rem)', paddingBottom: '1.25rem' }}>
         <div className="container">
           <nav aria-label="Breadcrumb" style={{ fontSize: '0.85rem', color: 'var(--text-tertiary)' }}>
-            <Link href="/">Home</Link>
+            <Link href="/">{t('home')}</Link>
             <span> / </span>
             <Link href={`/packages/${id}`}>{categoryName}</Link>
             <span> / </span>
@@ -242,18 +249,18 @@ export default async function PackageDetailPage({ params, searchParams }) {
             {(isHotel ? nightly : (total || roomOnlyNightly)) ? (
               <>
                 <span style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>
-                  {isHotel || (!total && roomOnlyNightly > 0) ? 'From, per night' : 'Price'}
+                  {isHotel || (!total && roomOnlyNightly > 0) ? t('pricePerNight') : t('price')}
                 </span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', margin: '0.35rem 0 0.9rem' }}>
                   <span style={{ fontFamily: 'var(--font-title)', fontSize: '2rem', fontWeight: 800, color: 'var(--emerald-600)' }}>
                     {isHotel ? `€${nightly}` : `€${total || roomOnlyNightly}`}
                   </span>
-                  {isHotel || (!total && roomOnlyNightly > 0) ? <span style={{ color: 'var(--text-tertiary)', fontSize: '0.9rem' }}>/ night</span> : null}
+                  {isHotel || (!total && roomOnlyNightly > 0) ? <span style={{ color: 'var(--text-tertiary)', fontSize: '0.9rem' }}>{t('perNightShort')}</span> : null}
                 </div>
                 {!isHotel && offerPriceOf(pkg, total) !== null ? (
                   <div style={{ margin: '-0.4rem 0 0.9rem' }}>
                     <span style={{ padding: '2px 9px', borderRadius: '999px', background: 'rgba(201,162,39,0.14)', border: '1px solid rgba(201,162,39,0.45)', color: 'var(--gold-600)', fontSize: '0.74rem', fontWeight: 700 }}>
-                      {`Offer €${offerPriceOf(pkg, total)}`}
+                      {t('offerBadge', { price: offerPriceOf(pkg, total) })}
                     </span>
                   </div>
                 ) : null}
@@ -262,19 +269,19 @@ export default async function PackageDetailPage({ params, searchParams }) {
 
             {isHotel ? (
               <p style={{ margin: '0 0 0.9rem', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.92rem' }}>
-                {nights} {nights === 1 ? 'night' : 'nights'}{total ? ` · €${total} total` : ''}
+                {countLabel(locale, nights, 'night')}{total ? ` · ${t('totalOf', { total: `€${total}` })}` : ''}
               </p>
             ) : null}
 
             {showRooms ? (
               <div style={{ marginBottom: '1rem' }}>
-                <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{isHotel ? 'Choose a room' : 'Room options in this package'}</span>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{isHotel ? t('chooseRoom') : t('roomOptions')}</span>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
                   {rooms.map((r) => {
                     const active = isHotel && String(r.id) === String(room?.id);
-                    const label = cleanTitle(r.nameEn || r.nameAr || '');
+                    const label = cleanTitle(localizedField(r, 'name', locale) || r.nameEn || r.nameAr || '');
                     const nightlyPrice = isHotel ? roomNightly(r, occupancy) : 0;
-                    const roomNote = cleanTitle(r.descriptionEn || '');
+                    const roomNote = cleanTitle(localizedField(r, 'description', locale) || r.descriptionEn || '');
                     const content = (
                       <>
                         <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -284,7 +291,7 @@ export default async function PackageDetailPage({ params, searchParams }) {
                           ) : null}
                         </span>
                         {nightlyPrice ? (
-                          <span style={{ color: 'var(--emerald-600)', fontWeight: 700, whiteSpace: 'nowrap' }}>{`€${nightlyPrice} / night`}</span>
+                          <span style={{ color: 'var(--emerald-600)', fontWeight: 700, whiteSpace: 'nowrap' }}>{`€${nightlyPrice} ${t('perNightShort')}`}</span>
                         ) : null}
                       </>
                     );
@@ -326,7 +333,7 @@ export default async function PackageDetailPage({ params, searchParams }) {
                           textTransform: 'capitalize',
                         }}
                       >
-                        {occ}
+                        {t(occ === 'single' ? 'occSingle' : occ === 'triple' ? 'occTriple' : 'occDouble')}
                       </Link>
                     ))}
                   </div>
@@ -349,7 +356,7 @@ export default async function PackageDetailPage({ params, searchParams }) {
                   textDecoration: 'none',
                 }}
               >
-                Book this package
+                {t('bookThisPackage')}
               </Link>
             ) : null}
           </aside>

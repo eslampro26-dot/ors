@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCookieFromRequest, verifyAgentToken } from '@/lib/auth';
 import { getBookings, getAgents, getAgentById, getAgentByUsername, getPromoCodes, getSettings, getAllTrips, getPackages } from '@/lib/db.admin';
+import { commissionBaseOf } from '@/lib/commission';
 
 export const dynamic = 'force-dynamic';
 
@@ -111,6 +112,9 @@ export async function GET(request) {
           serviceCommissionRate: Number(b.serviceCommissionRate) || 0,
           serviceCommissionAmount: Math.round(frozenAmount * 100) / 100,
           commissionBaseAmount: Number(b.commissionBaseAmount) || 0,
+          // A booking frozen before the tax was excluded from the base carries no
+          // source; say so rather than implying the base was recorded net of tax.
+          commissionBaseSource: b.commissionBaseSource || 'frozen_before_tax_exclusion',
           commissionFrozen: true,
           commissionPayoutStatus: payoutStatus
         };
@@ -128,14 +132,20 @@ export async function GET(request) {
       } else if (b.serviceCommissionRate !== undefined && b.serviceCommissionRate !== null && b.serviceCommissionRate !== '') {
         rate = Number(b.serviceCommissionRate) || 0;
       }
-      const amt = Number(b.finalAmount) || Number(b.amount) || Number(b.originalAmount) || 0;
+      // Same base the confirmation will freeze: total after discount, without
+      // the tax the checkout charged. An older booking carries no stored tax, so
+      // the figure is derived with the checkout's own rule and labelled as such.
+      const base = commissionBaseOf(b);
       const calcCommission = svc
-        ? (amt * (rate / 100))
-        : Number(b.serviceCommissionAmount ?? (amt * (rate / 100)));
+        ? (base.amount * (rate / 100))
+        : Number(b.serviceCommissionAmount ?? (base.amount * (rate / 100)));
       return {
         ...b,
         serviceCommissionRate: svc ? rate : Number(b.serviceCommissionRate ?? rate),
         serviceCommissionAmount: Number(calcCommission.toFixed(2)),
+        commissionBaseAmount: base.amount,
+        commissionTaxAmount: base.taxAmount,
+        commissionBaseSource: base.taxSource,
         commissionFrozen: false,
         commissionPayoutStatus: payoutStatus
       };
