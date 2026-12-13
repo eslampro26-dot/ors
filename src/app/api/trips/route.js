@@ -3,8 +3,21 @@ import { revalidateTag } from 'next/cache';
 import { addTrip, updateTrip, deleteTrip, readBackTripDoc, fieldsNotStored } from '@/lib/db.admin';
 import { isAdminRequest } from '@/lib/auth';
 import { getTripsCached, getPackagesCached, withFallback, unavailableResponse, CACHE_TAGS } from '@/lib/data-cache';
+import { enrichRecord, summarizeReport } from '@/lib/contentTranslation';
 
 export const dynamic = 'force-dynamic';
+// A save now translates the record's text into the other site languages, which
+// is several provider calls. The default function limit is shorter than that.
+export const maxDuration = 60;
+
+// What the panel gets back about the translation work, so it can say which
+// languages were generated and which are still open.
+const translationReport = (report) => ({
+  summary: summarizeReport(report),
+  locales: report.locales,
+  failed: report.failed.slice(0, 12),
+  pending: report.pending.slice(0, 12),
+});
 
 // Fields needed by catalog listings and global search. The full documents carry
 // ~800KB each (10-language descriptions, videos, galleries) — far more than any
@@ -27,7 +40,7 @@ const LIST_FIELDS = [
 
 // Fields that must never reach public catalog responses: agent commission
 // internals and Firestore bookkeeping ids/timestamps.
-const INTERNAL_FIELDS = ['commissionTier1', 'commissionTier2', 'commissionTier3', 'commissionTier4', 'firestoreDocId', 'createdAt', 'specialRequests'];
+const INTERNAL_FIELDS = ['commissionTier1', 'commissionTier2', 'commissionTier3', 'commissionTier4', 'firestoreDocId', 'createdAt', 'specialRequests', 'translationMeta'];
 
 const stripInternalFields = (t) => {
   if (!t || typeof t !== 'object') return t;
@@ -162,7 +175,12 @@ export async function POST(request) {
     if (!slug || !category) {
       return NextResponse.json({ error: 'Missing slug or category' }, { status: 400 });
     }
-    const result = await addTrip(slug, category, tripData);
+    // Translate the content into the other site languages before it is stored,
+    // so no public page ever waits on a translation provider. A provider that
+    // fails leaves the field empty and records the failure; it never blocks the
+    // save and never writes English into another language.
+    const { doc: tripToStore, report } = await enrichRecord({ kind: 'trip', incoming: tripData, stored: {} });
+    const result = await addTrip(slug, category, tripToStore);
     if (!result) {
       return NextResponse.json({ error: 'write_failed', message: 'فشل إضافة الرحلة: تعذّر الوصول إلى قاعدة البيانات.' }, { status: 500 });
     }
@@ -176,7 +194,7 @@ export async function POST(request) {
         reason: addReadBack.error || 'not_found',
       }, { status: addReadBack.error ? 503 : 500 });
     }
-    const addNotStored = fieldsNotStored(tripData, addReadBack.data);
+    const addNotStored = fieldsNotStored(tripToStore, addReadBack.data);
     if (addNotStored.length > 0) {
       return NextResponse.json({
         error: 'write_not_confirmed',
@@ -192,7 +210,7 @@ export async function POST(request) {
       console.warn('[trips API] Failed to trigger indexing notification:', err.message);
     }
     revalidateTag(CACHE_TAGS.trips);
-    return NextResponse.json({ ...result, message: 'تمت إضافة الرحلة بنجاح!' }, { status: 201 });
+    return NextResponse.json({ ...result, translations: translationReport(report), message: 'تمت إضافة الرحلة بنجاح!' }, { status: 201 });
   } catch (e) {
     console.error('API Error adding trip:', e);
     return NextResponse.json({ error: 'فشل إضافة الرحلة' }, { status: 500 });
@@ -209,7 +227,16 @@ export async function PUT(request) {
     if (!id) {
       return NextResponse.json({ error: 'Missing trip ID' }, { status: 400 });
     }
-    const result = await updateTrip(id, body);
+    // The stored copy is what the translation merge compares against: it knows
+    // which languages a person already edited by hand and which this system
+    // generated from the previous English text.
+    const before = await readBackTripDoc(id, slug || body.city, category || body.category);
+    const { doc: tripToStore, report } = await enrichRecord({
+      kind: 'trip',
+      incoming: body,
+      stored: before.found ? before.data : {},
+    });
+    const result = await updateTrip(id, tripToStore);
     if (!result) {
       // updateTrip only returns false when the write itself threw, so this is a
       // storage failure. It used to be reported as 404 "not found", which hid the
@@ -230,7 +257,7 @@ export async function PUT(request) {
         reason: readBack.error || 'not_found',
       }, { status: readBack.error ? 503 : 500 });
     }
-    const notStored = fieldsNotStored(body, readBack.data);
+    const notStored = fieldsNotStored(tripToStore, readBack.data);
     if (notStored.length > 0) {
       return NextResponse.json({
         error: 'write_not_confirmed',
@@ -249,7 +276,7 @@ export async function PUT(request) {
       }
     }
     revalidateTag(CACHE_TAGS.trips);
-    return NextResponse.json({ success: true, verified: true, message: 'تم تحديث الرحلة بنجاح!' });
+    return NextResponse.json({ success: true, verified: true, translations: translationReport(report), message: 'تم تحديث الرحلة بنجاح!' });
   } catch (e) {
     console.error('API Error updating trip:', e);
     return NextResponse.json({ error: 'فشل تحديث الرحلة' }, { status: 500 });

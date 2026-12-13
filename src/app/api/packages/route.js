@@ -3,9 +3,19 @@ import { revalidateTag } from 'next/cache';
 import { getPackages, addPackage, deletePackage, updatePackage, readBackPackageDoc, fieldsNotStored } from '@/lib/db.admin';
 import { isAdminRequest } from '@/lib/auth';
 import { getPackagesCached, withFallback, unavailableResponse, CACHE_TAGS } from '@/lib/data-cache';
-
+import { enrichRecord, summarizeReport } from '@/lib/contentTranslation';
 
 export const dynamic = 'force-dynamic';
+// A save translates the package's title, description and every room name and
+// description into the other site languages, which is several provider calls.
+export const maxDuration = 60;
+
+const translationReport = (report) => ({
+  summary: summarizeReport(report),
+  locales: report.locales,
+  failed: report.failed.slice(0, 12),
+  pending: report.pending.slice(0, 12),
+});
 
 // Fields that must never reach a public catalogue response: the agent commission
 // rates, the internal offer field, and Firestore bookkeeping. This is the same
@@ -19,6 +29,9 @@ const INTERNAL_FIELDS = [
   'firestoreDocId',
   'createdAt',
   'specialRequests',
+  // Where each stored translation came from. Bookkeeping for the admin panel,
+  // never part of a public catalogue response.
+  'translationMeta',
 ];
 
 const stripInternalFields = (item) => {
@@ -69,7 +82,10 @@ export async function POST(request) {
     if (!pkgId) {
       return NextResponse.json({ error: 'Missing pkgId' }, { status: 400 });
     }
-    const result = await addPackage(pkgId, packageData);
+    // Translate before storing, so the public package pages render per locale
+    // from the document itself. Failures are recorded, never fatal.
+    const { doc: packageToStore, report } = await enrichRecord({ kind: 'package', incoming: packageData, stored: {} });
+    const result = await addPackage(pkgId, packageToStore);
     if (!result) {
       return NextResponse.json({ error: 'write_failed', message: 'فشل إضافة الباقة: تعذّر الوصول إلى قاعدة البيانات.' }, { status: 500 });
     }
@@ -81,7 +97,7 @@ export async function POST(request) {
         reason: addReadBack.error || 'not_found',
       }, { status: addReadBack.error ? 503 : 500 });
     }
-    const addNotStored = fieldsNotStored(packageData, addReadBack.data);
+    const addNotStored = fieldsNotStored(packageToStore, addReadBack.data);
     if (addNotStored.length > 0) {
       return NextResponse.json({
         error: 'write_not_confirmed',
@@ -97,7 +113,7 @@ export async function POST(request) {
       console.warn('[packages API] Failed to trigger indexing notification:', err.message);
     }
     revalidateTag(CACHE_TAGS.packages);
-    return NextResponse.json({ ...result, message: 'تمت إضافة الباقة بنجاح!' }, { status: 201 });
+    return NextResponse.json({ ...result, translations: translationReport(report), message: 'تمت إضافة الباقة بنجاح!' }, { status: 201 });
   } catch (e) {
     console.error('API Error adding package:', e);
     return NextResponse.json({ error: 'فشل إضافة الباقة' }, { status: 500 });
@@ -113,7 +129,15 @@ export async function PUT(request) {
     if (!pkgId || !id) {
       return NextResponse.json({ error: 'Missing pkgId or id' }, { status: 400 });
     }
-    const sentPackage = { ...packageData, pkgId: String(pkgId) };
+    // Compare against the stored document so a language a person edited by hand
+    // is kept, and only text this system generated is regenerated.
+    const before = await readBackPackageDoc(pkgId, id);
+    const { doc: packageToStore, report } = await enrichRecord({
+      kind: 'package',
+      incoming: { ...packageData, pkgId: String(pkgId) },
+      stored: before.found ? before.data : {},
+    });
+    const sentPackage = packageToStore;
     const result = await updatePackage(pkgId, id, sentPackage);
     if (!result) {
       // Storage failure, not a missing record: the update path upserts, so a
@@ -149,7 +173,7 @@ export async function PUT(request) {
       console.warn('[packages API] Failed to trigger indexing notification on update:', err.message);
     }
     revalidateTag(CACHE_TAGS.packages);
-    return NextResponse.json({ success: true, verified: true, message: 'تم تحديث الباقة بنجاح!' });
+    return NextResponse.json({ success: true, verified: true, translations: translationReport(report), message: 'تم تحديث الباقة بنجاح!' });
   } catch (e) {
     console.error('API Error updating package:', e);
     return NextResponse.json({ error: 'فشل تحديث الباقة' }, { status: 500 });

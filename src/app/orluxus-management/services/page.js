@@ -5,6 +5,7 @@ import { cities, internalPackages, categoryTranslations } from '@/lib/data';
 import { getTripsForAdmin as getTrips, getTripForAdmin, getPackageForAdmin, addTrip, updateTrip, deleteTrip, getPackages, addPackage, updatePackage, deletePackage } from '@/lib/db';
 import { useSettings } from '@/hooks/useSettings';
 import { resolvedPackagePrice, packagePriceSource } from '@/lib/rooms';
+import TranslationPanel from './TranslationPanel';
 import styles from './page.module.css';
 
 // Category Icons
@@ -212,6 +213,10 @@ export default function AdminServices() {
   const [activeLangTab, setActiveLangTab] = useState('ar');
   const [isTranslating, setIsTranslating] = useState(false);
   const [translateProgress, setTranslateProgress] = useState('');
+  // Where each stored translation of the record being edited came from
+  // (translationMeta on the document), so the panel can label a language as
+  // generated automatically or as written by hand.
+  const [recordTranslationMeta, setRecordTranslationMeta] = useState(null);
   const [newVideoUrl, setNewVideoUrl] = useState('');
   const [uploadingImages, setUploadingImages] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
@@ -279,53 +284,41 @@ export default function AdminServices() {
   };
 
   // Translate all existing trips with progressive batches and live progress
+  // Fill in the translations for records that were saved before translation
+  // happened on save. It runs a few records per call so each request stays
+  // inside the function limit, and it uses the same rules as a save: a language
+  // a person edited is kept, only text this system generated is regenerated.
   const handleTranslateAllTrips = async () => {
-    if (!confirm('Translate all existing trips into all supported languages?')) {
+    if (!confirm('Translate every stored trip and package into the other site languages? Languages you edited by hand are kept.')) {
       return;
     }
 
     setIsTranslating(true);
-    setTranslateProgress('Scanning trips...');
+    let done = 0;
+    let total = 0;
     try {
-      // 1. Fetch list of all trips from database
-      const listRes = await fetch('/api/translate-existing-trips', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'list' })
-      });
-      const listData = await listRes.json();
-      const tripsList = listData.trips || [];
-
-      if (tripsList.length === 0) {
-        alert('No trips found to translate.');
-        return;
-      }
-
-      let successCount = 0;
-      for (let i = 0; i < tripsList.length; i++) {
-        const trip = tripsList[i];
-        const tripName = trip.titleEn || trip.titleAr || `Trip #${i + 1}`;
-        setTranslateProgress(`🌐 (${i + 1}/${tripsList.length}) Translating: ${tripName.slice(0, 20)}...`);
-
-        try {
-          const transRes = await fetch('/api/translate-existing-trips', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ trip, sourceLang: 'en' })
-          });
-          if (transRes.ok) {
-            successCount++;
-          }
-        } catch (tripErr) {
-          console.warn(`Translation warning on trip ${trip.id}:`, tripErr);
+      for (let pass = 0; pass < 80; pass += 1) {
+        setTranslateProgress(`🌐 Translating stored content ${done}${total ? `/${total}` : ''}...`);
+        const res = await fetch('/api/admin/translate-content', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: 'both', limit: 3 }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data || data.success !== true) {
+          alert(data?.message || 'Translation stopped: the server did not confirm it.');
+          break;
         }
+        done += data.processed;
+        total = data.processed + data.remaining;
+        if (data.remaining === 0 || data.processed === 0) break;
       }
-
-      alert(`✅ Completed! Translated ${successCount} of ${tripsList.length} trips.`);
+      alert(`✅ Finished. ${done} record${done === 1 ? '' : 's'} checked; the panel now shows which languages are stored.`);
       await reloadCurrentCity();
+      if (typeof reloadCurrentPackage === 'function') await reloadCurrentPackage();
     } catch (err) {
       console.error('Translation error:', err);
-      alert('Translation error: ' + (err.message || 'NetworkError'));
+      alert('Translation failed: ' + (err.message || 'network error'));
     } finally {
       setIsTranslating(false);
       setTranslateProgress('');
@@ -466,6 +459,15 @@ export default function AdminServices() {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
+  // One translated field of one room category (nameRu, descriptionDe, ...).
+  const setRoomField = (rIdx, field, value) => {
+    setFormData(prev => {
+      const rooms = [...(prev.hotelRooms || [])];
+      rooms[rIdx] = { ...rooms[rIdx], [field]: value };
+      return { ...prev, hotelRooms: rooms };
+    });
+  };
+
   // Handle Edit Package / Hotel Click
   const handleEditPackageClick = (pkgId, item) => {
     setEditingTrip(null);
@@ -486,6 +488,14 @@ export default function AdminServices() {
       titleTr: item.titleTr || '',
       titleZh: item.titleZh || '',
       titleJa: item.titleJa || '',
+      descriptionDe: item.descriptionDe || '',
+      descriptionFr: item.descriptionFr || '',
+      descriptionEs: item.descriptionEs || '',
+      descriptionIt: item.descriptionIt || '',
+      descriptionRu: item.descriptionRu || '',
+      descriptionTr: item.descriptionTr || '',
+      descriptionZh: item.descriptionZh || '',
+      descriptionJa: item.descriptionJa || '',
       price: String(item.price || ''),
       displayPrice: String(item.displayPrice || ''),
       // The package form shows the same price fields as the trip form, so it has
@@ -543,6 +553,7 @@ export default function AdminServices() {
       // into another package on save.
       hotelRooms: Array.isArray(item.hotelRooms) ? item.hotelRooms : []
     }));
+    setRecordTranslationMeta(item.translationMeta || null);
     setModalOpen(true);
   };
 
@@ -564,6 +575,22 @@ export default function AdminServices() {
       titleTr: trip.titleTr || '',
       titleZh: trip.titleZh || '',
       titleJa: trip.titleJa || '',
+      descriptionDe: trip.descriptionDe || '',
+      descriptionFr: trip.descriptionFr || '',
+      descriptionEs: trip.descriptionEs || '',
+      descriptionIt: trip.descriptionIt || '',
+      descriptionRu: trip.descriptionRu || '',
+      descriptionTr: trip.descriptionTr || '',
+      descriptionZh: trip.descriptionZh || '',
+      descriptionJa: trip.descriptionJa || '',
+      tripDescriptionDe: trip.tripDescriptionDe || '',
+      tripDescriptionFr: trip.tripDescriptionFr || '',
+      tripDescriptionEs: trip.tripDescriptionEs || '',
+      tripDescriptionIt: trip.tripDescriptionIt || '',
+      tripDescriptionRu: trip.tripDescriptionRu || '',
+      tripDescriptionTr: trip.tripDescriptionTr || '',
+      tripDescriptionZh: trip.tripDescriptionZh || '',
+      tripDescriptionJa: trip.tripDescriptionJa || '',
       price: String(trip.price || ''),
       displayPrice: String(trip.displayPrice || ''),
       economyPrice: String(trip.economyPrice || trip.price || ''),
@@ -616,6 +643,7 @@ export default function AdminServices() {
       // the operator did not enter.
       hotelRooms: Array.isArray(trip.hotelRooms) ? trip.hotelRooms : []
     });
+    setRecordTranslationMeta(trip.translationMeta || null);
     setModalOpen(true);
   };
 
@@ -639,110 +667,23 @@ export default function AdminServices() {
 
       setIsTranslating(true);
 
-      // Auto-translate to other languages
-      let translatedTitles = {
-        titleAr: titleAr || effectiveTitleEn,
-        titleFr: effectiveTitleEn,
-        titleEs: effectiveTitleEn,
-        titleIt: effectiveTitleEn,
-        titleRu: effectiveTitleEn,
-        titleTr: effectiveTitleEn,
-        titleZh: effectiveTitleEn,
-        titleJa: effectiveTitleEn
-      };
-
-      try {
-        const translateResponse = await fetch('/api/auto-translate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            text: effectiveTitleEn,
-            sourceLang: 'en',
-            targetLangs: ['ar', 'de', 'fr', 'es', 'it', 'ru', 'tr', 'zh', 'ja']
-          })
-        });
-
-        if (translateResponse.ok) {
-          const data = await translateResponse.json();
-          if (data.success && data.translations) {
-            translatedTitles = {
-              titleAr: titleAr || data.translations.ar || effectiveTitleEn,
-              titleDe: titleDe || data.translations.de || effectiveTitleEn,
-              titleFr: data.translations.fr || effectiveTitleEn,
-              titleEs: data.translations.es || effectiveTitleEn,
-              titleIt: data.translations.it || effectiveTitleEn,
-              titleRu: data.translations.ru || effectiveTitleEn,
-              titleTr: data.translations.tr || effectiveTitleEn,
-              titleZh: data.translations.zh || effectiveTitleEn,
-              titleJa: data.translations.ja || effectiveTitleEn
-            };
-          }
-        }
-      } catch (err) {
-        console.error('Auto-translation failed, using fallbacks:', err);
-      }
-
-      // Auto-translate trip description to all languages
-      let translatedDescriptions = {
-        tripDescriptionAr: effectiveDesc,
-        tripDescriptionDe: effectiveDesc,
-        tripDescriptionFr: effectiveDesc,
-        tripDescriptionEs: effectiveDesc,
-        tripDescriptionIt: effectiveDesc,
-        tripDescriptionRu: effectiveDesc,
-        tripDescriptionTr: effectiveDesc,
-        tripDescriptionZh: effectiveDesc,
-        tripDescriptionJa: effectiveDesc
-      };
-
-      if (effectiveDesc) {
-        try {
-          const descTranslateResponse = await fetch('/api/auto-translate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              text: effectiveDesc,
-              sourceLang: 'en',
-              targetLangs: ['ar', 'de', 'fr', 'es', 'it', 'ru', 'tr', 'zh', 'ja']
-            })
-          });
-
-          if (descTranslateResponse.ok) {
-            const data = await descTranslateResponse.json();
-            if (data.success && data.translations) {
-              translatedDescriptions = {
-                tripDescriptionAr: data.translations.ar || effectiveDesc,
-                tripDescriptionDe: data.translations.de || effectiveDesc,
-                tripDescriptionFr: data.translations.fr || effectiveDesc,
-                tripDescriptionEs: data.translations.es || effectiveDesc,
-                tripDescriptionIt: data.translations.it || effectiveDesc,
-                tripDescriptionRu: data.translations.ru || effectiveDesc,
-                tripDescriptionTr: data.translations.tr || effectiveDesc,
-                tripDescriptionZh: data.translations.zh || effectiveDesc,
-                tripDescriptionJa: data.translations.ja || effectiveDesc
-              };
-            }
-          }
-        } catch (err) {
-          console.error('Auto-translation of description failed, using fallbacks:', err);
-        }
-      }
-
       const tripPayload = {
         slug: targetCity,
         category: targetCategory,
-        titleAr: translatedTitles.titleAr,
+        // Only a language a person typed is sent. Everything else is generated
+        // on the server when the record is saved and stored on the document, so
+        // an empty field never overwrites a stored translation and no language
+        // is ever filled with the English text.
+        titleAr: titleAr || undefined,
         titleEn: effectiveTitleEn,
-        // On an edit an empty German field must not overwrite what is stored, and
-        // must not be filled with the English title either: omit the key instead.
-        titleDe: titleDe || translatedTitles.titleDe || (editingTrip ? undefined : effectiveTitleEn),
-        titleFr: translatedTitles.titleFr,
-        titleEs: translatedTitles.titleEs,
-        titleIt: translatedTitles.titleIt,
-        titleRu: translatedTitles.titleRu,
-        titleTr: translatedTitles.titleTr,
-        titleZh: translatedTitles.titleZh,
-        titleJa: translatedTitles.titleJa,
+        titleDe: titleDe || undefined,
+        titleFr: formData.titleFr || undefined,
+        titleEs: formData.titleEs || undefined,
+        titleIt: formData.titleIt || undefined,
+        titleRu: formData.titleRu || undefined,
+        titleTr: formData.titleTr || undefined,
+        titleZh: formData.titleZh || undefined,
+        titleJa: formData.titleJa || undefined,
         price: basePrice,
         displayPrice: formData.displayPrice ? (parseFloat(formData.displayPrice) || null) : null,
         enableTiers: useTierPrices,
@@ -777,16 +718,15 @@ export default function AdminServices() {
         locationUrl: locationUrl || '',
         videoUrl: videoUrl || '',
         tripDescription: effectiveDesc,
-        tripDescriptionAr: translatedDescriptions.tripDescriptionAr,
         tripDescriptionEn: effectiveDesc,
-        tripDescriptionDe: translatedDescriptions.tripDescriptionDe,
-        tripDescriptionFr: translatedDescriptions.tripDescriptionFr,
-        tripDescriptionEs: translatedDescriptions.tripDescriptionEs,
-        tripDescriptionIt: translatedDescriptions.tripDescriptionIt,
-        tripDescriptionRu: translatedDescriptions.tripDescriptionRu,
-        tripDescriptionTr: translatedDescriptions.tripDescriptionTr,
-        tripDescriptionZh: translatedDescriptions.tripDescriptionZh,
-        tripDescriptionJa: translatedDescriptions.tripDescriptionJa,
+        tripDescriptionDe: formData.tripDescriptionDe || undefined,
+        tripDescriptionFr: formData.tripDescriptionFr || undefined,
+        tripDescriptionEs: formData.tripDescriptionEs || undefined,
+        tripDescriptionIt: formData.tripDescriptionIt || undefined,
+        tripDescriptionRu: formData.tripDescriptionRu || undefined,
+        tripDescriptionTr: formData.tripDescriptionTr || undefined,
+        tripDescriptionZh: formData.tripDescriptionZh || undefined,
+        tripDescriptionJa: formData.tripDescriptionJa || undefined,
         economyDesc: economyDesc || '',
         businessDesc: businessDesc || '',
         vipDesc: vipDesc || '',
@@ -945,95 +885,6 @@ export default function AdminServices() {
 
       setIsTranslating(true);
 
-      // Auto-translate package titles to other languages
-      let translatedTitles = {
-        titleDe: effectiveTitleEn,
-        titleFr: effectiveTitleEn,
-        titleEs: effectiveTitleEn,
-        titleIt: effectiveTitleEn,
-        titleRu: effectiveTitleEn,
-        titleTr: effectiveTitleEn,
-        titleZh: effectiveTitleEn,
-        titleJa: effectiveTitleEn
-      };
-
-      try {
-        const sourceText = effectiveTitleEn;
-        const translateResponse = await fetch('/api/auto-translate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            text: sourceText,
-            sourceLang: 'en',
-            targetLangs: ['de', 'fr', 'es', 'it', 'ru', 'tr', 'zh', 'ja']
-          })
-        });
-
-        if (translateResponse.ok) {
-          const data = await translateResponse.json();
-          if (data.success && data.translations) {
-            translatedTitles = {
-              titleDe: data.translations.de || effectiveTitleEn,
-              titleFr: data.translations.fr || effectiveTitleEn,
-              titleEs: data.translations.es || effectiveTitleEn,
-              titleIt: data.translations.it || effectiveTitleEn,
-              titleRu: data.translations.ru || effectiveTitleEn,
-              titleTr: data.translations.tr || effectiveTitleEn,
-              titleZh: data.translations.zh || effectiveTitleEn,
-              titleJa: data.translations.ja || effectiveTitleEn
-            };
-          }
-        }
-      } catch (err) {
-        console.error('Auto-translation failed for package, using fallbacks:', err);
-      }
-
-      // Auto-translate package description to all languages
-      let translatedDescriptions = {
-        descriptionAr: descriptionEn,
-        descriptionDe: descriptionEn,
-        descriptionFr: descriptionEn,
-        descriptionEs: descriptionEn,
-        descriptionIt: descriptionEn,
-        descriptionRu: descriptionEn,
-        descriptionTr: descriptionEn,
-        descriptionZh: descriptionEn,
-        descriptionJa: descriptionEn
-      };
-
-      if (descriptionEn) {
-        try {
-          const descTranslateResponse = await fetch('/api/auto-translate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              text: descriptionEn,
-              sourceLang: 'en',
-              targetLangs: ['ar', 'de', 'fr', 'es', 'it', 'ru', 'tr', 'zh', 'ja']
-            })
-          });
-
-          if (descTranslateResponse.ok) {
-            const data = await descTranslateResponse.json();
-            if (data.success && data.translations) {
-              translatedDescriptions = {
-                descriptionAr: data.translations.ar || descriptionEn,
-                descriptionDe: data.translations.de || descriptionEn,
-                descriptionFr: data.translations.fr || descriptionEn,
-                descriptionEs: data.translations.es || descriptionEn,
-                descriptionIt: data.translations.it || descriptionEn,
-                descriptionRu: data.translations.ru || descriptionEn,
-                descriptionTr: data.translations.tr || descriptionEn,
-                descriptionZh: data.translations.zh || descriptionEn,
-                descriptionJa: data.translations.ja || descriptionEn
-              };
-            }
-          }
-        } catch (err) {
-          console.error('Auto-translation of package description failed, using fallbacks:', err);
-        }
-      }
-
       try {
         const targetPkgId = editingPackage
           ? String(formData.category || editingPackage.pkgId || category)
@@ -1046,16 +897,18 @@ export default function AdminServices() {
           : null;
         const pkgHadTiers = originalPkgRecord?.enableTiers === true;
         const packagePayload = {
+          // Same rule as the trip form: only a language a person typed travels
+          // with the save. The server generates and stores the rest.
           titleAr: effectiveTitleAr,
           titleEn: effectiveTitleEn,
-          titleDe: translatedTitles.titleDe,
-          titleFr: translatedTitles.titleFr,
-          titleEs: translatedTitles.titleEs,
-          titleIt: translatedTitles.titleIt,
-          titleRu: translatedTitles.titleRu,
-          titleTr: translatedTitles.titleTr,
-          titleZh: translatedTitles.titleZh,
-          titleJa: translatedTitles.titleJa,
+          titleDe: formData.titleDe || undefined,
+          titleFr: formData.titleFr || undefined,
+          titleEs: formData.titleEs || undefined,
+          titleIt: formData.titleIt || undefined,
+          titleRu: formData.titleRu || undefined,
+          titleTr: formData.titleTr || undefined,
+          titleZh: formData.titleZh || undefined,
+          titleJa: formData.titleJa || undefined,
           // Empty stays empty (null): a package priced by its room categories
           // must not be given a price nobody typed.
           price: hasUsablePrice ? basePrice : null,
@@ -1097,16 +950,15 @@ export default function AdminServices() {
           vipAdditionalPersonPrice: pkgHadTiers ? (parseFloat(vipAdditionalPersonPrice) || 0) : 0,
           duration: duration || '',
           description: descriptionEn,
-          descriptionAr: translatedDescriptions.descriptionAr,
           descriptionEn: descriptionEn,
-          descriptionDe: translatedDescriptions.descriptionDe,
-          descriptionFr: translatedDescriptions.descriptionFr,
-          descriptionEs: translatedDescriptions.descriptionEs,
-          descriptionIt: translatedDescriptions.descriptionIt,
-          descriptionRu: translatedDescriptions.descriptionRu,
-          descriptionTr: translatedDescriptions.descriptionTr,
-          descriptionZh: translatedDescriptions.descriptionZh,
-          descriptionJa: translatedDescriptions.descriptionJa,
+          descriptionDe: formData.descriptionDe || undefined,
+          descriptionFr: formData.descriptionFr || undefined,
+          descriptionEs: formData.descriptionEs || undefined,
+          descriptionIt: formData.descriptionIt || undefined,
+          descriptionRu: formData.descriptionRu || undefined,
+          descriptionTr: formData.descriptionTr || undefined,
+          descriptionZh: formData.descriptionZh || undefined,
+          descriptionJa: formData.descriptionJa || undefined,
           icon: icon || '✈️',
           image: image || '',
           images: images || [],
@@ -1119,7 +971,11 @@ export default function AdminServices() {
           hotelDiscount: parseFloat(formData.hotelDiscount) || 0,
           customCancellationPolicy: formData.customCancellationPolicy || formData.hotelCancellationPolicy || '',
           hotelCancellationPolicy: formData.hotelCancellationPolicy || '',
+          // Spread the room first: a room carries its own translations
+          // (nameDe, descriptionRu, ...) and the panel can edit them by hand.
+          // Rebuilding the object from a fixed list dropped them on every save.
           hotelRooms: (formData.hotelRooms || []).map(r => ({
+            ...r,
             id: r.id,
             nameAr: r.nameAr,
             nameEn: r.nameEn,
@@ -1332,6 +1188,7 @@ export default function AdminServices() {
               // starts from the city's first section.
               const cityData = cities.find(c => c.id === selectedCity);
               setFormData(prev => ({ ...prev, city: selectedCity, category: cityData ? cityData.categories[0].id : '' }));
+              setRecordTranslationMeta(null);
               setModalOpen(true);
             }}
           >
@@ -1357,13 +1214,14 @@ export default function AdminServices() {
               transition: 'all 0.2s ease'
             }}
           >
-            {isTranslating ? (translateProgress || '⏳ Translating...') : '🌐 Auto-Translate All Services'}
+            {isTranslating ? (translateProgress || '⏳ Translating...') : '🌐 Translate stored content'}
           </button>
           <button 
             className="btn btn-ocean" 
             onClick={() => { 
               setModalType('package'); 
               setFormData(prev => ({ ...prev, category: selectedPkgType }));
+              setRecordTranslationMeta(null);
               setModalOpen(true); 
             }}
           >
@@ -1806,34 +1664,54 @@ export default function AdminServices() {
                   )}
                 </div>
 
-                {/* Auto-translate notice */}
+                {/* Automatic translation of everything this record carries */}
                 <div style={{
                   background: 'rgba(201, 162, 39, 0.1)',
                   border: '1px solid #c9a227',
                   borderRadius: '8px',
                   padding: '12px',
-                  marginBottom: '20px'
+                  marginBottom: '12px'
                 }}>
                   <p style={{ margin: '0', fontSize: '0.85rem', color: '#c9a227' }}>
-                    ℹ️ The title will be automatically translated to other languages (Arabic, French, Spanish, Italian, Russian, Turkish, Chinese, Japanese) when saved
+                    ℹ️ On save, this record&apos;s title, description and every room name and description are translated into the other eight site languages and stored on the record, so a page opens in the visitor&apos;s language without translating anything at load time.
+                  </p>
+                  <p style={{ margin: '6px 0 0', fontSize: '0.8rem', color: 'var(--text-tertiary)' }}>
+                    A language you edit below is kept as yours: it is never overwritten again, not even when the English text changes.
                   </p>
                 </div>
+
+                <TranslationPanel
+                  title="Title translations"
+                  fields={[{ key: 'title', label: 'Title' }]}
+                  values={formData}
+                  meta={recordTranslationMeta?.fields}
+                  onChange={(field, value) => setFormData(prev => ({ ...prev, [field]: value }))}
+                />
               </div>
 
               {/* Trip Description */}
               {modalType === 'trip' && (
-                <div className={styles.formGroup}>
-                  <label>Detailed trip description in English (shown to customers - will be auto-translated to all languages)</label>
-                  <textarea
-                    name="tripDescriptionEn"
-                    value={formData.tripDescriptionEn}
-                    onChange={handleInputChange}
-                    placeholder="Write a comprehensive description of the trip: what the program includes, main landmarks, features..."
-                    className={styles.input}
-                    rows="8"
-                    style={{ resize: 'vertical' }}
+                <>
+                  <div className={styles.formGroup}>
+                    <label>Detailed trip description in English (shown to customers, translated into the other languages when you save)</label>
+                    <textarea
+                      name="tripDescriptionEn"
+                      value={formData.tripDescriptionEn}
+                      onChange={handleInputChange}
+                      placeholder="Write a comprehensive description of the trip: what the program includes, main landmarks, features..."
+                      className={styles.input}
+                      rows="8"
+                      style={{ resize: 'vertical' }}
+                    />
+                  </div>
+                  <TranslationPanel
+                    title="Trip description translations"
+                    fields={[{ key: 'tripDescription', label: 'Description', multiline: true, rows: 4 }]}
+                    values={formData}
+                    meta={recordTranslationMeta?.fields}
+                    onChange={(field, value) => setFormData(prev => ({ ...prev, [field]: value }))}
                   />
-                </div>
+                </>
               )}
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '1rem' }}>
@@ -2622,6 +2500,17 @@ export default function AdminServices() {
                                 />
                               </div>
 
+                              <TranslationPanel
+                                title={`Room translations: ${room.nameEn || room.nameAr || 'room'}`}
+                                fields={[
+                                  { key: 'name', label: 'Room name' },
+                                  { key: 'description', label: 'Description', multiline: true, rows: 2 },
+                                ]}
+                                values={room}
+                                meta={recordTranslationMeta?.rooms?.[room.id]}
+                                onChange={(field, value) => setRoomField(rIdx, field, value)}
+                              />
+
                               <div style={{ marginTop: '0.6rem' }}>
                                 <label style={{ fontSize: '0.78rem', color: 'var(--gold-400)', display: 'block', marginBottom: '4px' }}>
                                   🖼️ Room Category Image (Optional)
@@ -2683,7 +2572,7 @@ export default function AdminServices() {
 
                   {/* Description */}
                   <div className={styles.formGroup}>
-                    <label>Description in English (will be auto-translated to all languages)</label>
+                    <label>Description in English (translated into the other languages when you save)</label>
                     <textarea
                       name="descriptionEn"
                       value={formData.descriptionEn}
@@ -2693,6 +2582,16 @@ export default function AdminServices() {
                       rows="6"
                     ></textarea>
                   </div>
+
+                  {modalType === 'package' && (
+                    <TranslationPanel
+                      title="Description translations"
+                      fields={[{ key: 'description', label: 'Description', multiline: true, rows: 4 }]}
+                      values={formData}
+                      meta={recordTranslationMeta?.fields}
+                      onChange={(field, value) => setFormData(prev => ({ ...prev, [field]: value }))}
+                    />
+                  )}
 
 
                   {/* Tier Prices Toggle for Package */}
