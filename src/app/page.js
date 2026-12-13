@@ -981,7 +981,7 @@ export default function Home() {
       <section style={{ padding: 'var(--space-3xl) 0', background: 'transparent', borderTop: '1px solid var(--border-subtle)', position: 'relative' }}>
         <div className="container" style={{ textAlign: 'center', maxWidth: '750px', margin: '0 auto' }}>
           <span className="lux-eyebrow">
-            ⭐ {locale === 'ar' ? 'آراء عملائنا' : 'Client Testimonials'}
+            ⭐ {t('testimonials.eyebrow')}
           </span>
           <h2 style={{ fontSize: 'clamp(1.5rem, 3vw, 2rem)', fontWeight: '800', color: 'var(--text-primary)', marginBottom: '0.8rem' }}>
             {t('reviews.subtitle')}
@@ -1003,7 +1003,7 @@ export default function Home() {
               boxShadow: '0 4px 18px rgba(201, 162, 39, 0.35)'
             }}
           >
-            ⭐ {locale === 'ar' ? 'اقرأ آراء عملائنا أو شارك تجربتك' : 'Read Client Reviews & Share Your Experience'}
+            ⭐ {t('testimonials.button')}
           </Link>
         </div>
       </section>

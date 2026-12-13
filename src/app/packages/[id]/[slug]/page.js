@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import Navbar from '@/components/navigation/Navbar';
 import PackageMedia from './PackageMedia';
+import DescriptionBlocks from '@/components/DescriptionBlocks';
 import { internalPackages, getLocalizedPackage, translateDuration } from '@/lib/data';
 import { getPackagesCached, getTripsCached } from '@/lib/data-cache';
 import { tripPath, slugifyTitle } from '@/lib/trip-url';
@@ -240,7 +241,7 @@ export default async function PackageDetailPage({ params, searchParams }) {
                 {name}
               </h1>
               {description ? (
-                <p style={{ margin: 0, color: 'var(--text-secondary)', lineHeight: 1.75, whiteSpace: 'pre-line' }}>{description}</p>
+                <DescriptionBlocks text={description} />
               ) : null}
             </div>
           </div>
@@ -248,15 +249,32 @@ export default async function PackageDetailPage({ params, searchParams }) {
           <aside style={{ ...panel, padding: '22px' }}>
             {(isHotel ? nightly : (total || roomOnlyNightly)) ? (
               <>
-                <span style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>
-                  {isHotel || (!total && roomOnlyNightly > 0) ? t('pricePerNight') : t('price')}
-                </span>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', margin: '0.35rem 0 0.9rem' }}>
-                  <span style={{ fontFamily: 'var(--font-title)', fontSize: '2rem', fontWeight: 800, color: 'var(--emerald-600)' }}>
-                    {isHotel ? `€${nightly}` : `€${total || roomOnlyNightly}`}
-                  </span>
-                  {isHotel || (!total && roomOnlyNightly > 0) ? <span style={{ color: 'var(--text-tertiary)', fontSize: '0.9rem' }}>{t('perNightShort')}</span> : null}
-                </div>
+                {(() => {
+                  // A per-night price is one sentence ("от €100 за ночь", "ab €100
+                  // pro Nacht"), not a heading glued to a number and a suffix: in
+                  // Russian the fragments read as broken grammar.
+                  const perNight = isHotel || (!total && roomOnlyNightly > 0);
+                  const amount = isHotel ? nightly : (total || roomOnlyNightly);
+                  if (perNight) {
+                    return (
+                      <div style={{ fontFamily: 'var(--font-title)', fontSize: '1.55rem', fontWeight: 800, color: 'var(--emerald-600)', margin: '0.35rem 0 0.9rem', lineHeight: 1.25 }}>
+                        {t('perNightFrom', { price: amount })}
+                      </div>
+                    );
+                  }
+                  return (
+                    <>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>
+                        {t('price')}
+                      </span>
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', margin: '0.35rem 0 0.9rem' }}>
+                        <span style={{ fontFamily: 'var(--font-title)', fontSize: '2rem', fontWeight: 800, color: 'var(--emerald-600)' }}>
+                          {`€${amount}`}
+                        </span>
+                      </div>
+                    </>
+                  );
+                })()}
                 {!isHotel && offerPriceOf(pkg, total) !== null ? (
                   <div style={{ margin: '-0.4rem 0 0.9rem' }}>
                     <span style={{ padding: '2px 9px', borderRadius: '999px', background: 'rgba(201,162,39,0.14)', border: '1px solid rgba(201,162,39,0.45)', color: 'var(--gold-600)', fontSize: '0.74rem', fontWeight: 700 }}>

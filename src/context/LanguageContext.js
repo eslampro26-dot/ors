@@ -21,33 +21,45 @@ function writeLocaleCookie(locale) {
 }
 
 /**
- * Detects the locale for the user on first visit.
- * Only a language the visitor picked themselves is restored; otherwise English.
+ * The language this visitor picked in this browser, if any.
+ * Only a language the visitor picked themselves counts. The site does not
+ * follow the browser language or the URL, so nobody lands in a language they
+ * never chose. Arabic is not in SUPPORTED_LOCALES, so a legacy 'ar' value can
+ * never bring an Arabic site back.
  */
-function detectInitialLocale() {
-  if (typeof window === 'undefined') return 'en';
+function savedLocale() {
+  if (typeof window === 'undefined') return null;
+  const saved = localStorage.getItem('orluxus_locale');
+  if (saved && SUPPORTED_LOCALES.includes(saved)) return saved;
+  if (saved) localStorage.removeItem('orluxus_locale');
+  return null;
+}
 
-  // Only a language the visitor picked themselves is restored. The site does
-  // not follow the browser language or the URL, so nobody lands in a language
-  // they never chose. Arabic is not in SUPPORTED_LOCALES, so a legacy 'ar'
-  // value can never bring an Arabic site back.
-  const savedLocale = localStorage.getItem('orluxus_locale');
-  if (savedLocale && SUPPORTED_LOCALES.includes(savedLocale)) {
-    return savedLocale;
-  }
-  if (savedLocale) {
-    localStorage.removeItem('orluxus_locale');
-  }
+function validLocale(value) {
+  const loc = String(value || '').toLowerCase();
+  return SUPPORTED_LOCALES.includes(loc) ? loc : null;
+}
+
+/**
+ * The locale to start from.
+ * The server reads the cookie, so its HTML already carries the visitor's
+ * language; starting from the same value keeps the first client render (the
+ * footer and every other client component) in that language instead of English.
+ * A saved choice in this browser still wins, because it is the newest thing the
+ * visitor decided.
+ */
+function detectInitialLocale(serverLocale) {
+  return savedLocale() || validLocale(serverLocale) || 'en';
   return 'en';
 }
 
-export function LanguageProvider({ children }) {
-  const [locale, setLocaleState] = useState('en');
+export function LanguageProvider({ children, initialLocale = 'en' }) {
+  const [locale, setLocaleState] = useState(() => validLocale(initialLocale) || 'en');
   const [isReady, setIsReady] = useState(true);
 
   useEffect(() => {
-    const detected = detectInitialLocale();
-    if (detected && detected !== 'en') {
+    const detected = detectInitialLocale(initialLocale);
+    if (detected && detected !== locale) {
       setLocaleState(detected);
     }
 

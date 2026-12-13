@@ -45,6 +45,7 @@ const LABELS = {
     nightOne: 'night',
     nightFew: 'nights',
     nightMany: 'nights',
+    perNightFrom: 'From €{price} per night',
   },
   de: {
     perPerson: 'pro Person', duration: 'Dauer',
@@ -85,6 +86,7 @@ const LABELS = {
     nightOne: 'Nacht',
     nightFew: 'Nächte',
     nightMany: 'Nächte',
+    perNightFrom: 'Ab €{price} pro Nacht',
   },
   fr: {
     perPerson: 'par personne', duration: 'Durée',
@@ -125,6 +127,7 @@ const LABELS = {
     nightOne: 'nuit',
     nightFew: 'nuits',
     nightMany: 'nuits',
+    perNightFrom: 'À partir de €{price} par nuit',
   },
   es: {
     perPerson: 'por persona', duration: 'Duración',
@@ -165,6 +168,7 @@ const LABELS = {
     nightOne: 'noche',
     nightFew: 'noches',
     nightMany: 'noches',
+    perNightFrom: 'Desde €{price} por noche',
   },
   it: {
     perPerson: 'a persona', duration: 'Durata',
@@ -205,6 +209,7 @@ const LABELS = {
     nightOne: 'notte',
     nightFew: 'notti',
     nightMany: 'notti',
+    perNightFrom: 'Da €{price} a notte',
   },
   ru: {
     perPerson: 'с человека', duration: 'Длительность',
@@ -233,7 +238,7 @@ const LABELS = {
     offerBadge: 'Акция €{price}',
     fromPrice: 'от €{price}',
     room: 'Номер',
-    perNightShort: '/ ночь',
+    perNightShort: 'за ночь',
     totalOf: '{total} всего',
     chooseRoom: 'Выберите номер',
     occSingle: 'Одноместный',
@@ -245,6 +250,7 @@ const LABELS = {
     nightOne: 'ночь',
     nightFew: 'ночи',
     nightMany: 'ночей',
+    perNightFrom: 'от €{price} за ночь',
   },
   tr: {
     perPerson: 'kişi başı', duration: 'Süre',
@@ -285,6 +291,7 @@ const LABELS = {
     nightOne: 'gece',
     nightFew: 'gece',
     nightMany: 'gece',
+    perNightFrom: '€{price} / gece',
   },
   zh: {
     perPerson: '每人', duration: '时长',
@@ -325,6 +332,7 @@ const LABELS = {
     nightOne: '晚',
     nightFew: '晚',
     nightMany: '晚',
+    perNightFrom: '€{price} 起每晚',
   },
   ja: {
     perPerson: 'お一人', duration: '所要時間',
@@ -365,6 +373,7 @@ const LABELS = {
     nightOne: '泊',
     nightFew: '泊',
     nightMany: '泊',
+    perNightFrom: '€{price}〜1泊',
   },
 };
 
@@ -402,4 +411,53 @@ export function countLabel(locale, count, base) {
   const form = pluralForm(locale, count);
   const suffix = form === 'one' ? 'One' : form === 'few' ? 'Few' : 'Many';
   return `${count} ${detailLabel(locale, `${base}${suffix}`)}`;
+}
+
+// Russian is the only supported language with a case system, and the stored
+// category and city names are nominative. "More {category} in {city}" needs the
+// genitive for the category and the prepositional for the city, so those two
+// forms live here instead of being glued from fragments on the page.
+const RU_CATEGORY_GENITIVE = {
+  'restaurants-cafes': 'ресторанов и кафе',
+  'sea-trips': 'морских круизов',
+  'desert-trips': 'сафари по пустыне',
+  'city-tours': 'городских экскурсий',
+  'internal-packages': 'внутренних пакетов',
+  restaurants: 'ресторанов',
+  cafes: 'кафе',
+  shopping: 'шопинга',
+  transfers: 'трансферов',
+  entertainment: 'развлечений',
+  packages: 'туристических пакетов',
+};
+
+const RU_CITY_PREPOSITIONAL = {
+  hurghada: 'Хургаде',
+  'marsa-alam': 'Марса-Аламе',
+  'sharm-el-sheikh': 'Шарм-эш-Шейхе',
+  'north-coast': 'Северном побережье',
+  cairo: 'Каире',
+  luxor: 'Луксоре',
+};
+
+/** A city's name in the visitor's language, from the stored `names` map. */
+export function cityNameFor(city, locale) {
+  const names = city?.names || {};
+  return String(names[locale] || city?.nameEn || city?.slug || '').trim();
+}
+
+/** "More {category} in {city}" / "See all {category} in {city}", with Russian cases. */
+export function categoryInCityLabel(locale, kind, { categoryId, categoryName, citySlug, cityName } = {}) {
+  const loc = String(locale || 'en').toLowerCase();
+  if (loc === 'ru') {
+    const city = RU_CITY_PREPOSITIONAL[citySlug] || cityName;
+    // Inside a sentence the category is not a heading: "Все морские круизы",
+    // not "Все Морские круизы".
+    const lower = String(categoryName || '');
+    const plain = lower ? lower.charAt(0).toLowerCase() + lower.slice(1) : lower;
+    if (kind === 'seeAll') return `Все ${plain} в ${city}`;
+    const genitive = RU_CATEGORY_GENITIVE[categoryId] || plain;
+    return `Больше ${genitive} в ${city}`;
+  }
+  return detailLabel(loc, kind, { category: categoryName, city: cityName });
 }

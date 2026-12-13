@@ -16,6 +16,7 @@ import InstallAppBanner from "@/components/InstallAppBanner";
 import MainFooter from "@/components/MainFooter";
 
 import { headers } from "next/headers";
+import { getServerLocale } from "@/lib/serverLocale";
 
 const RTL_LOCALES = ['ar'];
 
@@ -39,6 +40,9 @@ export async function generateMetadata({ params }) {
 export default async function RootLayout({ children, params }) {
   const headersList = await headers();
   const nonce = headersList.get('x-nonce') || undefined;
+  // The same cookie the server components read, so the client components (the
+  // footer among them) render in the visitor's language from the first paint.
+  const initialLocale = await getServerLocale();
 
   const locale = params?.locale || 'en';
   const dir = getDirection(locale);
@@ -108,7 +112,7 @@ export default async function RootLayout({ children, params }) {
       </head>
       <body suppressHydrationWarning>
         <GlobalBackground />
-        <LanguageProvider>
+        <LanguageProvider initialLocale={initialLocale}>
           <CurrencyProvider>
             <SkipToContent />
             <SplashScreen />

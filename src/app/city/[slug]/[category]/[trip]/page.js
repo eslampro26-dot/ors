@@ -4,10 +4,11 @@ import { cities, getCategoryName, getTripTiers, translateDuration } from '@/lib/
 import { getTripsCached } from '@/lib/data-cache';
 import { findTripBySlug, tripPath } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
+import DescriptionBlocks from '@/components/DescriptionBlocks';
 import { cleanTitle, tripTierExcerpt } from '@/lib/text';
 import { offerPriceOf } from '@/lib/offers';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
-import { detailLabel } from '@/lib/detailLabels';
+import { detailLabel, cityNameFor, categoryInCityLabel } from '@/lib/detailLabels';
 
 // Places, not products: no price, no offer, no booking handoff.
 const VENUE_CATEGORIES = new Set(['restaurants', 'cafes']);
@@ -43,7 +44,8 @@ export async function generateMetadata({ params }) {
   // the response starts streaming, or an unknown trip answers 200 with a soft 404.
   if (!trip) notFound();
 
-  const cityName = city?.nameEn || slug;
+  const locale = await getServerLocale();
+  const cityName = cityNameFor(city, locale) || slug;
   const title = cleanTitle(trip.titleEn || trip.title || 'Trip');
   // Restaurants and cafes are places, not products: the stored 1 is a
   // placeholder, not a price, so it never appears in a title or description.
@@ -90,7 +92,7 @@ export default async function TripPage({ params, searchParams }) {
   // component cannot see the client's language context.
   const locale = await getServerLocale();
   const t = (key, params) => detailLabel(locale, key, params);
-  const cityName = city.nameEn;
+  const cityName = cityNameFor(city, locale);
   const categoryName = getCategoryName(category, locale);
   const title = cleanTitle(localizedField(trip, 'title', locale) || trip.titleEn || trip.title || 'Trip');
   const isVenue = VENUE_CATEGORIES.has(String(category || '').toLowerCase());
@@ -204,7 +206,7 @@ export default async function TripPage({ params, searchParams }) {
         {description && (
           <section style={{ marginBottom: '1.75rem', maxWidth: '820px' }}>
             <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{isVenue ? t('aboutThisPlace') : t('aboutThisTrip')}</h2>
-            <p style={{ lineHeight: 1.8 }}>{description}</p>
+            <DescriptionBlocks text={description} style={{ lineHeight: 1.8 }} />
           </section>
         )}
 
@@ -243,7 +245,7 @@ export default async function TripPage({ params, searchParams }) {
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '2.5rem' }}>
           {/* A venue has no price to charge, so it has no checkout handoff. */}
           {!isVenue && <Link href={checkoutHref} className="btn btn-primary">{t('bookThisTrip')}</Link>}
-          <Link href={`/city/${slug}/${category}`} className="btn btn-secondary">{t('seeAll', { category: categoryName, city: cityName })}</Link>
+          <Link href={`/city/${slug}/${category}`} className="btn btn-secondary">{categoryInCityLabel(locale, 'seeAll', { categoryId: category, categoryName, citySlug: slug, cityName })}</Link>
         </div>
 
         {faqs.length > 0 && (
@@ -260,7 +262,7 @@ export default async function TripPage({ params, searchParams }) {
 
         {related.length > 0 && (
           <section>
-            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.8rem' }}>{t('moreIn', { category: categoryName, city: cityName })}</h2>
+            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.8rem' }}>{categoryInCityLabel(locale, 'moreIn', { categoryId: category, categoryName, citySlug: slug, cityName })}</h2>
             <ul style={{ lineHeight: 2 }}>
               {related.map((t) => (
                 <li key={t.id}>

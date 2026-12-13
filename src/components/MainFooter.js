@@ -147,7 +147,7 @@ export default function MainFooter() {
               </span>
               {/* Bank Transfer Badge */}
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'rgba(201,162,39,0.16)', color: '#fbbf24', border: '1px solid rgba(201,162,39,0.45)', borderRadius: '6px', padding: '4px 9px', fontWeight: '700', fontSize: '0.75rem' }}>
-                🏦 Bank Transfer
+                🏦 {t('footer.bankTransfer')}
               </span>
             </div>
             <p className="lux-footer-muted" style={{ margin: 0 }}>
@@ -174,7 +174,7 @@ export default function MainFooter() {
             >
               <span style={{ fontSize: '1rem', lineHeight: 1, flexShrink: 0 }}>📍</span>
               <span style={{ textDecoration: 'underline', textUnderlineOffset: '2px' }}>
-                {siteSettings?.companyAddress || (locale === 'ar' ? 'الدور الثالث، عمارة 11، خلف بيتك، ش تقسيم طريق النصر - 111، الغردقة، البحر الأحمر' : '3rd Floor, Building 11, Behind Beitak, Taqseem Tareeq El Nasr St - 111, Hurghada, Red Sea')}
+                {siteSettings?.companyAddress || (locale === 'ar' ? 'الدور الثالث، عمارة 11، خلف بيتك، ش تقسيم طريق النصر - 111، الغردقة، البحر الأحمر' : t('footer.address'))}
               </span>
             </a>
 
@@ -182,7 +182,7 @@ export default function MainFooter() {
             <div className="lux-tax-badge" style={{ marginBottom: '1rem' }}>
               <span>📜</span>
               <span>
-                {locale === 'ar' ? 'رقم التسجيل الضريبي: ' : 'Tax Reg. No: '}
+                {locale === 'ar' ? 'رقم التسجيل الضريبي: ' : t('footer.taxRegNo')}
                 <strong>
                   781-373-557
                 </strong>
@@ -259,7 +259,7 @@ export default function MainFooter() {
           position: 'relative',
           zIndex: 2
         }}>
-          <span>{t('footer.copyright', { year: new Date().getFullYear(), siteName })} • {locale === 'ar' ? 'س.ض: 781-373-557' : 'Tax ID: 781-373-557'}</span>
+          <span>{t('footer.copyright', { year: new Date().getFullYear(), siteName })} • {locale === 'ar' ? 'س.ض: 781-373-557' : `${t('footer.taxId')}781-373-557`}</span>
           <span>{t('common.designedBy')}</span>
         </div>
       </footer>
