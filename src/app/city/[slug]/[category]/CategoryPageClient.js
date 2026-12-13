@@ -15,7 +15,7 @@ import DualPrice from '@/components/DualPrice';
 import { buildGoogleMapsEmbedUrl } from '@/lib/googleMaps';
 import { tripPath } from '@/lib/trip-url';
 import { tripTierExcerpt } from '@/lib/text';
-import { offerPriceOf } from '@/lib/offers';
+import { fromPriceOf } from '@/lib/pricing';
 
 
 // Restaurants and cafes are places, not products: their stored 1 is a
@@ -320,11 +320,9 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
               const currentTierId = selectedTiers[trip.id] || 'economy';
               const tiers = getTripTiers(trip);
               const activeTier = tiers.find(t => t.id === currentTierId) || tiers[0];
-              // The card shows the price the customer is charged (the tier price)
-              // and, next to it, the stored offer price when there is one. The
-              // offer is a showcase number and is never what gets charged, so it
-              // is labelled as an offer instead of replacing the real price.
-              const offerPrice = offerPriceOf(trip, activeTier.price);
+              // One number, and it is bookable: the cheapest price this record
+              // sells at. The stored showcase price is not shown here at all.
+              const fromPrice = fromPriceOf({ tiers, record: trip });
               
               return (
                 <Link
@@ -467,35 +465,14 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                             {t('common.from')}
                           </span>
                         )}
-                        {isVenue ? null : (
-                          <>
-                            <DualPrice
-                              amount={activeTier.price}
-                              baseCurrency={trip.currency || '€'}
-                              layout="stacked"
-                              fontSize="1.35rem"
-                              color="var(--gold-500)"
-                            />
-                            {offerPrice !== null && (
-                              <span
-                                title={`${t('common.offer')} €${offerPrice} — ${t('common.perPerson')}`}
-                                style={{
-                                  display: 'inline-block',
-                                  marginTop: '6px',
-                                  padding: '2px 9px',
-                                  borderRadius: '999px',
-                                  background: 'rgba(201,162,39,0.14)',
-                                  border: '1px solid rgba(201,162,39,0.45)',
-                                  color: 'var(--gold-600)',
-                                  fontSize: '0.72rem',
-                                  fontWeight: '700',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {t('common.offer')} €{offerPrice}
-                              </span>
-                            )}
-                          </>
+                        {isVenue || fromPrice === null ? null : (
+                          <DualPrice
+                            amount={fromPrice}
+                            baseCurrency={trip.currency || '€'}
+                            layout="stacked"
+                            fontSize="1.35rem"
+                            color="var(--gold-500)"
+                          />
                         )}
                       </div>
                     </div>

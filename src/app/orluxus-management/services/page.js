@@ -1776,13 +1776,13 @@ export default function AdminServices() {
 
                 {/* Display "Starting From" Price (Showcase Only) */}
                 <div className={styles.formGroup}>
-                  <label style={{ color: 'var(--gold-400)' }}>🏷️ Display &quot;Starting From&quot; Price (€) <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>(offer shown next to the real price; the real price is what is charged)</span></label>
+                  <label style={{ color: 'var(--gold-400)' }}>🏷️ Display &quot;Starting From&quot; Price (€) <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>(kept for your records, no longer shown on the site: cards now show the cheapest price the record actually sells at)</span></label>
                   <input 
                     type="number" 
                     name="displayPrice" 
                     value={formData.displayPrice || ''} 
                     onChange={handleInputChange}
-                    placeholder="e.g. 29 (offer shown next to the real price)"
+                    placeholder="e.g. 29 (not shown on the site any more)"
                     className={styles.input}
                     min="0"
                   />

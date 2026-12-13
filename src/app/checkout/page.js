@@ -7,6 +7,7 @@ import Navbar from '@/components/navigation/Navbar';
 import { validatePromoCode } from '@/lib/db';
 import { createDafahCheckoutSession } from '@/lib/dafah';
 import { createPaytabsPayment } from '@/lib/paytabs';
+import { PAYTABS_ENABLED } from '@/lib/paymentGateways';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import { useSettings } from '@/hooks/useSettings';
@@ -770,7 +771,10 @@ function CheckoutContent() {
   };
 
   // Handle Card Payment through Paytabs with strict EGP settlement compliance
+  // PayTabs is switched off (see paymentGateways.js): the handler stays for when
+  // it comes back, but it must never start a session while the flag is false.
   const handlePaytabsPayment = async () => {
+    if (!PAYTABS_ENABLED) return;
     setIsSimulatingPayment(true);
     const txId = `paytabs-tx-${Date.now()}`;
     const bookingId = `BK-${txId.replace('paytabs-tx-', '')}`;
@@ -2950,8 +2954,8 @@ function CheckoutContent() {
                   )}
 
 
-                  {/* PAYTABS SUB-VIEW */}
-                  {selectedPayMethod === 'paytabs' && (
+                  {/* PAYTABS SUB-VIEW - only rendered when the gateway is on */}
+                  {PAYTABS_ENABLED && selectedPayMethod === 'paytabs' && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
                       <h4 style={{ color: 'var(--text-primary)', marginBottom: '1.2rem', fontWeight: 'bold' }}>Paytabs Secure Payment:</h4>
                       <p style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem', marginBottom: '1.5rem' }}>

@@ -50,7 +50,9 @@ export default function AdminSettings() {
   const [paytabsServerKey, setPaytabsServerKey] = useState('S6J9TZWKZW-J92RJLWRLR-K92HRBZRKN');
   const [paytabsClientKey, setPaytabsClientKey] = useState('CMK2KG-HGPR6P-MR6BVR-KN7KNT');
   const [paytabsApiUrl, setPaytabsApiUrl] = useState('https://secure-egypt.paytabs.com/payment/request');
-  const [paytabsEnabled, setPaytabsEnabled] = useState(true);
+  // PayTabs is switched off in the app (src/lib/paymentGateways.js). The fields
+  // and credentials stay so it can come back, but this toggle cannot switch it on.
+  const [paytabsEnabled, setPaytabsEnabled] = useState(false);
   const [paytabsTestStatus, setPaytabsTestStatus] = useState(''); // '', 'testing', 'ok', 'fail'
   const [paytabsTestMessage, setPaytabsTestMessage] = useState('');
 
@@ -227,7 +229,9 @@ export default function AdminSettings() {
           if (data.paytabsServerKey) setPaytabsServerKey(data.paytabsServerKey);
           if (data.paytabsClientKey) setPaytabsClientKey(data.paytabsClientKey);
           if (data.paytabsApiUrl) setPaytabsApiUrl(data.paytabsApiUrl);
-          if (data.paytabsEnabled !== undefined) setPaytabsEnabled(data.paytabsEnabled === true || data.paytabsEnabled === 'true');
+          // Always read back as off: the gateway is disabled in the app, whatever
+          // an older settings document says.
+          setPaytabsEnabled(false);
           
           // Direct PayPal Gateway Settings
           if (data.paypalEmail) setPaypalEmail(data.paypalEmail);
@@ -337,7 +341,7 @@ export default function AdminSettings() {
           paytabsServerKey,
           paytabsClientKey,
           paytabsApiUrl,
-          paytabsEnabled,
+          paytabsEnabled: false,
           bankAccounts,
           customBankGatewayEnabled,
           cardAccounts,
@@ -1097,13 +1101,16 @@ export default function AdminSettings() {
               <input 
                 type="checkbox" 
                 checked={paytabsEnabled}
+                disabled
                 onChange={(e) => setPaytabsEnabled(e.target.checked)}
-                style={{ width: '20px', height: '20px', cursor: 'pointer' }}
+                style={{ width: '20px', height: '20px', cursor: 'not-allowed', opacity: 0.5 }}
                 id="paytabsToggle"
               />
-              <label htmlFor="paytabsToggle" style={{ display: 'block', cursor: 'pointer' }}>
+              <label htmlFor="paytabsToggle" style={{ display: 'block', cursor: 'default' }}>
                 <span style={{ display: 'block', color: 'var(--text-primary)', fontWeight: 'bold' }}>Enable Paytabs Card Payment Gateway</span>
-                <span style={{ display: 'block', color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>Allows clients to pay instantly by card with automatic bank settlement</span>
+                <span style={{ display: 'block', color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>
+                  Switched off for now: PayTabs is not offered at checkout. The credentials below are kept so it can be turned back on.
+                </span>
               </label>
             </div>
 

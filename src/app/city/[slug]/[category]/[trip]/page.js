@@ -6,7 +6,7 @@ import { findTripBySlug, tripPath } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
 import DescriptionBlocks from '@/components/DescriptionBlocks';
 import { cleanTitle, tripTierExcerpt } from '@/lib/text';
-import { offerPriceOf } from '@/lib/offers';
+import { fromPriceOf } from '@/lib/pricing';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
 import { detailLabel, cityNameFor, categoryInCityLabel } from '@/lib/detailLabels';
 
@@ -106,7 +106,9 @@ export default async function TripPage({ params, searchParams }) {
   const tierPrice = Number(tier?.price) || 0;
   // A venue has no price to show: the stored 1 is a placeholder.
   const price = isVenue ? 0 : tierPrice;
-  const offerPrice = isVenue ? null : offerPriceOf(trip, tierPrice);
+  // The page's own headline price is the cheapest bookable price, the same number
+  // a card for this trip shows.
+  const fromPrice = isVenue ? null : fromPriceOf({ tiers, record: trip });
   const duration = translateDuration(trip, locale) || trip.duration || '';
   const description = localizedField(trip, 'tripDescription', locale) || trip.tripDescriptionEn || '';
   const meetingPoint = trip.locationUrl || '';
@@ -195,7 +197,7 @@ export default async function TripPage({ params, searchParams }) {
         <p style={{ fontSize: '1.05rem', marginBottom: '1.5rem', opacity: 0.9 }}>
           {cityName} · {categoryName}
           {duration ? ` · ${duration}` : ''}
-          {price > 0 ? ` · €${price} ${t('perPerson')}` : ''}
+          {fromPrice ? ` · ${t('fromPrice', { price: fromPrice })} ${t('perPerson')}` : ''}
         </p>
 
         {images[0] && (
@@ -225,7 +227,6 @@ export default async function TripPage({ params, searchParams }) {
           )}
           <ul style={{ lineHeight: 1.9, paddingLeft: '1.2rem' }}>
             {price > 0 && <li>{t('standardPrice', { tier: tierName, price })}</li>}
-            {offerPrice !== null && <li>{t('offerPrice', { price: offerPrice })}</li>}
             {duration && <li>{t('duration')}: {duration}</li>}
             {tier?.childPrice > 0 && <li>{t('childPrice', { price: tier.childPrice })}</li>}
             {tier?.infantPrice > 0 && <li>{t('infantPrice', { price: tier.infantPrice })}</li>}

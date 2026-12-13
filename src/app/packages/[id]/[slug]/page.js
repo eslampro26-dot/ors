@@ -7,7 +7,6 @@ import { internalPackages, getLocalizedPackage, translateDuration } from '@/lib/
 import { getPackagesCached, getTripsCached } from '@/lib/data-cache';
 import { tripPath, slugifyTitle } from '@/lib/trip-url';
 import { cleanTitle } from '@/lib/text';
-import { offerPriceOf } from '@/lib/offers';
 import { hasRealRoomRates, lowestRoomRate } from '@/lib/rooms';
 import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
@@ -275,13 +274,6 @@ export default async function PackageDetailPage({ params, searchParams }) {
                     </>
                   );
                 })()}
-                {!isHotel && offerPriceOf(pkg, total) !== null ? (
-                  <div style={{ margin: '-0.4rem 0 0.9rem' }}>
-                    <span style={{ padding: '2px 9px', borderRadius: '999px', background: 'rgba(201,162,39,0.14)', border: '1px solid rgba(201,162,39,0.45)', color: 'var(--gold-600)', fontSize: '0.74rem', fontWeight: 700 }}>
-                      {t('offerBadge', { price: offerPriceOf(pkg, total) })}
-                    </span>
-                  </div>
-                ) : null}
               </>
             ) : null}
 
