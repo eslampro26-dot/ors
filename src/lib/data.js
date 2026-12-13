@@ -227,10 +227,13 @@ export const cities = [
 export const internalPackages = [
   {
     id: "relaxation",
+    // The section is Hotels in every language: the public menu, the city pages
+    // and the admin panel all read this name. The stored id stays "relaxation"
+    // so existing records keep working.
     names: {
-      en: "Hotel", ar: "باقات الاسترخاء", de: "Entspannungspakete", fr: "Formules Détente",
-      es: "Paquetes de Relajación", it: "Pacchetti Relax", ru: "Пакеты для отдыха", tr: "Dinlenme Paketleri",
-      zh: "休闲度假套餐", ja: "リラクゼーションパック"
+      en: "Hotels", ar: "فنادق", de: "Hotels", fr: "Hôtels",
+      es: "Hoteles", it: "Hotel", ru: "Отели", tr: "Oteller",
+      zh: "酒店", ja: "ホテル"
     },
     descriptions: {
       en: "A curated set of relaxed, easy-going trips and days out across Egypt",

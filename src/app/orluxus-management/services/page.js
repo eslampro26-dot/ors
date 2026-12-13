@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { cities, internalPackages, categoryTranslations } from '@/lib/data';
 import { getTripsForAdmin as getTrips, getTripForAdmin, getPackageForAdmin, addTrip, updateTrip, deleteTrip, getPackages, addPackage, updatePackage, deletePackage } from '@/lib/db';
 import { useSettings } from '@/hooks/useSettings';
+import { resolvedPackagePrice, packagePriceSource } from '@/lib/rooms';
 import styles from './page.module.css';
 
 // Category Icons
@@ -35,10 +36,9 @@ const PRESET_SPECIAL_REQUESTS = [
   { id: 'snorkeling_gear', labelEn: 'Snorkeling Gear', labelAr: 'Snorkeling Gear' },
 ];
 
-// Admin-only section name. The stored package type keeps its own name (the
-// public site still reads that one), but in the panel this section is Hotels.
-const ADMIN_PACKAGE_LABELS = { relaxation: 'فنادق' };
-const adminPackageLabel = (pkg) => ADMIN_PACKAGE_LABELS[pkg.id] || pkg.names?.ar || pkg.id;
+// The section name comes from the package type itself (Hotels, in every
+// language), so the panel and the public site can never disagree again.
+const adminPackageLabel = (pkg) => pkg.names?.ar || pkg.id;
 
 // Restaurants and cafes are one section on the public site; the admin keeps the
 // two stored categories but shows them as one list. Each item keeps its own
@@ -201,13 +201,12 @@ export default function AdminServices() {
     hotelAddress: '',
     hotelDiscount: '',
     hotelCancellationPolicy: '',
-    hotelRooms: [
-      { id: 'standard', nameAr: 'غرفة قياسية (Standard Room)', nameEn: 'Standard Room', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'شاملة الإفطار وواي فاي مجاني', descriptionEn: 'Breakfast included, Free Wi-Fi' },
-      { id: 'deluxe', nameAr: 'غرفة ديلوكس (Deluxe Room)', nameEn: 'Deluxe Room', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'إطلالة جزئية على البحر أو المسبح، إفطار فاخر', descriptionEn: 'Partial sea/pool view, luxury breakfast' },
-      { id: 'sea_view', nameAr: 'غرفة إطلالة بانورامية على البحر (Sea View)', nameEn: 'Sea View Suite', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'إطلالة أمامية مباشرة، شرفة خاصة، خدمة غرف VIP', descriptionEn: 'Direct sea view, private balcony, VIP service' },
-      { id: 'family_suite', nameAr: 'جناح عائلي (Family Suite)', nameEn: 'Family Suite', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'غرفتان وصالة، شامل الإفطار والعشاء العائلي', descriptionEn: '2 bedrooms + lounge, half board' },
-      { id: 'royal_suite', nameAr: 'جناح ملكي (Royal Suite)', nameEn: 'Royal Suite', priceSingle: '', priceDouble: '', priceTriple: '', descriptionAr: 'فخامة ملكية، جاكوزي خاص، نقل مجاني من المطار', descriptionEn: 'Royal luxury, private jacuzzi, free airport transfer' }
-    ]
+    // No invented room categories. The old default list of five empty rooms was
+    // written into every new record, and the public pages then offered "Standard
+    // Room / Deluxe Room / Sea View Suite / Family Suite" on packages that have
+    // nothing to do with rooms. A room category is added only when the operator
+    // adds one, and it is shown only when it carries a rate.
+    hotelRooms: []
   });
   const [useTierPrices, setUseTierPrices] = useState(false);
   const [activeLangTab, setActiveLangTab] = useState('ar');
@@ -633,7 +632,7 @@ export default function AdminServices() {
       const effectiveTitleEn = titleEn || titleAr || titleDe;
       const effectiveDesc = tripDescriptionEn || tripDescription || '';
 
-      if (!effectiveTitleEn || basePrice <= 0) {
+      if (!effectiveTitleEn || !(basePrice > 0)) {
         alert('Please fill in the title and base price!');
         return;
       }
@@ -921,12 +920,26 @@ export default function AdminServices() {
       }
     } else {
       const { category, titleAr, titleEn, price, duration, descriptionEn, icon, image, images, economyPrice, businessPrice, vipPrice, childPrice, economyChildPrice, businessChildPrice, vipChildPrice, infantPrice, economyInfantPrice, businessInfantPrice, vipInfantPrice, additionalPersonPrice, economyAdditionalPersonPrice, businessAdditionalPersonPrice, vipAdditionalPersonPrice } = formData;
-      const basePrice = useTierPrices ? (parseFloat(economyPrice) || 0) : parseFloat(price);
+      // An empty base price is allowed for a package: its price can live in the
+      // room categories instead. What is not allowed is a price that was typed
+      // and is not a number - parseFloat('') is NaN, and NaN used to slip past
+      // the old `basePrice <= 0` check and be stored as a null price.
+      const typedPrice = String(price ?? '').trim();
+      const basePrice = useTierPrices ? (parseFloat(economyPrice) || 0) : parseFloat(typedPrice);
+      const hasUsablePrice = Number.isFinite(basePrice) && basePrice > 0;
+      if (!useTierPrices && typedPrice !== '' && !Number.isFinite(basePrice)) {
+        alert('The base price is not a valid number.');
+        return;
+      }
       
       const effectiveTitleEn = titleEn || titleAr;
       const effectiveTitleAr = titleAr || titleEn;
-      if (!effectiveTitleEn || basePrice <= 0) {
-        alert('Please fill in the title and price!');
+      if (!effectiveTitleEn) {
+        alert('Please fill in the title!');
+        return;
+      }
+      if (useTierPrices && !hasUsablePrice) {
+        alert('Please fill in the economy price!');
         return;
       }
 
@@ -1043,15 +1056,17 @@ export default function AdminServices() {
           titleTr: translatedTitles.titleTr,
           titleZh: translatedTitles.titleZh,
           titleJa: translatedTitles.titleJa,
-          price: basePrice,
+          // Empty stays empty (null): a package priced by its room categories
+          // must not be given a price nobody typed.
+          price: hasUsablePrice ? basePrice : null,
           // The package form has the same "Display Starting From" field as the
           // trip form; it was simply never sent, so a package offer price was
           // dropped on save and the field came back empty on the next open.
           displayPrice: formData.displayPrice ? (parseFloat(formData.displayPrice) || null) : null,
           enableTiers: pkgHadTiers,
           economyPrice: pkgHadTiers
-            ? (parseFloat(economyPrice) || Number(originalPkgRecord?.economyPrice) || basePrice)
-            : basePrice,
+            ? (parseFloat(economyPrice) || Number(originalPkgRecord?.economyPrice) || (hasUsablePrice ? basePrice : null))
+            : (hasUsablePrice ? basePrice : null),
           businessPrice: pkgHadTiers
             ? (parseFloat(businessPrice) || Number(originalPkgRecord?.businessPrice) || null)
             : null,
@@ -1152,7 +1167,14 @@ export default function AdminServices() {
           }
           const openedPkgForm = openedFormJson ? JSON.parse(openedFormJson) : null;
           const pkgChangedKeys = editedFormKeys(packagePayload, formData, openedPkgForm);
-          const samePkgValue = (a, b) => String(a ?? '') === String(b ?? '');
+          // An empty price is stored as null. Comparing it against the NaN the
+          // form produces for an empty number field used to report a successful
+          // save as "not confirmed, the read-back still shows different values
+          // for price". Every empty spelling counts as the same value here.
+          const samePkgValue = (a, b) => {
+            const norm = (v) => (v === null || v === undefined || v === '' || (typeof v === 'number' && Number.isNaN(v)) ? '' : String(v));
+            return norm(a) === norm(b);
+          };
           const pkgDiffering = savedPkg ? pkgChangedKeys.filter(k => !samePkgValue(savedPkg[k], packagePayload[k])) : [];
           if (!savedPkg || pkgDiffering.length > 0) {
             alert(pkgReadBackFailed
@@ -1591,9 +1613,25 @@ export default function AdminServices() {
                             <span style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem', fontFamily: 'var(--font-en)' }}>{item.titleEn}</span>
                           </div>
                           <div style={{ textAlign: 'right', fontFamily: 'var(--font-en)' }}>
-                            <div style={{ color: 'var(--gold-600)', fontWeight: 'bold', fontSize: '1.1rem' }}>
-                              €{item.price}
-                            </div>
+                            {/* A package priced by its room categories has no
+                                package-level price: show the resolved price
+                                (cheapest room rate) instead of a blank. */}
+                            {(() => {
+                              const resolved = resolvedPackagePrice(item);
+                              const fromRooms = packagePriceSource(item) === 'rooms';
+                              if (!resolved) {
+                                return (
+                                  <div style={{ color: 'var(--coral-600)', fontWeight: 700, fontSize: '0.85rem' }}>
+                                    No price set
+                                  </div>
+                                );
+                              }
+                              return (
+                                <div style={{ color: 'var(--gold-600)', fontWeight: 'bold', fontSize: '1.1rem' }}>
+                                  {fromRooms ? `from €${resolved}` : `€${resolved}`}
+                                </div>
+                              );
+                            })()}
                             {Number(item.displayPrice) > 0 && (
                               <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-tertiary)' }}>
                                 Offer €{item.displayPrice} shown on the site · charged €{item.price}

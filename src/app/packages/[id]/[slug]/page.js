@@ -7,6 +7,7 @@ import { getPackagesCached, getTripsCached } from '@/lib/data-cache';
 import { tripPath, slugifyTitle } from '@/lib/trip-url';
 import { cleanTitle } from '@/lib/text';
 import { offerPriceOf } from '@/lib/offers';
+import { hasRealRoomRates, lowestRoomRate } from '@/lib/rooms';
 import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
 
 export const dynamic = 'force-dynamic';
@@ -142,18 +143,27 @@ export default async function PackageDetailPage({ params, searchParams }) {
 
   const rooms = roomsOf(pkg);
   const isHotel = pkg.isHotel === true && !['nile-cruise', 'beach'].includes(id);
+  // Only a room category with a real rate is a room option. The admin used to
+  // write a list of empty room categories into every new package, and the page
+  // then offered "Standard Room / Deluxe Room / Sea View Suite" on packages
+  // that have nothing to do with rooms.
+  const pricedRooms = hasRealRoomRates(rooms);
   // A Relaxation & Cultural package sells a programme, not room categories: a
   // seeded record can still carry hotelRooms, and the list then reads as if the
   // package were priced by room. Room rows stay for the categories that sell
   // rooms, and for a product that really is priced by room.
-  const showRooms = rooms.length > 0 && !(id === 'relaxation-cultural' && !isHotel);
+  const showRooms = pricedRooms && !(id === 'relaxation-cultural' && !isHotel);
   const nights = nightsOf(pkg);
   const roomParam = String(query.room || '');
   const room = rooms.find((r) => String(r.id) === roomParam) || rooms[0] || null;
   const occParam = String(query.occupancy || '').toLowerCase();
   const occupancy = ['single', 'double', 'triple'].includes(occParam) ? occParam : 'double';
   const nightly = isHotel ? roomNightly(room, occupancy) : 0;
-  const total = isHotel ? (nightly ? nightly * nights : null) : priceOf(pkg);
+  const ownPrice = priceOf(pkg);
+  // A package with no price of its own but with priced room categories sells at
+  // its cheapest room rate, so that is the number the page shows.
+  const roomOnlyNightly = !isHotel && !ownPrice && pricedRooms ? lowestRoomRate(rooms) : 0;
+  const total = isHotel ? (nightly ? nightly * nights : null) : ownPrice;
   const duration = cleanTitle(pkg.duration || pkg.durationEn || '');
   const image = imageOf(pkg);
   const description = descriptionOf(pkg);
@@ -229,16 +239,16 @@ export default async function PackageDetailPage({ params, searchParams }) {
           </div>
 
           <aside style={{ ...panel, padding: '22px' }}>
-            {(isHotel ? nightly : total) ? (
+            {(isHotel ? nightly : (total || roomOnlyNightly)) ? (
               <>
                 <span style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>
-                  {isHotel ? 'From, per night' : 'Price'}
+                  {isHotel || (!total && roomOnlyNightly > 0) ? 'From, per night' : 'Price'}
                 </span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', margin: '0.35rem 0 0.9rem' }}>
                   <span style={{ fontFamily: 'var(--font-title)', fontSize: '2rem', fontWeight: 800, color: 'var(--emerald-600)' }}>
-                    {isHotel ? `€${nightly}` : `€${total}`}
+                    {isHotel ? `€${nightly}` : `€${total || roomOnlyNightly}`}
                   </span>
-                  {isHotel ? <span style={{ color: 'var(--text-tertiary)', fontSize: '0.9rem' }}>/ night</span> : null}
+                  {isHotel || (!total && roomOnlyNightly > 0) ? <span style={{ color: 'var(--text-tertiary)', fontSize: '0.9rem' }}>/ night</span> : null}
                 </div>
                 {!isHotel && offerPriceOf(pkg, total) !== null ? (
                   <div style={{ margin: '-0.4rem 0 0.9rem' }}>

@@ -65,7 +65,7 @@ export async function generateMetadata({ params }) {
       description,
       url: canonical,
       siteName: 'ORLUXUS',
-      images: [{ url: absoluteImage(trip.image), width: 1200, height: 630, alt: title }],
+      images: [{ url: absoluteImage((Array.isArray(trip.images) && trip.images[0]) || trip.image), width: 1200, height: 630, alt: title }],
       type: 'article',
     },
     twitter: { card: 'summary_large_image', title: pageTitle, description, images: [absoluteImage(trip.image)] },
@@ -103,7 +103,16 @@ export default async function TripPage({ params, searchParams }) {
   const description = trip.tripDescriptionEn || '';
   const meetingPoint = trip.locationUrl || '';
   const extras = Array.isArray(trip.specialRequests) ? trip.specialRequests : [];
-  const images = [trip.image, ...(Array.isArray(trip.images) ? trip.images : [])]
+  // Largest rendition first. `trip.image` is the 600px card variant; the gallery
+  // entries are the full-size ones (up to 1600px). The hero used to open with the
+  // card variant and was then stretched across the page, which is why the gallery
+  // looked degraded. The card variant stays as a fallback when there is no
+  // gallery image, and nothing is re-encoded.
+  const gallerySources = [
+    ...(Array.isArray(trip.images) ? trip.images : []),
+    trip.image,
+  ];
+  const images = [...new Set(gallerySources)]
     .filter((i) => typeof i === 'string' && i && !i.startsWith('data:'))
     .slice(0, 4);
 

@@ -6,6 +6,7 @@ import { getPackagesCached } from '@/lib/data-cache';
 import { slugifyTitle } from '@/lib/trip-url';
 import { cleanTitle } from '@/lib/text';
 import { offerPriceOf } from '@/lib/offers';
+import { resolvedPackagePrice, packagePriceSource } from '@/lib/rooms';
 import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
 import HotelFlow from './HotelFlow';
 
@@ -203,11 +204,18 @@ export default async function PackagePage({ params }) {
                       ))}
                     </ul>
                   ) : null}
-                  {price ? (
-                    <span style={{ marginTop: 'auto', paddingTop: '6px', color: 'var(--emerald-600)', fontWeight: 800, fontSize: '1.05rem' }}>
-                      {`€${price}`}
-                    </span>
-                  ) : null}
+                  {(() => {
+                    // A package priced by its room categories has no package-level
+                    // price: show the cheapest room rate instead of nothing.
+                    const resolved = price || resolvedPackagePrice(source);
+                    if (!resolved) return null;
+                    const fromRooms = !price && packagePriceSource(source) === 'rooms';
+                    return (
+                      <span style={{ marginTop: 'auto', paddingTop: '6px', color: 'var(--emerald-600)', fontWeight: 800, fontSize: '1.05rem' }}>
+                        {fromRooms ? `from €${resolved}` : `€${resolved}`}
+                      </span>
+                    );
+                  })()}
                   {offerPriceOf(source, price) !== null ? (
                     <span style={{ alignSelf: 'flex-start', padding: '1px 8px', borderRadius: '999px', background: 'rgba(201,162,39,0.14)', border: '1px solid rgba(201,162,39,0.45)', color: 'var(--gold-600)', fontSize: '0.72rem', fontWeight: 700 }}>
                       {`Offer €${offerPriceOf(source, price)}`}
