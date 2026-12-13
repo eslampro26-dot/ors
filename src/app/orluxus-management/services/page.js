@@ -57,6 +57,32 @@ function mergeVenueCategories(list) {
   return out;
 }
 
+// The venues section is one choice in the panel but two stored categories in the
+// data: the public city page reads /city/<city>/restaurants-cafes by querying
+// both `restaurants` and `cafes`, so neither id can disappear. A new trip is
+// written to the first of the two, and a trip that already lives under one of
+// them keeps its own id when it is saved, so editing never moves it.
+const VENUE_SECTION_ID = 'restaurants-cafes';
+const VENUE_STORED_IDS = ['restaurants', 'cafes'];
+
+function isVenueSection(id) {
+  const value = String(id || '');
+  return value === VENUE_SECTION_ID || VENUE_STORED_IDS.includes(value);
+}
+
+// The section the form shows: a trip stored under either venue id is shown as
+// the merged section, so the selector never has two venue options.
+function sectionForForm(category) {
+  return isVenueSection(category) ? VENUE_SECTION_ID : category;
+}
+
+// The section written to the record. The merged choice becomes a real stored id.
+function resolveStoredSection(section, originalCategory) {
+  if (String(section || '') !== VENUE_SECTION_ID) return section;
+  const original = String(originalCategory || '');
+  return VENUE_STORED_IDS.includes(original) ? original : VENUE_STORED_IDS[0];
+}
+
 // Which fields the user actually edited: the form as it was when the modal
 // opened against the form at save time. Only these are checked against the
 // read-back, so untouched fields the server normalises (defaults, number
@@ -321,11 +347,19 @@ export default function AdminServices() {
     if (modalOpen && !editingTrip && !editingPackage) {
       if (modalType === 'trip') {
         const cityData = cities.find(c => c.id === selectedCity);
-        setFormData(prev => ({
-          ...prev,
-          city: selectedCity,
-          category: cityData ? cityData.categories[0].id : '',
-        }));
+        setFormData(prev => {
+          // A section the panel already chose for this form is kept: the merged
+          // restaurants & cafes section has no category of its own in the data,
+          // and defaulting here used to overwrite it with the city's first
+          // section, so a trip added from the merged section was saved as a sea
+          // trip. Only an empty or foreign section falls back to the default.
+          const validSections = mergeVenueCategories(cityData ? cityData.categories : []).map(c => c.id);
+          const current = sectionForForm(prev.category);
+          const category = validSections.includes(current)
+            ? prev.category
+            : (cityData ? cityData.categories[0].id : '');
+          return { ...prev, city: selectedCity, category };
+        });
       } else {
         setFormData(prev => ({
           ...prev,
@@ -593,7 +627,7 @@ export default function AdminServices() {
       const { city, category, titleEn, titleDe, titleAr, price, economyPrice, businessPrice, vipPrice, childPrice, childPrice2, economyChildPrice, economyChildPrice2, businessChildPrice, businessChildPrice2, vipChildPrice, vipChildPrice2, infantPrice, economyInfantPrice, businessInfantPrice, vipInfantPrice, additionalPersonPrice, economyAdditionalPersonPrice, businessAdditionalPersonPrice, vipAdditionalPersonPrice, duration, image, images, locationUrl, videoUrl, economyDesc, businessDesc, vipDesc, tripDescription, tripDescriptionEn, specialRequests } = formData;
       
       const targetCity = city || selectedCity || 'hurghada';
-      const targetCategory = category || 'sea-trips';
+      const targetCategory = resolveStoredSection(category, editingTrip?.catId) || 'sea-trips';
       const basePrice = useTierPrices ? (parseFloat(economyPrice) || 0) : parseFloat(price);
       
       const effectiveTitleEn = titleEn || titleAr || titleDe;
@@ -1272,6 +1306,10 @@ export default function AdminServices() {
             onClick={() => {
               setEditingTrip(null);
               setModalType('trip');
+              // The header button is the "no section in mind" entry point, so it
+              // starts from the city's first section.
+              const cityData = cities.find(c => c.id === selectedCity);
+              setFormData(prev => ({ ...prev, city: selectedCity, category: cityData ? cityData.categories[0].id : '' }));
               setModalOpen(true);
             }}
           >
@@ -1368,23 +1406,23 @@ export default function AdminServices() {
 
                         {/* Actions */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          {/* The merged section holds two stored categories, so Add
-                              asks which one instead of choosing for the user. */}
-                          {cat.id === 'restaurants-cafes' && ['restaurants', 'cafes'].map(venueCat => (
+                          {/* One Add for the one section: restaurants and cafes are
+                              merged here, so the panel does not ask which of the two
+                              stored categories to write. */}
+                          {cat.id === VENUE_SECTION_ID && (
                             <button
-                              key={venueCat}
                               className="btn btn-secondary btn-sm"
                               style={{ padding: '0.4rem 0.7rem', fontSize: '0.8rem' }}
                               onClick={() => {
                                 setEditingTrip(null);
-                                setFormData(prev => ({ ...prev, city: city.id, category: venueCat }));
+                                setFormData(prev => ({ ...prev, city: city.id, category: VENUE_SECTION_ID }));
                                 setModalType('trip');
                                 setModalOpen(true);
                               }}
                             >
-                              ➕ {venueCat === 'restaurants' ? 'Add Restaurant' : 'Add Café'}
+                              ➕ Add
                             </button>
-                          ))}
+                          )}
                           {/* Translate All Button - only show on first category */}
                           {catIdx === 0 && (
                             <button
@@ -1480,27 +1518,13 @@ export default function AdminServices() {
                             style={{ marginTop: '0.5rem' }}
                             onClick={() => {
                               setEditingTrip(null);
-                              setFormData(prev => ({ ...prev, city: city.id, category: cat.id === 'restaurants-cafes' ? 'restaurants' : cat.id }));
+                              setFormData(prev => ({ ...prev, city: city.id, category: cat.id }));
                               setModalType('trip');
                               setModalOpen(true);
                             }}
                           >
-                            ➕ {cat.id === 'restaurants-cafes' ? 'Add a Restaurant' : 'Add First Service Now'}
+                            ➕ {cat.id === VENUE_SECTION_ID ? 'Add a Restaurant or Café' : 'Add First Service Now'}
                           </button>
-                          {cat.id === 'restaurants-cafes' && (
-                            <button
-                              className="btn btn-secondary btn-sm"
-                              style={{ marginTop: '0.5rem', marginInlineStart: '0.5rem' }}
-                              onClick={() => {
-                                setEditingTrip(null);
-                                setFormData(prev => ({ ...prev, city: city.id, category: 'cafes' }));
-                                setModalType('trip');
-                                setModalOpen(true);
-                              }}
-                            >
-                              ➕ Add a Café
-                            </button>
-                          )}
                         </div>
                       )})()}
                     </div>
@@ -1673,15 +1697,16 @@ export default function AdminServices() {
                     <label>Trip type (section)</label>
                     <select
                       name="category"
-                      value={formData.category}
+                      value={sectionForForm(formData.category)}
                       onChange={handleInputChange}
                       className={styles.input}
                       style={{ backgroundColor: '#0c0f17', color: '#f8fafc', colorScheme: 'dark' }}
                     >
-                      {cities.find(c => c.id === formData.city)?.categories.map(cat => {
-                        const icon = categoryIcons[cat.id] || '📍';
-                        const nameAr = categoryTranslations[cat.id]?.ar || cat.id;
-                        const nameEn = categoryTranslations[cat.id]?.en || cat.id;
+                      {mergeVenueCategories(cities.find(c => c.id === formData.city)?.categories || []).map(cat => {
+                        const isVenue = cat.id === VENUE_SECTION_ID;
+                        const icon = cat.icon || categoryIcons[cat.id] || '📍';
+                        const nameAr = isVenue ? cat.nameAr : (categoryTranslations[cat.id]?.ar || cat.id);
+                        const nameEn = isVenue ? cat.nameEn : (categoryTranslations[cat.id]?.en || cat.id);
                         return (
                           <option key={cat.id} value={cat.id} style={{ backgroundColor: '#0c0f17', color: '#f8fafc' }}>
                             {icon} {nameAr} ({nameEn})
