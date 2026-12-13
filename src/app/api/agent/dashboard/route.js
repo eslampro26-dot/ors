@@ -97,6 +97,27 @@ export async function GET(request) {
     };
 
     const myBookings = myBookingsRaw.map(b => {
+      const payoutStatus = b.commissionPayoutStatus === 'transferred' ? 'transferred' : 'processing';
+
+      // A confirmed booking carries its own settled commission: the rate and the
+      // amount were written when it was confirmed, from the service's rate for
+      // the agent's tier at that moment. Read that back instead of recomputing
+      // from today's tier and today's service prices, which would change a
+      // settled commission every time either one is edited.
+      const frozenAmount = Number(b.serviceCommissionAmount);
+      if (b.commissionFrozenAt && Number.isFinite(frozenAmount)) {
+        return {
+          ...b,
+          serviceCommissionRate: Number(b.serviceCommissionRate) || 0,
+          serviceCommissionAmount: Math.round(frozenAmount * 100) / 100,
+          commissionBaseAmount: Number(b.commissionBaseAmount) || 0,
+          commissionFrozen: true,
+          commissionPayoutStatus: payoutStatus
+        };
+      }
+
+      // Not settled yet (bookings confirmed before this rule existed): show the
+      // same maths the confirmation would use today, flagged as an estimate.
       const svc = findServiceForBooking(b);
       let rate = 0;
       if (svc) {
@@ -115,7 +136,8 @@ export async function GET(request) {
         ...b,
         serviceCommissionRate: svc ? rate : Number(b.serviceCommissionRate ?? rate),
         serviceCommissionAmount: Number(calcCommission.toFixed(2)),
-        commissionPayoutStatus: b.commissionPayoutStatus === 'transferred' ? 'transferred' : 'processing'
+        commissionFrozen: false,
+        commissionPayoutStatus: payoutStatus
       };
     });
 

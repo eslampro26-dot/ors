@@ -423,8 +423,19 @@ export async function addPackage(pkgId, packageData) {
 
 export async function updatePackage(pkgId, id, packageData) {
   if (!isClient) return fbUpdatePackage(pkgId, id, packageData);
-  const res = await apiCall('/api/packages', 'PUT', { pkgId, id, ...packageData });
-  return res ? res.success : false;
+  // The caller needs the server's own verdict, not just a boolean: a save the
+  // server refused carries the reason ("the stored values do not match", "the
+  // database could not be reached") and the panel shows it instead of a generic
+  // failure. apiCall drops a non-2xx body, so this goes through the variant that
+  // keeps it.
+  const res = await apiCallWithError('/api/packages', 'PUT', { pkgId, id, ...packageData });
+  if (!res) return { ok: false, message: 'The panel could not reach the server. Nothing was saved.' };
+  if (res.success === true) return { ok: true, response: res };
+  return {
+    ok: false,
+    message: res.message || res.error || 'The server did not confirm the save.',
+    fields: res.fields || null,
+  };
 }
 
 export async function deletePackage(pkgId, id) {

@@ -5,6 +5,7 @@ import { getTripsCached } from '@/lib/data-cache';
 import { findTripBySlug, tripPath } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
 import { cleanTitle, tripTierExcerpt } from '@/lib/text';
+import { offerPriceOf } from '@/lib/offers';
 
 // Places, not products: no price, no offer, no booking handoff.
 const VENUE_CATEGORIES = new Set(['restaurants', 'cafes']);
@@ -92,10 +93,12 @@ export default async function TripPage({ params, searchParams }) {
   const tier = tiers.find((choice) => choice.id === selectedTier) || tiers[0];
   const tierName = tier?.names?.en || 'Standard';
   // The price shown is the price charged: the tier price. A stored displayPrice
-  // is not a charge, so it is not shown as one.
+  // is not a charge, so it is shown next to that price as the offer, never in
+  // its place.
   const tierPrice = Number(tier?.price) || 0;
   // A venue has no price to show: the stored 1 is a placeholder.
   const price = isVenue ? 0 : tierPrice;
+  const offerPrice = isVenue ? null : offerPriceOf(trip, tierPrice);
   const duration = trip.duration || '';
   const description = trip.tripDescriptionEn || '';
   const meetingPoint = trip.locationUrl || '';
@@ -220,6 +223,7 @@ export default async function TripPage({ params, searchParams }) {
           )}
           <ul style={{ lineHeight: 1.9, paddingLeft: '1.2rem' }}>
             {price > 0 && <li>{tierName} price: €{price} per person</li>}
+            {offerPrice !== null && <li>Offer price: €{offerPrice} (the price you pay is the {tierName.toLowerCase()} price above)</li>}
             {duration && <li>{isVenue ? 'Opening hours' : 'Duration'}: {duration}</li>}
             {tier?.childPrice > 0 && <li>Child price: €{tier.childPrice}</li>}
             {tier?.infantPrice > 0 && <li>Infant price: €{tier.infantPrice}</li>}

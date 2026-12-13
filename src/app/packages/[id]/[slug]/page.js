@@ -6,6 +6,7 @@ import { internalPackages, getLocalizedPackage } from '@/lib/data';
 import { getPackagesCached, getTripsCached } from '@/lib/data-cache';
 import { tripPath, slugifyTitle } from '@/lib/trip-url';
 import { cleanTitle } from '@/lib/text';
+import { offerPriceOf } from '@/lib/offers';
 import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
 
 export const dynamic = 'force-dynamic';
@@ -239,6 +240,13 @@ export default async function PackageDetailPage({ params, searchParams }) {
                   </span>
                   {isHotel ? <span style={{ color: 'var(--text-tertiary)', fontSize: '0.9rem' }}>/ night</span> : null}
                 </div>
+                {!isHotel && offerPriceOf(pkg, total) !== null ? (
+                  <div style={{ margin: '-0.4rem 0 0.9rem' }}>
+                    <span style={{ padding: '2px 9px', borderRadius: '999px', background: 'rgba(201,162,39,0.14)', border: '1px solid rgba(201,162,39,0.45)', color: 'var(--gold-600)', fontSize: '0.74rem', fontWeight: 700 }}>
+                      {`Offer €${offerPriceOf(pkg, total)}`}
+                    </span>
+                  </div>
+                ) : null}
               </>
             ) : null}
 

@@ -35,6 +35,11 @@ const PRESET_SPECIAL_REQUESTS = [
   { id: 'snorkeling_gear', labelEn: 'Snorkeling Gear', labelAr: 'Snorkeling Gear' },
 ];
 
+// Admin-only section name. The stored package type keeps its own name (the
+// public site still reads that one), but in the panel this section is Hotels.
+const ADMIN_PACKAGE_LABELS = { relaxation: 'فنادق' };
+const adminPackageLabel = (pkg) => ADMIN_PACKAGE_LABELS[pkg.id] || pkg.names?.ar || pkg.id;
+
 // Restaurants and cafes are one section on the public site; the admin keeps the
 // two stored categories but shows them as one list. Each item keeps its own
 // category, so saves still land where the record already lives.
@@ -450,6 +455,35 @@ export default function AdminServices() {
       titleJa: item.titleJa || '',
       price: String(item.price || ''),
       displayPrice: String(item.displayPrice || ''),
+      // The package form shows the same price fields as the trip form, so it has
+      // to load them from the record. It did not: opening a package showed an
+      // empty child / infant / extra-person price and saving then wrote zeros
+      // over the stored values, so an edit silently destroyed the package's
+      // prices. Every price the form can save is loaded here.
+      childPrice: String(item.childPrice ?? ''),
+      childPrice2: item.childPrice2 !== undefined && item.childPrice2 !== null ? String(item.childPrice2) : '',
+      infantPrice: String(item.infantPrice ?? ''),
+      additionalPersonPrice: String(item.additionalPersonPrice ?? ''),
+      extraPersonTiers: Array.isArray(item.extraPersonTiers) ? item.extraPersonTiers.map(String) : [],
+      economyPrice: item.economyPrice !== undefined && item.economyPrice !== null ? String(item.economyPrice) : '',
+      businessPrice: item.businessPrice !== undefined && item.businessPrice !== null ? String(item.businessPrice) : '',
+      vipPrice: item.vipPrice !== undefined && item.vipPrice !== null ? String(item.vipPrice) : '',
+      economyChildPrice: String(item.economyChildPrice ?? ''),
+      economyChildPrice2: item.economyChildPrice2 !== undefined && item.economyChildPrice2 !== null ? String(item.economyChildPrice2) : '',
+      businessChildPrice: String(item.businessChildPrice ?? ''),
+      businessChildPrice2: item.businessChildPrice2 !== undefined && item.businessChildPrice2 !== null ? String(item.businessChildPrice2) : '',
+      vipChildPrice: String(item.vipChildPrice ?? ''),
+      vipChildPrice2: item.vipChildPrice2 !== undefined && item.vipChildPrice2 !== null ? String(item.vipChildPrice2) : '',
+      economyInfantPrice: String(item.economyInfantPrice ?? ''),
+      businessInfantPrice: String(item.businessInfantPrice ?? ''),
+      vipInfantPrice: String(item.vipInfantPrice ?? ''),
+      economyAdditionalPersonPrice: String(item.economyAdditionalPersonPrice ?? ''),
+      businessAdditionalPersonPrice: String(item.businessAdditionalPersonPrice ?? ''),
+      vipAdditionalPersonPrice: String(item.vipAdditionalPersonPrice ?? ''),
+      economyDesc: item.economyDesc || '',
+      businessDesc: item.businessDesc || '',
+      vipDesc: item.vipDesc || '',
+      specialRequests: item.specialRequests || [],
       duration: item.duration || '',
       description: item.description || '',
       descriptionEn: item.descriptionEn || item.description || '',
@@ -957,6 +991,13 @@ export default function AdminServices() {
         const targetPkgId = editingPackage
           ? String(formData.category || editingPackage.pkgId || category)
           : String(category);
+        // The record being edited, as the panel last read it. Used only for the
+        // fields this form does not show: a package that carries tier prices
+        // must not lose them just because the package form has no tier inputs.
+        const originalPkgRecord = editingPackage
+          ? (packagesData[editingPackage.pkgId] || []).find(i => String(i.id) === String(editingPackage.itemId)) || null
+          : null;
+        const pkgHadTiers = originalPkgRecord?.enableTiers === true;
         const packagePayload = {
           titleAr: effectiveTitleAr,
           titleEn: effectiveTitleEn,
@@ -973,27 +1014,38 @@ export default function AdminServices() {
           // trip form; it was simply never sent, so a package offer price was
           // dropped on save and the field came back empty on the next open.
           displayPrice: formData.displayPrice ? (parseFloat(formData.displayPrice) || null) : null,
-          enableTiers: useTierPrices,
-          economyPrice: useTierPrices ? (parseFloat(economyPrice) || basePrice) : basePrice,
-          businessPrice: useTierPrices ? (parseFloat(businessPrice) || null) : null,
-          vipPrice: useTierPrices ? (parseFloat(vipPrice) || null) : null,
+          enableTiers: pkgHadTiers,
+          economyPrice: pkgHadTiers
+            ? (parseFloat(economyPrice) || Number(originalPkgRecord?.economyPrice) || basePrice)
+            : basePrice,
+          businessPrice: pkgHadTiers
+            ? (parseFloat(businessPrice) || Number(originalPkgRecord?.businessPrice) || null)
+            : null,
+          vipPrice: pkgHadTiers
+            ? (parseFloat(vipPrice) || Number(originalPkgRecord?.vipPrice) || null)
+            : null,
           childPrice: parseFloat(childPrice) || 0,
-          economyChildPrice: useTierPrices ? (parseFloat(economyChildPrice) || 0) : 0,
-          businessChildPrice: useTierPrices ? (parseFloat(businessChildPrice) || 0) : 0,
-          vipChildPrice: useTierPrices ? (parseFloat(vipChildPrice) || 0) : 0,
+          // Second-child price travels with the record too: the package form has
+          // no field for it, and dropping it on save reset it for every edit.
+          childPrice2: formData.childPrice2 === '' || formData.childPrice2 === undefined
+            ? null
+            : (parseFloat(formData.childPrice2) || 0),
+          economyChildPrice: pkgHadTiers ? (parseFloat(economyChildPrice) || 0) : 0,
+          businessChildPrice: pkgHadTiers ? (parseFloat(businessChildPrice) || 0) : 0,
+          vipChildPrice: pkgHadTiers ? (parseFloat(vipChildPrice) || 0) : 0,
           infantPrice: parseFloat(infantPrice) || 0,
-          economyInfantPrice: useTierPrices ? (parseFloat(economyInfantPrice) || 0) : 0,
-          businessInfantPrice: useTierPrices ? (parseFloat(businessInfantPrice) || 0) : 0,
-          vipInfantPrice: useTierPrices ? (parseFloat(vipInfantPrice) || 0) : 0,
+          economyInfantPrice: pkgHadTiers ? (parseFloat(economyInfantPrice) || 0) : 0,
+          businessInfantPrice: pkgHadTiers ? (parseFloat(businessInfantPrice) || 0) : 0,
+          vipInfantPrice: pkgHadTiers ? (parseFloat(vipInfantPrice) || 0) : 0,
           additionalPersonPrice: parseFloat(additionalPersonPrice) || 0,
         extraPersonTiers: (formData.extraPersonTiers || []).map(v => parseFloat(v)).filter(v => !isNaN(v) && v >= 0),
         commissionTier1: parseFloat(formData.commissionTier1) || 0,
         commissionTier2: parseFloat(formData.commissionTier2) || 0,
         commissionTier3: parseFloat(formData.commissionTier3) || 0,
         commissionTier4: parseFloat(formData.commissionTier4) || 0,
-          economyAdditionalPersonPrice: useTierPrices ? (parseFloat(economyAdditionalPersonPrice) || parseFloat(additionalPersonPrice) || 0) : (parseFloat(additionalPersonPrice) || 0),
-          businessAdditionalPersonPrice: useTierPrices ? (parseFloat(businessAdditionalPersonPrice) || 0) : 0,
-          vipAdditionalPersonPrice: useTierPrices ? (parseFloat(vipAdditionalPersonPrice) || 0) : 0,
+          economyAdditionalPersonPrice: pkgHadTiers ? (parseFloat(economyAdditionalPersonPrice) || parseFloat(additionalPersonPrice) || 0) : (parseFloat(additionalPersonPrice) || 0),
+          businessAdditionalPersonPrice: pkgHadTiers ? (parseFloat(businessAdditionalPersonPrice) || 0) : 0,
+          vipAdditionalPersonPrice: pkgHadTiers ? (parseFloat(vipAdditionalPersonPrice) || 0) : 0,
           duration: duration || '',
           description: descriptionEn,
           descriptionAr: translatedDescriptions.descriptionAr,
@@ -1033,9 +1085,20 @@ export default function AdminServices() {
 
         const wasEditingPkg = !!editingPackage;
         const previousPkgId = wasEditingPkg ? String(editingPackage.pkgId || category) : '';
-        const success = wasEditingPkg
-          ? await updatePackage(targetPkgId, editingPackage.itemId, { ...packagePayload, pkgId: targetPkgId, id: editingPackage.itemId })
-          : await addPackage(category, packagePayload);
+        // A failed save now says why: the route already explains itself
+        // ("the stored values do not match", "the database could not be
+        // reached"), and the panel used to replace every one of those with a
+        // generic "Error saving package", which made a real failure look random.
+        let saveFailure = '';
+        let success = null;
+        if (wasEditingPkg) {
+          const res = await updatePackage(targetPkgId, editingPackage.itemId, { ...packagePayload, pkgId: targetPkgId, id: editingPackage.itemId });
+          if (res && res.ok) success = { id: editingPackage.itemId };
+          else saveFailure = (res && res.message) || 'The server did not confirm the save.';
+        } else {
+          success = await addPackage(category, packagePayload);
+          if (!success) saveFailure = 'The server did not confirm the save.';
+        }
 
         if (success) {
           // Same read-after-write rule as trips, on the saved document itself.
@@ -1089,7 +1152,7 @@ export default function AdminServices() {
             [targetPkgId]: withConfirmedRow(prev[targetPkgId] || [], savedPkg),
           }));
         } else {
-          alert('Error saving package.');
+          alert(`Error saving package: ${saveFailure}`);
         }
       } catch (err) {
         console.error('Error adding package:', err);
@@ -1160,12 +1223,16 @@ export default function AdminServices() {
   const handleDeletePackage = async (pkgId, itemUniqueId) => {
     if (confirm('Are you sure you want to delete this package?')) {
       try {
-        // Optimistically remove from UI state immediately
+        // Optimistically remove from UI state immediately. The lists are kept per
+        // package type (packagesData[pkgId]), so the row has to be taken out of
+        // that list: writing `items` created an unused key and left the row on
+        // screen, which looked like the delete had failed.
         setPackagesData(prev => {
-          if (!prev) return prev;
+          const current = prev?.[pkgId];
+          if (!Array.isArray(current)) return prev;
           return {
             ...prev,
-            items: (prev.items || []).filter(item => String(item.id) !== String(itemUniqueId))
+            [pkgId]: current.filter(item => String(item.id) !== String(itemUniqueId))
           };
         });
 
@@ -1370,7 +1437,7 @@ export default function AdminServices() {
                                   <div style={{ color: 'var(--gold-600)', fontWeight: 'bold' }}>€{trip.price}</div>
                                   {Number(trip.displayPrice) > 0 && (
                                     <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-tertiary)' }}>
-                                      Offer field €{trip.displayPrice} stored, not charged
+                                      Offer €{trip.displayPrice} shown on the site · charged €{trip.price}
                                     </div>
                                   )}
                                 </div>
@@ -1456,7 +1523,7 @@ export default function AdminServices() {
                 className={`${styles.cityTab} ${selectedPkgType === pkg.id ? styles.activeTab : ''}`}
                 onClick={() => setSelectedPkgType(pkg.id)}
               >
-                {pkg.icon} {pkg.names?.ar || pkg.id}
+                {pkg.icon} {adminPackageLabel(pkg)}
               </button>
             ))}
           </div>
@@ -1470,7 +1537,7 @@ export default function AdminServices() {
               <div key={pkg.id} className="animate-fade-in-up" style={{ marginTop: '1.5rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
                   <div>
-                    <h3 style={{ color: 'var(--text-primary)' }}>{pkg.names?.ar || pkg.id}</h3>
+                    <h3 style={{ color: 'var(--text-primary)' }}>{adminPackageLabel(pkg)}</h3>
                     <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>{pkg.descriptions?.ar || ''}</p>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
@@ -1505,7 +1572,7 @@ export default function AdminServices() {
                             </div>
                             {Number(item.displayPrice) > 0 && (
                               <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-tertiary)' }}>
-                                Offer field €{item.displayPrice} stored, not charged
+                                Offer €{item.displayPrice} shown on the site · charged €{item.price}
                               </div>
                             )}
                           </div>
@@ -1636,7 +1703,7 @@ export default function AdminServices() {
                     style={{ backgroundColor: '#0c0f17', color: '#f8fafc', colorScheme: 'dark' }}
                   >
                     {internalPackages.map(pkg => (
-                      <option key={pkg.id} value={pkg.id} style={{ backgroundColor: '#0c0f17', color: '#f8fafc' }}>{pkg.icon} {pkg.names?.ar || pkg.id}</option>
+                      <option key={pkg.id} value={pkg.id} style={{ backgroundColor: '#0c0f17', color: '#f8fafc' }}>{pkg.icon} {adminPackageLabel(pkg)}</option>
                     ))}
                   </select>
                 </div>
@@ -1738,19 +1805,19 @@ export default function AdminServices() {
 
                 {/* Display "Starting From" Price (Showcase Only) */}
                 <div className={styles.formGroup}>
-                  <label style={{ color: 'var(--gold-400)' }}>🏷️ Display &quot;Starting From&quot; Price (€) <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>(stored only — the customer is charged the base price)</span></label>
+                  <label style={{ color: 'var(--gold-400)' }}>🏷️ Display &quot;Starting From&quot; Price (€) <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>(offer shown next to the real price; the real price is what is charged)</span></label>
                   <input 
                     type="number" 
                     name="displayPrice" 
                     value={formData.displayPrice || ''} 
                     onChange={handleInputChange}
-                    placeholder="e.g. 29 (stored only, not charged)"
+                    placeholder="e.g. 29 (offer shown next to the real price)"
                     className={styles.input}
                     min="0"
                   />
                   {Number(formData.price) > 0 && Number(formData.displayPrice) > 0 && (
                     <p style={{ margin: '4px 0 0', fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
-                      Stored with the record. The site shows and charges the base price (€{formData.price}); this field does not change what the customer pays.
+                      Shown as the offer next to the real price (€{formData.price}), with tiers on or off. The customer is always charged €{formData.price}.
                     </p>
                   )}
                 </div>

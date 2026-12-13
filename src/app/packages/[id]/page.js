@@ -5,6 +5,7 @@ import { internalPackages, getLocalizedPackage, cities } from '@/lib/data';
 import { getPackagesCached } from '@/lib/data-cache';
 import { slugifyTitle } from '@/lib/trip-url';
 import { cleanTitle } from '@/lib/text';
+import { offerPriceOf } from '@/lib/offers';
 import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
 import HotelFlow from './HotelFlow';
 
@@ -205,6 +206,11 @@ export default async function PackagePage({ params }) {
                   {price ? (
                     <span style={{ marginTop: 'auto', paddingTop: '6px', color: 'var(--emerald-600)', fontWeight: 800, fontSize: '1.05rem' }}>
                       {`€${price}`}
+                    </span>
+                  ) : null}
+                  {offerPriceOf(source, price) !== null ? (
+                    <span style={{ alignSelf: 'flex-start', padding: '1px 8px', borderRadius: '999px', background: 'rgba(201,162,39,0.14)', border: '1px solid rgba(201,162,39,0.45)', color: 'var(--gold-600)', fontSize: '0.72rem', fontWeight: 700 }}>
+                      {`Offer €${offerPriceOf(source, price)}`}
                     </span>
                   ) : null}
 

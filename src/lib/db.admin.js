@@ -13,6 +13,7 @@ import {
   writeBatch,
   query, where, orderBy, limit, increment
 } from './firestoreAdminCompat';
+import { computeBookingCommission, isConfirmedStatus } from './commission';
 
 // Lazily resolve the Admin Firestore instance so a missing
 // FIREBASE_SERVICE_ACCOUNT env fails loudly per-call, not at import time.
@@ -1131,6 +1132,68 @@ export async function addBooking(bookingData) {
   }
 }
 
+// ── Agent commission, frozen at confirmation ────────────────────────────────
+// The rate belongs to the service and to the agent's tier at the moment the
+// booking is confirmed. Reading it back later from whatever the service or the
+// agent says today would silently rewrite a settled commission, so the numbers
+// are written onto the booking once and read from there afterwards.
+async function freezeCommissionOnRef(bookingRef, booking) {
+  if (!bookingRef || !booking) return null;
+  if (!booking.agentId) return null; // no agent, no commission
+  if (booking.commissionFrozenAt) return null; // already settled
+  try {
+    const [trips, packages, agent] = await Promise.all([
+      getAllTripsOrThrow().catch(() => []),
+      getAllPackagesOrThrow().catch(() => []),
+      getAgentById(booking.agentId).catch(() => null),
+    ]);
+    const result = computeBookingCommission({
+      booking,
+      services: [...(trips || []), ...(packages || [])],
+      agent,
+    });
+    if (!result) return null;
+    await safeUpdateDoc(bookingRef, {
+      serviceCommissionRate: result.rate,
+      serviceCommissionAmount: result.amount,
+      commissionBaseAmount: result.base,
+      commissionBaseKind: result.baseKind,
+      commissionServiceId: result.serviceId,
+      agentTierAtConfirmation: result.agentTier,
+      commissionRateSource: result.rateSource,
+      commissionFrozenAt: new Date().toISOString(),
+      commissionPayoutStatus: booking.commissionPayoutStatus === 'transferred' ? 'transferred' : 'processing',
+    });
+    return result;
+  } catch (e) {
+    console.error('Error freezing booking commission:', e);
+    return null;
+  }
+}
+
+/**
+ * Freeze the commission for a booking that has just been confirmed.
+ * Safe to call more than once: an already frozen booking is left untouched.
+ */
+export async function freezeBookingCommission(bookingId) {
+  if (!bookingId) return null;
+  try {
+    let bookingRef = doc(adb(), COL.BOOKINGS, String(bookingId));
+    let snap = await safeGetDoc(bookingRef);
+    if (!snap || !snap.exists()) {
+      const q = query(collection(adb(), COL.BOOKINGS), where('id', '==', String(bookingId)), limit(1));
+      const found = await safeGetDocs(q);
+      if (!found || found.empty) return null;
+      bookingRef = found.docs[0].ref;
+      snap = found.docs[0];
+    }
+    return await freezeCommissionOnRef(bookingRef, { id: bookingId, ...snap.data() });
+  } catch (e) {
+    console.error('Error freezing booking commission:', e);
+    return null;
+  }
+}
+
 export async function updateBookingCommissionPayout(id, commissionPayoutStatus) {
   try {
     let bookingRef = doc(adb(), COL.BOOKINGS, id);
@@ -1174,6 +1237,13 @@ export async function updateBookingStatus(id, newStatus) {
     const oldStatus = oldBooking.status;
 
     await safeUpdateDoc(bookingRef, { status: newStatus });
+
+    // Confirmation is the moment the commission is settled: the service's own
+    // rate for the agent's tier, on the total after discount, stored on the
+    // booking so later edits to either cannot change it.
+    if (isConfirmedStatus(newStatus) && !isConfirmedStatus(oldStatus)) {
+      await freezeCommissionOnRef(bookingRef, { ...oldBooking, id: oldBooking.id || id, status: newStatus });
+    }
 
     // Handle agent sales adjustment on cancel/restore
     if (newStatus === 'ملغي' && oldStatus !== 'ملغي' && oldStatus !== 'فاشل' && oldBooking.agentId) {
@@ -1865,6 +1935,12 @@ export async function confirmBankPayment(bookingId, adminNote = '') {
     if (bookingData.agentId && bookingData.status !== 'مؤكد') {
       const agentRef = doc(adb(), COL.AGENTS, String(bookingData.agentId));
       await safeUpdateDoc(agentRef, { sales: increment(bookingData.finalAmount || 0) });
+    }
+
+    // A confirmed bank transfer settles the commission exactly like any other
+    // confirmation: same per-service rate, same after-discount base.
+    if (bookingData.status !== 'مؤكد') {
+      await freezeCommissionOnRef(bookingRef, { ...bookingData, id: bookingData.id || bookingId, status: 'مؤكد' });
     }
 
     return true;
