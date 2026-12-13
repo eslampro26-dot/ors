@@ -298,7 +298,7 @@ function decide({ inc, sto, meta, sourceHash, canTranslate }) {
  *        incoming document.
  *   report: what happened, per field and per locale, for the admin panel.
  */
-export async function enrichRecord({ kind, incoming, stored = {}, budgetMs = BUDGET_MS }) {
+export async function enrichRecord({ kind, incoming, stored = {}, budgetMs = BUDGET_MS, reset = [] }) {
   const started = Date.now();
   const source = incoming || {};
   const previous = stored || {};
@@ -307,8 +307,13 @@ export async function enrichRecord({ kind, incoming, stored = {}, budgetMs = BUD
     ? previous.translationMeta
     : {};
 
+  // Fields the panel asked to hand back to the generator ("reset to auto").
+  // For those the stored value and its bookkeeping are ignored, so the next
+  // save translates them again from the English text.
+  const resetSet = new Set((Array.isArray(reset) ? reset : []).map((name) => String(name)));
+
   const doc = { ...source };
-  const report = { translated: [], kept: [], edited: [], failed: [], pending: [], locales: {} };
+  const report = { translated: [], kept: [], edited: [], failed: [], pending: [], reset: [], locales: {} };
   const nextMeta = {
     version: 1,
     sourceLang: SOURCE_LOCALE,
@@ -327,18 +332,20 @@ export async function enrichRecord({ kind, incoming, stored = {}, budgetMs = BUD
   const cache = new Map();
   const jobs = [];
 
-  const planField = ({ base, sourceDoc, target, storedTarget, meta }) => {
+  const planField = ({ base, sourceDoc, target, storedTarget, meta, resetPrefix = '' }) => {
     const { text: sourceText } = sourceOf(sourceDoc, base);
     const sourceHash = sourceText ? hashSource(sourceText) : '';
     for (const locale of TARGET_LOCALES) {
       const field = fieldName(base, locale);
-      const inc = clean(target[field]);
-      const sto = clean(storedTarget[field]);
+      const isReset = resetSet.has(`${resetPrefix}${field}`);
+      if (isReset) report.reset.push({ field: `${resetPrefix}${field}`, locale });
+      const inc = isReset ? '' : clean(target[field]);
+      const sto = isReset ? '' : clean(storedTarget[field]);
       const canTranslate = Boolean(sourceText);
       const decision = decide({
         inc,
         sto,
-        meta: meta[field] || null,
+        meta: isReset ? null : (meta[field] || null),
         sourceHash,
         canTranslate,
       });
@@ -418,6 +425,7 @@ export async function enrichRecord({ kind, incoming, stored = {}, budgetMs = BUD
           target: merged,
           storedTarget: storedRoom,
           meta: roomMeta,
+          resetPrefix: `rooms.${id}.`,
         });
       }
       // The object is filled by the translation jobs, which run after this
@@ -441,11 +449,61 @@ export async function enrichRecord({ kind, incoming, stored = {}, budgetMs = BUD
   return { doc, report };
 }
 
+/**
+ * What still needs translating on a stored record, without calling a provider.
+ *
+ * The backfill uses this to skip records that are already complete: most of the
+ * catalogue was filled by the older translate flow, and a queue that re-checks
+ * them on every call never reaches the records that actually have gaps.
+ */
+export function translationGaps(kind, record) {
+  const gaps = { missing: [], stale: [], editedStale: [], complete: true };
+  if (!record) return gaps;
+  const bases = RECORD_FIELDS[kind] || [];
+  const meta = (record.translationMeta && typeof record.translationMeta === 'object') ? record.translationMeta : {};
+  const fields = meta.fields || {};
+  const roomsMeta = meta.rooms || {};
+
+  const check = ({ base, doc, fieldMeta, prefix = '' }) => {
+    const { text: sourceText } = sourceOf(doc, base);
+    if (!sourceText) return;
+    const sourceHash = hashSource(sourceText);
+    for (const locale of TARGET_LOCALES) {
+      const field = fieldName(base, locale);
+      const stored = clean(doc[field]);
+      if (!stored) {
+        gaps.missing.push(`${prefix}${field}`);
+        continue;
+      }
+      const entry = fieldMeta[field];
+      // No bookkeeping, or bookkeeping that matches the current English: done.
+      if (!entry || !entry.sourceHash || entry.sourceHash === sourceHash) continue;
+      if (entry.origin === 'edited') gaps.editedStale.push(`${prefix}${field}`);
+      else gaps.stale.push(`${prefix}${field}`);
+    }
+  };
+
+  for (const base of bases) check({ base, doc: record, fieldMeta: fields });
+
+  if (kind === 'package' && Array.isArray(record.hotelRooms)) {
+    for (const room of record.hotelRooms) {
+      const id = String(room?.id || '');
+      for (const base of ROOM_FIELDS) {
+        check({ base, doc: room, fieldMeta: roomsMeta[id] || {}, prefix: `rooms.${id}.` });
+      }
+    }
+  }
+
+  gaps.complete = gaps.missing.length === 0 && gaps.stale.length === 0;
+  return gaps;
+}
+
 /** A one-line summary of a report, for the admin panel and the API response. */
 export function summarizeReport(report) {
   if (!report) return '';
   if (report.disabled) return 'Automatic translation is turned off.';
   const parts = [];
+  if (report.reset && report.reset.length) parts.push(`${report.reset.length} reset to auto`);
   if (report.translated.length) parts.push(`${report.translated.length} translated`);
   if (report.edited.length) parts.push(`${report.edited.length} kept as typed`);
   if (report.failed.length) parts.push(`${report.failed.length} failed`);

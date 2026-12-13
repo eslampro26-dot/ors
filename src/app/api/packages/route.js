@@ -84,7 +84,9 @@ export async function POST(request) {
     }
     // Translate before storing, so the public package pages render per locale
     // from the document itself. Failures are recorded, never fatal.
-    const { doc: packageToStore, report } = await enrichRecord({ kind: 'package', incoming: packageData, stored: {} });
+    const resetFields = Array.isArray(packageData.resetTranslations) ? packageData.resetTranslations : [];
+    const { doc: packageToStore, report } = await enrichRecord({ kind: 'package', incoming: packageData, stored: {}, reset: resetFields });
+    delete packageToStore.resetTranslations;
     const result = await addPackage(pkgId, packageToStore);
     if (!result) {
       return NextResponse.json({ error: 'write_failed', message: 'فشل إضافة الباقة: تعذّر الوصول إلى قاعدة البيانات.' }, { status: 500 });
@@ -132,11 +134,15 @@ export async function PUT(request) {
     // Compare against the stored document so a language a person edited by hand
     // is kept, and only text this system generated is regenerated.
     const before = await readBackPackageDoc(pkgId, id);
+    const resetFields = Array.isArray(packageData.resetTranslations) ? packageData.resetTranslations : [];
     const { doc: packageToStore, report } = await enrichRecord({
       kind: 'package',
       incoming: { ...packageData, pkgId: String(pkgId) },
       stored: before.found ? before.data : {},
+      reset: resetFields,
     });
+    // "Reset to auto" is an instruction for this save, not a stored field.
+    delete packageToStore.resetTranslations;
     const sentPackage = packageToStore;
     const result = await updatePackage(pkgId, id, sentPackage);
     if (!result) {

@@ -179,7 +179,10 @@ export async function POST(request) {
     // so no public page ever waits on a translation provider. A provider that
     // fails leaves the field empty and records the failure; it never blocks the
     // save and never writes English into another language.
-    const { doc: tripToStore, report } = await enrichRecord({ kind: 'trip', incoming: tripData, stored: {} });
+    const resetFields = Array.isArray(tripData.resetTranslations) ? tripData.resetTranslations : [];
+    const { doc: tripToStore, report } = await enrichRecord({ kind: 'trip', incoming: tripData, stored: {}, reset: resetFields });
+    // A request-only instruction, never a field on the record.
+    delete tripToStore.resetTranslations;
     const result = await addTrip(slug, category, tripToStore);
     if (!result) {
       return NextResponse.json({ error: 'write_failed', message: 'فشل إضافة الرحلة: تعذّر الوصول إلى قاعدة البيانات.' }, { status: 500 });
@@ -231,11 +234,15 @@ export async function PUT(request) {
     // which languages a person already edited by hand and which this system
     // generated from the previous English text.
     const before = await readBackTripDoc(id, slug || body.city, category || body.category);
+    const resetFields = Array.isArray(body.resetTranslations) ? body.resetTranslations : [];
     const { doc: tripToStore, report } = await enrichRecord({
       kind: 'trip',
       incoming: body,
       stored: before.found ? before.data : {},
+      reset: resetFields,
     });
+    // "Reset to auto" is an instruction for this save, not a stored field.
+    delete tripToStore.resetTranslations;
     const result = await updateTrip(id, tripToStore);
     if (!result) {
       // updateTrip only returns false when the write itself threw, so this is a

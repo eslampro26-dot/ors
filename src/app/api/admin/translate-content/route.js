@@ -10,7 +10,7 @@ import {
 } from '@/lib/db.admin';
 import { isAdminRequest } from '@/lib/auth';
 import { CACHE_TAGS } from '@/lib/data-cache';
-import { enrichRecord, summarizeReport } from '@/lib/contentTranslation';
+import { enrichRecord, summarizeReport, translationGaps } from '@/lib/contentTranslation';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -20,8 +20,10 @@ export const maxDuration = 60;
 // kept, a language this system generated is regenerated only when the English
 // source moved, and a stored value with no recorded origin is left alone.
 //
-// It runs a few records per call so a single request stays inside the function
-// limit; the response says how many are left, and the panel calls it again.
+// The queue holds only the records that still need work, in a stable order, and
+// every call returns the cursor it reached. Consecutive calls therefore walk
+// forward through the catalogue instead of re-checking the same first few
+// records, and `remaining` always counts the work that is actually left.
 
 const onlyTranslationFields = (enriched, stored) => {
   const patch = {};
@@ -43,6 +45,9 @@ const onlyTranslationFields = (enriched, stored) => {
   return patch;
 };
 
+// One stable sort key per record, so "after" means the same thing on every call.
+const keyOf = (item) => `${item.kind}:${String(item.record.id || '')}`;
+
 export async function POST(request) {
   try {
     if (!isAdminRequest(request)) {
@@ -59,6 +64,7 @@ export async function POST(request) {
     const dryRun = body.dryRun === true;
     const ids = Array.isArray(body.ids) ? body.ids.map(String) : null;
     const limit = Math.max(1, Math.min(Number(body.limit) || 3, 10));
+    const after = typeof body.after === 'string' ? body.after : '';
 
     const [trips, packages] = await Promise.all([
       kind === 'packages' ? Promise.resolve([]) : getAllTrips(),
@@ -66,12 +72,22 @@ export async function POST(request) {
     ]);
 
     const wanted = (record) => !ids || ids.includes(String(record?.id || ''));
+
+    // Only records that still have a missing or out-of-date translation are in
+    // the queue. Everything else is already stored and would cost nothing but
+    // would block the records behind it forever.
     const queue = [
       ...(trips || []).filter((t) => t && !t.deleted && wanted(t)).map((t) => ({ kind: 'trip', record: t })),
       ...(packages || []).filter((p) => p && !p.deleted && !p.seededFromTrip && wanted(p)).map((p) => ({ kind: 'package', record: p })),
-    ];
+    ]
+      .map((item) => ({ ...item, key: keyOf(item), gaps: translationGaps(item.kind, item.record) }))
+      .filter((item) => !item.gaps.complete)
+      .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
-    const batch = queue.slice(0, limit);
+    const startIndex = after ? queue.findIndex((item) => item.key > after) : 0;
+    const batch = startIndex === -1 ? [] : queue.slice(startIndex, startIndex + limit);
+    const nextCursor = batch.length > 0 ? batch[batch.length - 1].key : (after || null);
+
     const results = [];
 
     for (const item of batch) {
@@ -83,19 +99,27 @@ export async function POST(request) {
           stored: record,
         });
         const patch = onlyTranslationFields(doc, record);
-        const changedFields = Object.keys(patch).filter((k) => k !== 'translationMeta');
+        const changed = Object.keys(patch).filter((key) => key !== 'translationMeta');
         if (dryRun) {
           results.push({
-            id: record.id,
+            key: item.key,
             kind: itemKind,
+            id: record.id,
             title: record.titleEn || record.title || '',
+            gaps: { missing: item.gaps.missing.length, stale: item.gaps.stale.length, editedStale: item.gaps.editedStale.length },
             summary: summarizeReport(report),
-            wouldWrite: changedFields,
+            wouldWrite: changed,
           });
           continue;
         }
-        if (changedFields.length === 0) {
-          results.push({ id: record.id, kind: itemKind, summary: 'Already stored.', wrote: [] });
+        if (changed.length === 0) {
+          results.push({
+            key: item.key,
+            kind: itemKind,
+            id: record.id,
+            changed: [],
+            summary: 'Nothing to write: the stored values already match.',
+          });
           continue;
         }
 
@@ -110,28 +134,37 @@ export async function POST(request) {
           written = written && readBack.found;
         }
         results.push({
-          id: record.id,
+          key: item.key,
           kind: itemKind,
-          summary: summarizeReport(report),
-          wrote: changedFields,
+          id: record.id,
+          title: record.titleEn || record.title || '',
+          changed,
+          changedCount: changed.length,
           stored: written,
+          summary: summarizeReport(report),
         });
       } catch (error) {
-        results.push({ id: record.id, kind: itemKind, error: error?.message || 'failed' });
+        results.push({ key: item.key, kind: itemKind, id: record.id, error: error?.message || 'failed' });
       }
     }
 
-    if (!dryRun && results.some((r) => Array.isArray(r.wrote) && r.wrote.length)) {
+    if (!dryRun && results.some((r) => Array.isArray(r.changed) && r.changed.length)) {
       revalidateTag(CACHE_TAGS.trips);
       revalidateTag(CACHE_TAGS.packages);
     }
 
+    const processed = batch.length;
+    const consumed = startIndex === -1 ? queue.length : startIndex + processed;
+
     return NextResponse.json({
       success: true,
       dryRun,
-      processed: batch.length,
-      remaining: Math.max(0, queue.length - batch.length),
+      processed,
+      // Records still waiting, counted from where this call stopped.
+      remaining: Math.max(0, queue.length - consumed),
       total: queue.length,
+      nextCursor,
+      changedFields: results.reduce((sum, r) => sum + (r.changedCount || 0), 0),
       results,
     });
   } catch (e) {

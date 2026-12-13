@@ -217,6 +217,10 @@ export default function AdminServices() {
   // (translationMeta on the document), so the panel can label a language as
   // generated automatically or as written by hand.
   const [recordTranslationMeta, setRecordTranslationMeta] = useState(null);
+  // Fields the operator asked to hand back to the translator ("reset to auto").
+  // Sent with the save; the server drops the stored value and translates again.
+  const [pendingResets, setPendingResets] = useState([]);
+  const resetTranslation = (field) => setPendingResets((prev) => (prev.includes(field) ? prev : [...prev, field]));
   const [newVideoUrl, setNewVideoUrl] = useState('');
   const [uploadingImages, setUploadingImages] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
@@ -288,6 +292,10 @@ export default function AdminServices() {
   // happened on save. It runs a few records per call so each request stays
   // inside the function limit, and it uses the same rules as a save: a language
   // a person edited is kept, only text this system generated is regenerated.
+  // Fill in the translations for records that were saved before translation
+  // happened on save. The server skips records that need nothing, walks the
+  // rest with a cursor and says how much is left, so this loop always moves
+  // forward and stops when the queue stops moving.
   const handleTranslateAllTrips = async () => {
     if (!confirm('Translate every stored trip and package into the other site languages? Languages you edited by hand are kept.')) {
       return;
@@ -295,14 +303,15 @@ export default function AdminServices() {
 
     setIsTranslating(true);
     let done = 0;
-    let total = 0;
+    let cursor = '';
+    let lastRemaining = null;
     try {
-      for (let pass = 0; pass < 80; pass += 1) {
-        setTranslateProgress(`🌐 Translating stored content ${done}${total ? `/${total}` : ''}...`);
+      for (let pass = 0; pass < 200; pass += 1) {
+        setTranslateProgress(`\u{1F310} Translating stored content: ${done} done, ${lastRemaining === null ? '?' : lastRemaining} left...`);
         const res = await fetch('/api/admin/translate-content', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ kind: 'both', limit: 3 }),
+          body: JSON.stringify({ kind: 'both', limit: 3, after: cursor || undefined }),
         });
         const data = await res.json().catch(() => null);
         if (!res.ok || !data || data.success !== true) {
@@ -310,10 +319,19 @@ export default function AdminServices() {
           break;
         }
         done += data.processed;
-        total = data.processed + data.remaining;
-        if (data.remaining === 0 || data.processed === 0) break;
+        cursor = data.nextCursor || cursor;
+        if (data.processed === 0) {
+          lastRemaining = data.remaining;
+          break;
+        }
+        if (lastRemaining !== null && data.remaining >= lastRemaining) {
+          alert('Translation stopped: the queue is not moving forward. Nothing more was changed.');
+          break;
+        }
+        lastRemaining = data.remaining;
+        if (data.remaining === 0) break;
       }
-      alert(`✅ Finished. ${done} record${done === 1 ? '' : 's'} checked; the panel now shows which languages are stored.`);
+      alert(`\u2705 Finished. ${done} record${done === 1 ? '' : 's'} needed work and were checked; the panel now shows which languages are stored.`);
       await reloadCurrentCity();
       if (typeof reloadCurrentPackage === 'function') await reloadCurrentPackage();
     } catch (err) {
@@ -554,6 +572,7 @@ export default function AdminServices() {
       hotelRooms: Array.isArray(item.hotelRooms) ? item.hotelRooms : []
     }));
     setRecordTranslationMeta(item.translationMeta || null);
+    setPendingResets([]);
     setModalOpen(true);
   };
 
@@ -644,6 +663,7 @@ export default function AdminServices() {
       hotelRooms: Array.isArray(trip.hotelRooms) ? trip.hotelRooms : []
     });
     setRecordTranslationMeta(trip.translationMeta || null);
+    setPendingResets([]);
     setModalOpen(true);
   };
 
@@ -732,6 +752,9 @@ export default function AdminServices() {
         vipDesc: vipDesc || '',
         specialRequests: specialRequests || [],
         customCancellationPolicy: formData.customCancellationPolicy || '',
+        // Languages the operator handed back to the translator; the server
+        // translates them again on this save.
+        resetTranslations: pendingResets.length ? pendingResets : undefined,
       };
       
       try {
@@ -985,7 +1008,8 @@ export default function AdminServices() {
             descriptionAr: r.descriptionAr || '',
             descriptionEn: r.descriptionEn || '',
             image: r.image || ''
-          }))
+          })),
+          resetTranslations: pendingResets.length ? pendingResets : undefined
         };
 
         const wasEditingPkg = !!editingPackage;
@@ -1189,6 +1213,7 @@ export default function AdminServices() {
               const cityData = cities.find(c => c.id === selectedCity);
               setFormData(prev => ({ ...prev, city: selectedCity, category: cityData ? cityData.categories[0].id : '' }));
               setRecordTranslationMeta(null);
+              setPendingResets([]);
               setModalOpen(true);
             }}
           >
@@ -1222,6 +1247,7 @@ export default function AdminServices() {
               setModalType('package'); 
               setFormData(prev => ({ ...prev, category: selectedPkgType }));
               setRecordTranslationMeta(null);
+              setPendingResets([]);
               setModalOpen(true); 
             }}
           >
@@ -1685,6 +1711,8 @@ export default function AdminServices() {
                   fields={[{ key: 'title', label: 'Title' }]}
                   values={formData}
                   meta={recordTranslationMeta?.fields}
+                  pendingResets={pendingResets}
+                  onReset={resetTranslation}
                   onChange={(field, value) => setFormData(prev => ({ ...prev, [field]: value }))}
                 />
               </div>
@@ -1709,6 +1737,8 @@ export default function AdminServices() {
                     fields={[{ key: 'tripDescription', label: 'Description', multiline: true, rows: 4 }]}
                     values={formData}
                     meta={recordTranslationMeta?.fields}
+                    pendingResets={pendingResets}
+                    onReset={resetTranslation}
                     onChange={(field, value) => setFormData(prev => ({ ...prev, [field]: value }))}
                   />
                 </>
@@ -2508,6 +2538,9 @@ export default function AdminServices() {
                                 ]}
                                 values={room}
                                 meta={recordTranslationMeta?.rooms?.[room.id]}
+                                fieldPrefix={`rooms.${room.id}.`}
+                                pendingResets={pendingResets}
+                                onReset={resetTranslation}
                                 onChange={(field, value) => setRoomField(rIdx, field, value)}
                               />
 
@@ -2589,6 +2622,8 @@ export default function AdminServices() {
                       fields={[{ key: 'description', label: 'Description', multiline: true, rows: 4 }]}
                       values={formData}
                       meta={recordTranslationMeta?.fields}
+                      pendingResets={pendingResets}
+                      onReset={resetTranslation}
                       onChange={(field, value) => setFormData(prev => ({ ...prev, [field]: value }))}
                     />
                   )}

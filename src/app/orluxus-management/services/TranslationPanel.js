@@ -28,6 +28,7 @@ const CHIP = {
   edited: { text: 'edited by you', color: '#34d399', border: 'rgba(52,211,153,0.45)', background: 'rgba(52,211,153,0.12)' },
   stored: { text: 'stored', color: '#94a3b8', border: 'rgba(148,163,184,0.4)', background: 'rgba(148,163,184,0.1)' },
   missing: { text: 'missing', color: '#f87171', border: 'rgba(248,113,113,0.45)', background: 'rgba(248,113,113,0.1)' },
+  pendingReset: { text: 'regenerates on save', color: '#c9a227', border: 'rgba(201,162,39,0.55)', background: 'rgba(201,162,39,0.14)' },
 };
 
 function statusOf(values, meta, base, code) {
@@ -40,7 +41,20 @@ function statusOf(values, meta, base, code) {
   return { status: 'missing', entry: null, field };
 }
 
-export default function TranslationPanel({ title, fields, values, meta, onChange, note, defaultOpen = false }) {
+export default function TranslationPanel({
+  title,
+  fields,
+  values,
+  meta,
+  onChange,
+  note,
+  defaultOpen = false,
+  // Where this panel's fields live on the record: '' for the record itself,
+  // 'rooms.<room id>.' for a room category. It is what "reset to auto" names.
+  fieldPrefix = '',
+  pendingResets = [],
+  onReset,
+}) {
   const rows = [];
   const counts = { generated: 0, edited: 0, stored: 0, missing: 0 };
   for (const language of LANGUAGES) {
@@ -89,7 +103,9 @@ export default function TranslationPanel({ title, fields, values, meta, onChange
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
               {cells.map((cell) => {
-                const chip = CHIP[cell.status];
+                const fullField = `${fieldPrefix}${cell.field}`;
+                const pendingReset = pendingResets.includes(fullField);
+                const chip = pendingReset ? CHIP.pendingReset : CHIP[cell.status];
                 return (
                   <div key={cell.field}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.2rem' }}>
@@ -110,6 +126,24 @@ export default function TranslationPanel({ title, fields, values, meta, onChange
                         <span style={{ fontSize: '0.66rem', color: '#fbbf24' }}>
                           English changed after this was written
                         </span>
+                      ) : null}
+                      {!pendingReset && cell.status !== 'missing' && onReset ? (
+                        <button
+                          type="button"
+                          onClick={() => onReset(fullField)}
+                          title="Throw this language away and let the next save translate it again from the English text"
+                          style={{
+                            fontSize: '0.64rem',
+                            padding: '1px 6px',
+                            borderRadius: '999px',
+                            border: '1px solid rgba(148,163,184,0.45)',
+                            background: 'transparent',
+                            color: 'var(--text-tertiary)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          reset to auto
+                        </button>
                       ) : null}
                     </div>
                     {cell.multiline ? (
