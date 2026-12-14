@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
-import { computeBookingQuote } from '@/lib/serverPricing';
+import { computeBookingQuote, computeBookingTotals, computeEgpSettlement } from '@/lib/serverPricing';
+import { getManagedRates } from '@/lib/serverRates';
+import { ratesOf, RATE_CURRENCIES, SETTLEMENT_CURRENCY } from '@/lib/rates';
+import { convertFromEur } from '@/lib/currency';
+import { validatePromoCode } from '@/lib/db';
 import { noStoreJson } from '@/lib/apiHeaders';
 
 export const dynamic = 'force-dynamic';
@@ -7,6 +11,11 @@ export const dynamic = 'force-dynamic';
 // Read-only price quote. The checkout page uses this to show the catalogue
 // price instead of the price in the URL, so the number on screen is the number
 // the server will charge. It writes nothing.
+//
+// It also returns the money the guest is asked to pay in the currency they
+// picked, and the EGP amount that will actually be charged: both come from the
+// same code the bookings route runs, so the panel cannot show a total the
+// server would refuse.
 export async function POST(request) {
   try {
     const body = await request.json().catch(() => null);
@@ -32,15 +41,70 @@ export async function POST(request) {
       return noStoreJson({ ok: false, error: quote.error || 'Unable to verify price.' }, { status: 400 });
     }
 
+    // A promo code is re-validated here exactly as the bookings route does. A
+    // code that no longer works is reported, not silently dropped, so the panel
+    // can tell the guest instead of quietly charging more.
+    const promoCode = String(body.promoCode || '').trim().toUpperCase();
+    let discountValue = 0;
+    let discountType = 'fixed';
+    let promoError = '';
+    if (promoCode) {
+      const val = await validatePromoCode(promoCode);
+      if (!val || !val.isValid) {
+        promoError = val?.reason || 'This discount code is not valid.';
+      } else {
+        discountValue = Number(val.discountValue) > 0 ? Number(val.discountValue) : 0;
+        discountType = val.discountType === 'percentage' ? 'percentage' : 'fixed';
+      }
+    }
+
+    const totals = computeBookingTotals({
+      originalAmount: quote.originalAmount,
+      isHotel: quote.isHotel,
+      discountValue,
+      discountType,
+      travelers: quote.breakdown?.travelers || body.travelers || 1,
+    });
+
+    const rateTable = await getManagedRates();
+    const rates = ratesOf(rateTable);
+    const settlement = computeEgpSettlement(totals.finalAmount, rates);
+
+    const requested = String(body.currency || '').trim().toUpperCase();
+    const displayCurrency = RATE_CURRENCIES.includes(requested) ? requested : 'EUR';
+
     return noStoreJson({
       ok: true,
       currency: 'EUR',
-      originalAmount: quote.originalAmount,
-      basePrice: quote.basePrice,
       isHotel: quote.isHotel,
+      originalAmount: totals.originalAmount,
+      discountAmount: totals.discountAmount,
+      taxAmount: totals.taxAmount,
+      finalAmount: totals.finalAmount,
+      basePrice: quote.basePrice,
+      unit: quote.unit || null,
+      lines: quote.lines || [],
       breakdown: quote.breakdown,
+      promo: { code: promoCode, applied: Boolean(promoCode) && !promoError, error: promoError },
+      // What the gateway will be asked for. Never a converted figure.
+      settlement: {
+        currency: SETTLEMENT_CURRENCY,
+        amount: settlement.egpAmount,
+        rate: rates[SETTLEMENT_CURRENCY],
+        rateUpdatedAt: rateTable.updatedAt?.[SETTLEMENT_CURRENCY] || null,
+        rateSource: rateTable.source?.[SETTLEMENT_CURRENCY] || 'default',
+      },
+      // The same total in the currency the guest picked, for display only.
+      display: {
+        currency: displayCurrency,
+        amount: convertFromEur(totals.finalAmount, displayCurrency, rates),
+        rate: rates[displayCurrency] || 1,
+        rateUpdatedAt: rateTable.updatedAt?.[displayCurrency] || null,
+      },
+      ratesUpdatedAt: rateTable.updatedAt || null,
     });
   } catch (e) {
+    console.error('[api/booking-quote] quote failed:', e?.message);
     return NextResponse.json({ ok: false, error: 'Quote failed.' }, { status: 500 });
   }
 }

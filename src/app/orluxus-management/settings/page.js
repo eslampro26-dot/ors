@@ -3,12 +3,19 @@
 import { useState, useEffect } from 'react';
 import { getSettings, saveSettings } from '@/lib/db';
 import { invalidateSettingsCache } from '@/hooks/useSettings';
+import { adminRateRows, normalizeRates } from '@/lib/rates';
 
 export default function AdminSettings() {
   const [siteName, setSiteName] = useState('ORLUXUS');
   const [whatsapp, setWhatsapp] = useState('+20100000000');
   const [emergencyPhone, setEmergencyPhone] = useState('');
   const [currency, setCurrency] = useState('Euro (€)');
+  // The currency table: the rates prices are shown at, and the EGP rate a
+  // booking is charged at. Each row keeps the value it was loaded with, so a save
+  // only stamps a new date on a rate the admin actually changed.
+  const [rateRows, setRateRows] = useState(() => adminRateRows(normalizeRates(null)).map((row) => ({ ...row, savedRate: row.rate })));
+  const [marketRates, setMarketRates] = useState(null);
+  const [marketNote, setMarketNote] = useState('');
   const [paypalEmail, setPaypalEmail] = useState('info@orluxus.com');
   const [paypalMe, setPaypalMe] = useState('https://paypal.me/orluxus');
   const [paypalAccountName, setPaypalAccountName] = useState('ORLUXUS Travel & Tourism');
@@ -206,6 +213,9 @@ export default function AdminSettings() {
           if (data.whatsapp) setWhatsapp(data.whatsapp);
           if (data.emergencyPhone !== undefined) setEmergencyPhone(data.emergencyPhone);
           if (data.currency) setCurrency(data.currency);
+          if (data.currencyRates) {
+            setRateRows(adminRateRows(normalizeRates(data.currencyRates)).map((row) => ({ ...row, savedRate: row.rate })));
+          }
           if (data.paypalEmail) setPaypalEmail(data.paypalEmail);
           if (data.checkoutAddons) setCheckoutAddons(data.checkoutAddons);
           if (data.specialRequestsList) setSpecialRequestsList(data.specialRequestsList);
@@ -306,6 +316,27 @@ export default function AdminSettings() {
     fetchSettings();
   }, []);
 
+  const setRateRow = (code, value) => {
+    setRateRows((rows) => rows.map((row) => (row.code === code ? { ...row, rate: value } : row)));
+  };
+
+  // A live market figure, for reference only. It is never applied automatically:
+  // the admin decides what the site charges.
+  const loadMarketRates = async () => {
+    try {
+      const res = await fetch('/api/exchange-rates?market=1', { cache: 'no-store' });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.market?.rates) {
+        setMarketRates(data.market.rates);
+        setMarketNote(`Market figures from ${data.market.source}${data.market.fetchedAt ? `, fetched ${new Date(data.market.fetchedAt).toLocaleString()}` : ''}. Type one into a field above if you want to use it.`);
+      } else {
+        setMarketNote('The market rate could not be fetched just now. Your saved rates are unchanged.');
+      }
+    } catch (e) {
+      setMarketNote('The market rate could not be fetched just now. Your saved rates are unchanged.');
+    }
+  };
+
   // Save Settings to Database
   const handleSaveSettings = async () => {
     try {
@@ -317,6 +348,13 @@ export default function AdminSettings() {
           whatsapp,
           emergencyPhone,
           currency,
+          currencyRates: rateRows.reduce((acc, row) => {
+            if (row.fixed) return acc;
+            const rate = Number(row.rate) || 0;
+            const changed = rate > 0 && rate !== Number(row.savedRate);
+            acc[row.code] = { rate, updatedAt: changed ? new Date().toISOString() : (row.updatedAt || null) };
+            return acc;
+          }, {}),
           paypalEmail,
           paypalMe,
           paypalAccountName,
@@ -748,6 +786,55 @@ export default function AdminSettings() {
                 <option value="USD ($)">USD ($)</option>
                 <option value="EGP (EGP)">EGP (EGP)</option>
               </select>
+            </div>
+
+            {/* Currency table: shown rates, and the EGP rate charged */}
+            <div style={{ padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-medium)', background: 'rgba(255,255,255,0.02)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                <label style={{ color: 'var(--text-secondary)', fontWeight: 'bold' }}>Currency &amp; exchange rates</label>
+                <button
+                  type="button"
+                  onClick={loadMarketRates}
+                  style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border-medium)', background: 'transparent', color: 'var(--gold-400)', cursor: 'pointer', fontSize: '0.8rem' }}
+                >
+                  Check market rate
+                </button>
+              </div>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)', margin: '0 0 0.9rem', lineHeight: 1.5 }}>
+                Guests see prices in the currency they pick. The EGP rate is also the rate a booking is charged at, so change it only when you mean to change what customers pay. EUR is the base the catalogue is priced in and stays at 1.
+              </p>
+              {rateRows.map((row) => (
+                <div key={row.code} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.6rem' }}>
+                  <span style={{ width: '46px', fontFamily: 'var(--font-en)', fontWeight: 'bold', color: 'white' }}>{row.code}</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={row.rate}
+                    disabled={row.fixed}
+                    onChange={(e) => setRateRow(row.code, e.target.value)}
+                    style={{
+                      width: '120px',
+                      padding: '8px 10px',
+                      background: row.fixed ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.04)',
+                      color: row.fixed ? 'var(--text-tertiary)' : 'white',
+                      border: '1px solid var(--border-medium)',
+                      borderRadius: '6px',
+                      outline: 'none',
+                      fontFamily: 'var(--font-en)',
+                    }}
+                  />
+                  <span style={{ fontSize: '0.78rem', color: row.stale ? '#f59e0b' : 'var(--text-tertiary)', lineHeight: 1.4 }}>
+                    {row.fixed ? 'base currency' : row.settlement ? 'the rate a booking is charged at' : 'display only'}
+                    {row.updatedAt ? ` · updated ${new Date(row.updatedAt).toLocaleDateString()}` : ' · never set, using the built-in default'}
+                    {row.stale && !row.fixed ? ' · stale, please review' : ''}
+                    {marketRates && marketRates[row.code] && !row.fixed ? ` · market ≈ ${marketRates[row.code]}` : ''}
+                  </span>
+                </div>
+              ))}
+              {marketNote ? (
+                <p style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', margin: '0.4rem 0 0' }}>{marketNote}</p>
+              ) : null}
             </div>
 
             {/* PayPal Email */}

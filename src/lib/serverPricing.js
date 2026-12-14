@@ -6,6 +6,7 @@
 import { getTripById, getPackageById, getSettings } from '@/lib/db.admin';
 import { getTripTiers } from '@/lib/data';
 import { calculateEgpSettlement } from '@/lib/currency';
+import { unitPriceFor } from '@/lib/pricing';
 
 const toNum = (v) => {
   const n = Number(v);
@@ -43,8 +44,16 @@ function computeExtras(extrasDetails, addons, travelers) {
     // Add-on prices are stored in euros - the number the admin typed is what
     // the customer pays. No conversion.
     const rate = toNum(addon.price);
-    const qty = isPerPersonAddon(addon) ? travelers : 1;
-    lines.push({ id: String(addon.id), qty, rate: round2(rate), total: round2(rate * qty) });
+    const perPerson = isPerPersonAddon(addon);
+    const qty = perPerson ? travelers : 1;
+    lines.push({
+      id: String(addon.id),
+      name: addon.nameEn || addon.nameAr || String(addon.id),
+      unit: perPerson ? 'person' : 'booking',
+      qty,
+      rate: round2(rate),
+      total: round2(rate * qty),
+    });
   }
   return lines;
 }
@@ -153,24 +162,32 @@ export async function computeBookingQuote(input = {}) {
     : (children === 1 ? childPrice : childPrice + (childPrice2 * (children - 1)));
   const infantsTotal = infantPrice * infants;
 
+  // The unit price comes from lib/pricing, the same helper the card's from-price
+  // and the detail page read. A card advertising "from 26" and a checkout line
+  // at 26 therefore read one number from one place.
+  // A hotel is priced by its rooms, never by the package-level tier price, so
+  // the tier list is not offered to the helper for a hotel.
+  const unit = unitPriceFor({
+    tiers: isHotel ? null : tiers,
+    record: item,
+    optionId: tierId,
+    fallbackId: itemTierId,
+    occupancy,
+  });
+
   let basePrice = 0;
   let adultsExtraTotal = 0;
+  // Itemised lines for the checkout: what was bought, in what unit, at what
+  // price. The totals below are sums of these lines, so the panel can show the
+  // same arithmetic the server charged.
+  const lines = [];
 
   if (isHotel) {
     // ---- Hotel: the room's own stored nightly rate x nights ----
     // No invented room and no fallback to the package price: a room with no rate
     // for the chosen occupancy is rejected here rather than priced from
     // something else. Trips and packages keep their existing rule.
-    const roomsList = (Array.isArray(item.hotelRooms) && item.hotelRooms.length > 0) ? item.hotelRooms : [];
-    const activeRoom = roomsList.find(r => String(r.id) === tierId) || roomsList[0] || null;
-
-    const roomNightlyPrice = occupancy === 'single'
-      ? toNum(activeRoom?.priceSingle)
-      : occupancy === 'triple'
-        ? toNum(activeRoom?.priceTriple)
-        : toNum(activeRoom?.priceDouble);
-
-    if (!(roomNightlyPrice > 0)) {
+    if (!unit || unit.kind !== 'room' || !(unit.price > 0)) {
       return { ok: false, error: 'This room has no nightly rate for the selected occupancy.' };
     }
 
@@ -182,17 +199,34 @@ export async function computeBookingQuote(input = {}) {
 
     const discountPercent = toNum(item.hotelDiscount);
     const discountedNightly = discountPercent > 0
-      ? Math.round(roomNightlyPrice * (1 - discountPercent / 100))
-      : roomNightlyPrice;
+      ? Math.round(unit.price * (1 - discountPercent / 100))
+      : unit.price;
     basePrice = discountedNightly * nights;
+    lines.push({
+      kind: 'base',
+      label: unit.label,
+      unit: 'night',
+      qty: nights,
+      unitPrice: round2(discountedNightly),
+      total: round2(basePrice),
+    });
   } else {
     // ---- Trip / package item: tiered per-person pricing ----
-    basePrice = toNum(activeTier?.price ?? item.price);
+    basePrice = toNum(unit?.price ?? item.price);
     // The stored displayPrice is not a discount. Separate promo codes are
     // applied to the canonical total by the booking service.
     if (basePrice <= 0) {
       return { ok: false, error: 'Item has no configured price.' };
     }
+    lines.push({
+      kind: 'base',
+      label: unit?.label || 'Standard',
+      names: unit?.names || null,
+      unit: 'person',
+      qty: 1,
+      unitPrice: round2(basePrice),
+      total: round2(basePrice),
+    });
 
     const appParam = toNum(activeTier?.additionalPersonPrice ?? item.additionalPersonPrice);
     const additionalPersonPrice = appParam > 0 ? appParam : basePrice;
@@ -209,15 +243,24 @@ export async function computeBookingQuote(input = {}) {
       : [];
 
     for (let p = 2; p <= travelers; p++) {
+      let personRate;
       if (p === 2) {
-        adultsExtraTotal += appPrice;
+        personRate = appPrice;
       } else {
         const tierIdx = p - 3;
-        const tierRate = extraPersonTiers[tierIdx] !== undefined
+        personRate = extraPersonTiers[tierIdx] !== undefined
           ? extraPersonTiers[tierIdx]
           : (extraPersonTiers.length > 0 ? extraPersonTiers[extraPersonTiers.length - 1] : appPrice);
-        adultsExtraTotal += tierRate;
       }
+      adultsExtraTotal += personRate;
+      lines.push({
+        kind: 'person',
+        label: unit?.label || 'Standard',
+        unit: 'person',
+        qty: 1,
+        unitPrice: round2(personRate),
+        total: round2(personRate),
+      });
     }
   }
 
@@ -231,11 +274,45 @@ export async function computeBookingQuote(input = {}) {
     return { ok: false, error: 'Could not compute a valid price for this item.' };
   }
 
+  if (childrenTotal > 0) {
+    lines.push({
+      kind: 'children',
+      label: 'Children',
+      unit: 'person',
+      qty: children,
+      unitPrice: round2(childrenTotal / children),
+      total: round2(childrenTotal),
+    });
+  }
+  if (infantsTotal > 0) {
+    lines.push({
+      kind: 'infants',
+      label: 'Infants',
+      unit: 'person',
+      qty: infants,
+      unitPrice: round2(infantPrice),
+      total: round2(infantsTotal),
+    });
+  }
+  for (const extra of extrasLines) {
+    lines.push({
+      kind: 'extra',
+      id: extra.id,
+      label: extra.name,
+      unit: extra.unit,
+      qty: extra.qty,
+      unitPrice: extra.rate,
+      total: extra.total,
+    });
+  }
+
   return {
     ok: true,
     isHotel,
     originalAmount: round2(originalAmount),
     basePrice: round2(basePrice),
+    lines,
+    unit: unit ? { kind: unit.kind, id: unit.id, label: unit.label, unit: unit.unit, occupancy: unit.occupancy || null } : null,
     breakdown: {
       travelers, children, infants, tierId, itemTierId, occupancy, nights,
       childPrice: round2(childPrice), childPrice2: round2(childPrice2),
@@ -247,8 +324,52 @@ export async function computeBookingQuote(input = {}) {
 }
 
 /**
- * Compute the EGP settlement for a canonical EUR amount (server-side rates).
+ * Compute the EGP settlement for a canonical EUR amount.
+ *
+ * The rate is the EGP row of the admin-managed currency table (lib/rates.js), so
+ * the amount the checkout shows the guest is the amount the gateway is asked
+ * for. Callers that already hold the table pass it in; otherwise the built-in
+ * rates apply.
+ *
+ * @param {number} amountEur
+ * @param {Object} [rates] { EUR, USD, EGP } map
  */
-export function computeEgpSettlement(amountEur) {
-  return calculateEgpSettlement(toNum(amountEur), 'EUR');
+export function computeEgpSettlement(amountEur, rates) {
+  return calculateEgpSettlement(toNum(amountEur), 'EUR', rates);
+}
+
+/**
+ * The money a booking totals to, from the canonical pre-discount EUR amount.
+ *
+ * One implementation, used by the checkout quote and by the bookings route, so
+ * the total shown on screen is the total persisted and charged. A promo code is
+ * applied per room for a hotel and per traveller otherwise; a hotel booking then
+ * carries 14% VAT.
+ *
+ * @param {Object} input
+ * @param {number} input.originalAmount  pre-discount EUR total from computeBookingQuote
+ * @param {boolean} input.isHotel
+ * @param {number} [input.discountValue] validated promo value (percent or fixed)
+ * @param {string} [input.discountType]  'percentage' | anything else for a fixed amount
+ * @param {number} [input.travelers]
+ * @returns {{originalAmount: number, discountAmount: number, afterDiscount: number, taxAmount: number, finalAmount: number, taxRate: number}}
+ */
+export function computeBookingTotals({ originalAmount, isHotel, discountValue = 0, discountType = 'fixed', travelers = 1 } = {}) {
+  const original = round2(Math.max(0, toNum(originalAmount)));
+  const value = toNum(discountValue);
+
+  let discountAmount = 0;
+  if (value > 0) {
+    discountAmount = discountType === 'percentage'
+      ? original * (value / 100)
+      : value * (isHotel ? 1 : Math.max(1, toNum(travelers)));
+    discountAmount = round2(Math.min(original, Math.max(0, discountAmount)));
+  }
+
+  const afterDiscount = round2(original - discountAmount);
+  const taxRate = isHotel ? 0.14 : 0;
+  const finalAmount = round2(afterDiscount * (1 + taxRate));
+  const taxAmount = round2(finalAmount - afterDiscount);
+
+  return { originalAmount: original, discountAmount, afterDiscount, taxAmount, finalAmount, taxRate };
 }

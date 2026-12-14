@@ -56,8 +56,13 @@ export const DEFAULT_EXCHANGE_RATES = {
   EGP: EUR_TO_EGP_RATE
 };
 
-// Set to EGP temporarily for Geidea payment gateway approval
-export const DEFAULT_CURRENCY = 'EGP';
+// The currencies a guest can pick. EUR is the base the catalogue is priced in;
+// EGP is the currency every gateway charges in; USD is the third display option.
+// Anything else stays in SUPPORTED_CURRENCIES for older stored values but is not
+// offered, so the switcher can never show a price the checkout cannot charge.
+export const OFFERED_CURRENCIES = ['EUR', 'EGP', 'USD'];
+
+export const DEFAULT_CURRENCY = 'EUR';
 
 /**
  * Converts an amount from base EUR to the specified target currency
@@ -94,6 +99,25 @@ export function calculateEgpSettlement(amount, fromCurrency = 'EUR', rates = DEF
 
 /** Rounds a money value to two decimals for display and arithmetic. */
 export const roundMoney = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+
+/**
+ * Money as a person reads it: a whole number in the currency's own notation.
+ * Displayed prices are whole units (€26, $28, 1,573 EGP) because the catalogue
+ * is priced in whole units and a decimal would suggest a precision the charge
+ * does not have: the EGP charge is rounded to the pound by the gateway.
+ * The amount is expected to already be in `currency`.
+ */
+export function formatMoney(amount, currency = DEFAULT_CURRENCY) {
+  const code = SUPPORTED_CURRENCIES[currency] ? currency : DEFAULT_CURRENCY;
+  const value = Math.round(Number(amount) || 0);
+  const grouped = value.toLocaleString('en-US');
+  return code === 'EGP' ? `${grouped} EGP` : `${SUPPORTED_CURRENCIES[code].symbol}${grouped}`;
+}
+
+/** The same, from a base-EUR amount: converts, then formats. */
+export function formatEurIn(amountEur, currency = DEFAULT_CURRENCY, rates = DEFAULT_EXCHANGE_RATES) {
+  return formatMoney(convertFromEur(amountEur, currency, rates), currency);
+}
 
 /**
  * Formats a dual price display (e.g. €500 (approx. 26,750 EGP))

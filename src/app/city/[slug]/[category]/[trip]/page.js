@@ -8,6 +8,9 @@ import DescriptionBlocks from '@/components/DescriptionBlocks';
 import { cleanTitle, tripTierExcerpt } from '@/lib/text';
 import { fromPriceOf } from '@/lib/pricing';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
+import { getServerCurrency, getManagedRates } from '@/lib/serverRates';
+import { ratesOf } from '@/lib/rates';
+import { convertFromEur, formatMoney } from '@/lib/currency';
 import { detailLabel, cityNameFor, categoryInCityLabel } from '@/lib/detailLabels';
 
 // Places, not products: no price, no offer, no booking handoff.
@@ -110,6 +113,13 @@ export default async function TripPage({ params, searchParams }) {
   // a card for this trip shows.
   const fromPrice = isVenue ? null : fromPriceOf({ tiers, record: trip });
   const duration = translateDuration(trip, locale) || trip.duration || '';
+  // Prices print in the currency the visitor picked with the switcher, at the
+  // admin's rates. The catalogue is priced in EUR; this is display only, and the
+  // checkout states the EGP amount the card is charged.
+  const displayCurrency = await getServerCurrency();
+  const rateTable = await getManagedRates();
+  const displayRates = ratesOf(rateTable);
+  const money = (amountEur) => formatMoney(convertFromEur(amountEur, displayCurrency, displayRates), displayCurrency);
   const description = localizedField(trip, 'tripDescription', locale) || trip.tripDescriptionEn || '';
   const meetingPoint = trip.locationUrl || '';
   const extras = Array.isArray(trip.specialRequests) ? trip.specialRequests : [];
@@ -131,7 +141,7 @@ export default async function TripPage({ params, searchParams }) {
     faqs.push({ q: t('faqDurationQ', { title }), a: t('faqDurationA', { duration }) });
   }
   if (price > 0) {
-    faqs.push({ q: t('faqPriceQ', { title }), a: t('standardPrice', { tier: tierName, price }) });
+    faqs.push({ q: t('faqPriceQ', { title }), a: t('standardPrice', { tier: tierName, price: money(price) }) });
   }
   if (meetingPoint) {
     faqs.push({ q: t('faqMeetingQ', { title }), a: t('faqMeetingA') });
@@ -197,7 +207,7 @@ export default async function TripPage({ params, searchParams }) {
         <p style={{ fontSize: '1.05rem', marginBottom: '1.5rem', opacity: 0.9 }}>
           {cityName} · {categoryName}
           {duration ? ` · ${duration}` : ''}
-          {fromPrice ? ` · ${t('fromPrice', { price: fromPrice })} ${t('perPerson')}` : ''}
+          {fromPrice ? ` · ${t('fromPrice', { price: money(fromPrice) })} ${t('perPerson')}` : ''}
         </p>
 
         {images[0] && (
@@ -220,16 +230,16 @@ export default async function TripPage({ params, searchParams }) {
                 <Link key={choice.id} href={`?tier=${encodeURIComponent(choice.id)}`}
                   aria-current={choice.id === tier?.id ? 'true' : undefined}
                   className={choice.id === tier?.id ? 'btn btn-primary' : 'btn btn-secondary'}>
-                  {choice.names?.[locale] || choice.names?.en || choice.id} · €{choice.price}
+                  {choice.names?.[locale] || choice.names?.en || choice.id} · {money(choice.price)}
                 </Link>
               ))}
             </nav>
           )}
           <ul style={{ lineHeight: 1.9, paddingLeft: '1.2rem' }}>
-            {price > 0 && <li>{t('standardPrice', { tier: tierName, price })}</li>}
+            {price > 0 && <li>{t('standardPrice', { tier: tierName, price: money(price) })}</li>}
             {duration && <li>{t('duration')}: {duration}</li>}
-            {tier?.childPrice > 0 && <li>{t('childPrice', { price: tier.childPrice })}</li>}
-            {tier?.infantPrice > 0 && <li>{t('infantPrice', { price: tier.infantPrice })}</li>}
+            {tier?.childPrice > 0 && <li>{t('childPrice', { price: money(tier.childPrice) })}</li>}
+            {tier?.infantPrice > 0 && <li>{t('infantPrice', { price: money(tier.infantPrice) })}</li>}
             {extras.length > 0 && <li>{t('optionalExtras')}</li>}
           </ul>
         </section>

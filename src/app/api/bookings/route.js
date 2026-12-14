@@ -4,7 +4,9 @@ import { updateBookingCommissionPayout } from '@/lib/db.admin';
 import { getCookieFromRequest, verifyAgentToken, isAdminRequest } from '@/lib/auth';
 import { sendBookingEmailServer } from '@/lib/serverEmail';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
-import { computeBookingQuote, computeEgpSettlement } from '@/lib/serverPricing';
+import { computeBookingQuote, computeEgpSettlement, computeBookingTotals } from '@/lib/serverPricing';
+import { getManagedRates } from '@/lib/serverRates';
+import { ratesOf } from '@/lib/rates';
 import { noStoreJson } from '@/lib/apiHeaders';
 import { revalidateTag } from 'next/cache';
 import { getBookingsCached, ADMIN_TAGS } from '@/lib/admin-cache';
@@ -114,34 +116,28 @@ export async function POST(request) {
     const isHotel = quote.isHotel;
 
     // Promo code: re-validate server-side and recompute the discount
-    let discountAmount = 0;
     let promoAgentId = null;
     let promoAgentName = null;
+    let discountValue = 0;
+    let discountType = 'fixed';
     const promoCode = String(body.promoCode || '').trim().toUpperCase();
     if (promoCode) {
       const val = await validatePromoCode(promoCode);
       if (!val || !val.isValid) {
         return NextResponse.json({ error: val?.reason || 'كود الخصم غير صحيح!' }, { status: 400 });
       }
-      const v = toNonNeg(val.discountValue, 0);
-      discountAmount = val.discountType === 'percentage'
-        ? originalAmount * (v / 100)
-        : v * (isHotel ? 1 : travelers);
-      discountAmount = round2(Math.min(originalAmount, Math.max(0, discountAmount)));
+      discountValue = toNonNeg(val.discountValue, 0);
+      discountType = val.discountType === 'percentage' ? 'percentage' : 'fixed';
       promoAgentId = val.agentId || null;
       promoAgentName = val.agentName || null;
     }
 
-    const afterDiscount = round2(originalAmount - discountAmount);
-    const hotelVariant = round2(afterDiscount * 1.14);
-
-    // finalAmount is always computed here in EUR. The 14% hotel-tax variant is
-    // applied for verified hotel bookings; the client figure is never trusted.
-    const finalAmount = isHotel ? hotelVariant : afterDiscount;
-    // The tax actually applied to this booking, in EUR: what the customer pays
-    // minus the after-discount subtotal. Stored on the booking so the commission
-    // base is read, never reconstructed.
-    const taxAmount = isHotel ? round2(finalAmount - afterDiscount) : 0;
+    // finalAmount is always computed here in EUR, by the same function the
+    // checkout quote used, so the number the guest saw is the number stored.
+    // The 14% hotel-tax variant is applied for verified hotel bookings; the
+    // client figure is never trusted.
+    const totals = computeBookingTotals({ originalAmount, isHotel, discountValue, discountType, travelers });
+    const { discountAmount, finalAmount, taxAmount } = totals;
 
     // Reject in either direction so the shown total and the persisted total agree.
     const clientTotalEur = toNonNeg(body.clientTotalEur);
@@ -205,7 +201,9 @@ export async function POST(request) {
     clean.status = payType === 'bank_transfer' ? 'في انتظار تأكيد الدفع' : 'قيد الانتظار';
 
     // Canonical currency fields — EUR base, EGP settlement computed server-side
-    const settlement = computeEgpSettlement(finalAmount);
+    // from the admin-managed currency table (the same one the checkout showed).
+    const rateTable = await getManagedRates();
+    const settlement = computeEgpSettlement(finalAmount, ratesOf(rateTable));
     clean.originalAmount = originalAmount;
     clean.discountAmount = discountAmount;
     clean.finalAmount = finalAmount;

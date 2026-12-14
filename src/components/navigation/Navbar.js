@@ -237,9 +237,9 @@ export default function Navbar() {
           )}
         </div>
 
-        {/* Right Header Actions: Language & Mobile Toggle */}
-        {/* CurrencySwitcher hidden temporarily — EGP only mode for Geidea gateway */}
+        {/* Right Header Actions: Currency, Language & Mobile Toggle */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', zIndex: 60, flexShrink: 0 }}>
+          <CurrencySwitcher />
           <LanguageSwitcher onLanguageChange={() => setMobileOpen(false)} />
           <button 
             className={styles.mobileToggle} 

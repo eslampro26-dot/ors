@@ -2,12 +2,18 @@
 
 import { useCurrency } from '@/context/CurrencyContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { EUR_TO_EGP_RATE } from '@/lib/currency';
+import { EUR_TO_EGP_RATE, formatMoney } from '@/lib/currency';
 
 /**
- * Renders an amount in the active currency (EUR/USD/etc.) with its live EGP equivalent underneath.
- * e.g., €50.00
- *       approx. 2,675 EGP
+ * A catalogue price in the currency the guest picked, e.g. "€26", "$28" or
+ * "1,573 EGP".
+ *
+ * One number, in one currency. The old version printed a second "approx. N EGP"
+ * line under every price, which read like a second price and never matched the
+ * amount actually charged. The charge is stated once, in words, at checkout,
+ * from the same rate table this component uses.
+ *
+ * `amount` is in EUR unless `baseCurrency` says the record stores EGP.
  */
 export default function DualPrice({
   amount,
@@ -17,22 +23,18 @@ export default function DualPrice({
   color = 'var(--gold-500)',
   fontSize = 'inherit'
 }) {
-  const { currency, formatDual, rates } = useCurrency();
+  const { currency, rates } = useCurrency();
   useLanguage();
 
   const num = Number(amount) || 0;
   const isBaseEgp = baseCurrency === 'EGP' || baseCurrency === 'ج.م';
   const effectiveEur = isBaseEgp ? (num / (rates?.EGP || EUR_TO_EGP_RATE)) : num;
-
-  const dual = formatDual(effectiveEur, false);
+  const converted = effectiveEur * (rates?.[currency] || 1);
 
   return (
     <div className={className} style={{ display: 'inline-flex', flexDirection: 'column', lineHeight: 1.25, ...style }}>
       <span style={{ fontFamily: 'var(--font-en)', color, fontSize, fontWeight: '800' }}>
-        {currency === 'EGP' ? `€${effectiveEur.toFixed(2)}` : dual.primaryFormatted}
-      </span>
-      <span style={{ fontSize: '0.72em', color: 'var(--text-tertiary)', fontWeight: '500' }}>
-        approx. {dual.egpFormatted}
+        {formatMoney(converted, currency)}
       </span>
     </div>
   );

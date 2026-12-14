@@ -7,7 +7,7 @@ import styles from './CurrencySwitcher.module.css';
 
 export default function CurrencySwitcher({ onCurrencyChange }) {
   const [isOpen, setIsOpen] = useState(false);
-  const { currency, setCurrency, supportedCurrencies, currencyDetails, isLoading } = useCurrency();
+  const { currency, setCurrency, offeredCurrencies, currencyDetails } = useCurrency();
   const { locale } = useLanguage();
   const switcherRef = useRef(null);
   const isAr = locale === 'ar';
@@ -31,7 +31,9 @@ export default function CurrencySwitcher({ onCurrencyChange }) {
     }
   };
 
-  const currencyList = Object.values(supportedCurrencies || {});
+  // Only the currencies the checkout can actually charge in: EUR, EGP and USD.
+  // Offering a fourth here would promise a price the booking flow cannot settle.
+  const currencyList = offeredCurrencies || [];
 
   return (
     <div className={styles.switcher} ref={switcherRef}>

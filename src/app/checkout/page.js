@@ -15,6 +15,87 @@ import DafahSimulatedGateway from '@/components/DafahSimulatedGateway';
 import TranslatedText from '@/components/TranslatedText';
 import LegalPoliciesModal from '@/components/LegalPoliciesModal';
 
+// One money panel for both checkout steps.
+//
+// It renders the server quote: an itemised line for what was bought (tier or
+// room, nights or people, extras), the discount and the hotel tax, the total in
+// the currency the guest picked, and then, separately and in words, the amount
+// the card gateway will charge in EGP and the rate behind it. A converted figure
+// is never labelled as the charge.
+function PriceSummary({ summary, translate, format, isAr }) {
+  const small = { fontSize: '0.85rem', color: 'var(--text-tertiary)' };
+
+  if (!summary.ready) {
+    return (
+      <div style={{ padding: '1rem 0', color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+        {summary.failed ? translate('priceUnavailable') : translate('checkingPrice')}
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', marginBottom: '1.5rem' }}>
+        {summary.lines.map((line) => (
+          <div key={line.key} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', fontSize: '0.9rem' }}>
+            <span style={{ color: 'var(--text-secondary)' }}>
+              {line.label}
+              {line.detail ? <span style={small}> · {line.detail}</span> : null}
+            </span>
+            <span style={{ color: 'var(--text-primary)', fontFamily: 'var(--font-en)', whiteSpace: 'nowrap' }}>{line.amount}</span>
+          </div>
+        ))}
+
+        {summary.discount ? (
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#10b981', background: 'rgba(16,185,129,0.06)', borderRadius: '8px', padding: '0.5rem 0.8rem', border: '1px solid rgba(16,185,129,0.15)' }}>
+            <span style={{ fontSize: '0.9rem' }}>
+              🎟️ {translate('discount')}
+              {summary.promoCode ? <strong style={{ fontFamily: 'var(--font-en)', letterSpacing: '1px' }}> {summary.promoCode}</strong> : null}
+            </span>
+            <span style={{ fontWeight: 'bold', fontFamily: 'var(--font-en)' }}>{summary.discount}</span>
+          </div>
+        ) : null}
+
+        {summary.tax ? (
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--gold-400)' }}>
+            <span style={{ fontSize: '0.88rem' }}>{translate('hotelTaxLabel')}</span>
+            <span style={{ fontWeight: 'bold', fontFamily: 'var(--font-en)' }}>{summary.tax}</span>
+          </div>
+        ) : null}
+      </div>
+
+      <div style={{ borderTop: '2px solid var(--border-medium)', paddingTop: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '1rem' }}>
+        <span style={{ fontWeight: 'bold', fontSize: '1.1rem', color: 'var(--text-primary)' }}>{translate('totalDue')}</span>
+        <div style={{ fontFamily: 'var(--font-en)', fontWeight: '800', fontSize: '2rem', color: 'var(--gold-500)', textAlign: isAr ? 'left' : 'right' }}>
+          {summary.total}
+        </div>
+      </div>
+
+      <div style={{ marginTop: '0.9rem', padding: '0.8rem 1rem', borderRadius: '10px', background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.25)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'baseline' }}>
+          <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{translate('chargedLabel')}</span>
+          <span style={{ fontFamily: 'var(--font-en)', fontWeight: '800', fontSize: '1.15rem', color: '#10b981', whiteSpace: 'nowrap' }}>
+            {summary.charge.amount.toLocaleString()} EGP
+          </span>
+        </div>
+        <div style={{ ...small, marginTop: '0.25rem' }}>
+          {translate('rateLabel')} 1 EUR = {summary.charge.rate} EGP
+          {' · '}
+          {summary.charge.rateUpdatedAt
+            ? translate('rateUpdatedOn', { date: summary.charge.rateDate })
+            : translate('rateDefault')}
+        </div>
+      </div>
+
+      <div style={{ marginTop: '0.9rem', padding: '10px 14px', borderRadius: '8px', background: 'rgba(201, 162, 39, 0.08)', border: '1px solid rgba(201, 162, 39, 0.25)', fontSize: '0.8rem', lineHeight: '1.5', color: 'var(--text-secondary)', textAlign: isAr ? 'right' : 'left' }}>
+        <span style={{ fontWeight: 'bold', color: 'var(--gold-400)' }}>ℹ️ {translate('currencyNoticeTitle')}</span>{' '}
+        {translate('currencyNotice')}{' '}
+        {translate('paypalNote', { amount: summary.paypalAmount })}
+      </div>
+    </div>
+  );
+}
+
 function CheckoutContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -22,7 +103,7 @@ function CheckoutContent() {
   const isAr = locale === 'ar';
   const isRtl = locale === 'ar';
   const { settings } = useSettings();
-  const { currency, currencyDetails, convert, getEgpSettlement, formatDual } = useCurrency();
+  const { currency, format, formatIn, charge } = useCurrency();
 
   const defaultCheckoutAddons = [
     { id: 'guide', nameEn: 'Private Tour Guide', nameAr: 'مرشد سياحي خاص', nameDe: 'Privater Reiseleiter', price: 25, unit: 'booking' },
@@ -38,9 +119,9 @@ function CheckoutContent() {
 
   // Translations — uses global messages.js (supports all 10 languages).
   // Falls back to English only if the key is completely missing.
-  const translate = (key) => {
+  const translate = (key, values) => {
     const globalKey = `checkout.${key}`;
-    const translatedValue = tGlobal(globalKey);
+    const translatedValue = tGlobal(globalKey, values);
     // If tGlobal returned something real (not the raw key), use it
     if (translatedValue && translatedValue !== globalKey) {
       return translatedValue;
@@ -137,12 +218,20 @@ function CheckoutContent() {
   const [pickupLocation, setPickupLocation] = useState('');
   const [selectedExtras, setSelectedExtras] = useState({});
 
+  const [promoInput, setPromoInput] = useState('');
+  const [promoDetails, setPromoDetails] = useState(null);
+  const [promoError, setPromoError] = useState('');
+  const [promoSuccess, setPromoSuccess] = useState('');
+
   // Do not show an actionable total calculated from a query-string price.
   // Key the quote to the current choices so an older response cannot enable payment.
+  // The promo code is part of the key: a discount changes the total, so the
+  // server prices it too instead of the browser working it out.
   const quoteKey = JSON.stringify({
     itemId: tripId, itemType: type, tier, itemTier: itemTierParam, category,
     occupancy: hotelOccupancy, nights: hotelNights, travelers, children, infants,
     extrasDetails: Object.keys(selectedExtras).filter(id => selectedExtras[id]).sort().map(id => ({ id })),
+    promoCode: promoDetails?.code || '',
   });
   const [quoteState, setQuoteState] = useState(null);
   const currentQuote = quoteState?.key === quoteKey ? quoteState.quote : null;
@@ -156,7 +245,15 @@ function CheckoutContent() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: quoteKey, signal: controller.signal,
     }).then(res => res.json()).then(quote => {
-      if (!controller.signal.aborted) setQuoteState({ key: quoteKey, quote });
+      if (controller.signal.aborted) return;
+      setQuoteState({ key: quoteKey, quote });
+      // The server re-validates the promo code. If it no longer applies, say so
+      // and drop it instead of quietly charging the undiscounted total.
+      if (quote?.promo?.error) {
+        setPromoError(quote.promo.error);
+        setPromoDetails(null);
+        setPromoSuccess('');
+      }
     }).catch(() => {
       if (!controller.signal.aborted) setQuoteState({ key: quoteKey, quote: null });
     });
@@ -175,10 +272,6 @@ function CheckoutContent() {
   const [signatureTimestamp, setSignatureTimestamp] = useState(null);
 
   // Promo Code State
-  const [promoInput, setPromoInput] = useState('');
-  const [promoDetails, setPromoDetails] = useState(null);
-  const [promoError, setPromoError] = useState('');
-  const [promoSuccess, setPromoSuccess] = useState('');
 
   // Payment State
   const [checkoutStep, setCheckoutStep] = useState('details'); // details, payment, success, failed
@@ -347,23 +440,17 @@ function CheckoutContent() {
     .every(id => breakdown.extrasLines?.some(line => line.id === id));
   const originalTotal = quoteReady ? Number(currentQuote.originalAmount) : 0;
 
-  let discountAmount = 0;
-  if (promoDetails) {
-    if (promoDetails.discountType === 'percentage') {
-      discountAmount = originalTotal * (promoDetails.discountValue / 100);
-    } else {
-      discountAmount = currentQuote?.isHotel ? promoDetails.discountValue : (promoDetails.discountValue * travelers); // fixed per room or per traveler
-    }
-  }
-  // Clamp discount
-  discountAmount = Number(Math.min(originalTotal, discountAmount).toFixed(2));
-  const subtotalAfterDiscount = Math.max(0, originalTotal - discountAmount);
-  const hotelTaxAmount = currentQuote?.isHotel ? Math.round(subtotalAfterDiscount * 14) / 100 : 0;
+  // Every money figure below comes from the server quote, which runs the same
+  // functions the bookings route runs. The browser no longer recomputes the
+  // discount or the hotel tax, so the total on screen is the total the server
+  // will store and charge.
+  const discountAmount = quoteReady ? Number(currentQuote.discountAmount) || 0 : 0;
+  const hotelTaxAmount = quoteReady ? Number(currentQuote.taxAmount) || 0 : 0;
   // priceOverride holds the server-corrected total after a PRICE_CHANGED
   // rejection, so the displayed total and any re-submit match the record.
   const totalAmount = priceOverride?.key === quoteKey && priceOverride?.promo === promoDetails?.code
     ? Number(priceOverride.value)
-    : Number((subtotalAfterDiscount + hotelTaxAmount).toFixed(2));
+    : (quoteReady ? Number(currentQuote.finalAmount) || 0 : 0);
 
   // Canonical item reference sent with every booking — the server recomputes
   // the price from the catalog document and ignores client-supplied amounts.
@@ -423,11 +510,58 @@ function CheckoutContent() {
     return `/checkout?status=success&ref=${encodeURIComponent(ref)}&token=${encodeURIComponent(token)}`;
   };
 
-  // Multi-Currency & EGP Settlement Calculations
-  const convertedOriginalTotal = convert(originalTotal);
-  const convertedDiscount = convert(discountAmount);
-  const convertedTotal = convert(totalAmount);
-  const { egpAmount: finalEgpAmount, appliedRate } = getEgpSettlement(convertedTotal, currency);
+  // What the guest reads, and what the gateway will take.
+  //
+  // The chosen currency is display only. Card payments settle in EGP, so the
+  // charge is the server's own settlement of the EUR total, at the rate in the
+  // admin's currency table: the same number the quote returned and the bookings
+  // route will store. It is never derived from the converted display figure,
+  // which would round twice and drift from the charge.
+  const displayTotal = quoteCanProceed ? format(totalAmount) : '';
+  const chargeInfo = charge(totalAmount);
+
+  // The panel's content: the server's own lines, labelled for this visitor.
+  const summaryLines = (quoteReady ? (currentQuote.lines || []) : []).map((line, index) => {
+    const addon = line.kind === 'extra'
+      ? checkoutAddons.find((a) => String(a.id) === String(line.id))
+      : null;
+    let label = line.label;
+    if (line.names && line.names[locale]) label = line.names[locale];
+    else if (addon) label = locale === 'ar' ? (addon.nameAr || addon.nameEn) : locale === 'de' ? (addon.nameDe || addon.nameEn) : (addon.nameEn || addon.nameAr);
+    else if (line.kind === 'children') label = translate('childrenLabel');
+    else if (line.kind === 'infants') label = translate('infantsLabel');
+
+    // The label already names the tier or room, so the unit is a bare word:
+    // "Standard · per person", "Deluxe · 3 nights × €100".
+    const perPerson = String(translate('perPerson') || '').replace(/^\s*\/\s*/, '').trim();
+    let detail = '';
+    if (line.unit === 'night') {
+      detail = `${line.qty} ${line.qty === 1 ? translate('night') : translate('nights')} × ${format(line.unitPrice)}`;
+    } else if (line.kind === 'base') {
+      detail = perPerson;
+    } else if (line.qty > 1) {
+      detail = `${line.qty} × ${format(line.unitPrice)}`;
+    } else if (line.unit === 'person') {
+      detail = perPerson;
+    }
+
+    return { key: `${line.kind}-${line.id || 'line'}-${index}`, label, detail, amount: format(line.total) };
+  });
+
+  const summary = {
+    ready: quoteCanProceed,
+    failed: quoteFailed,
+    lines: summaryLines,
+    discount: discountAmount > 0 ? `-${format(discountAmount)}` : '',
+    promoCode: promoDetails?.code || '',
+    tax: hotelTaxAmount > 0 ? `+${format(hotelTaxAmount)}` : '',
+    total: quoteCanProceed ? displayTotal : '',
+    charge: {
+      ...chargeInfo,
+      rateDate: chargeInfo.rateUpdatedAt ? new Date(chargeInfo.rateUpdatedAt).toLocaleDateString(locale) : '',
+    },
+    paypalAmount: formatIn(totalAmount, 'EUR'),
+  };
 
 
   // Handle Promo Verification
@@ -712,13 +846,8 @@ function CheckoutContent() {
         city: searchParams.get('city') || 'شرم الشيخ',
         agentId: promoDetails ? promoDetails.agentId || null : null,
         agentName: promoDetails ? promoDetails.agentName : translate('directAgent'),
-        originalAmount: convertedTotal,
-        original_amount: convertedTotal,
-        original_currency: currency,
-        applied_exchange_rate: appliedRate,
-        final_egp_amount: finalEgpAmount,
-        finalAmount: finalEgpAmount,
-        currency: 'EGP',
+        originalAmount: originalTotal,
+        currency: 'EUR',
         settlement_currency: 'EGP',
         travelers: travelers,
         status: 'قيد الانتظار',
@@ -750,7 +879,7 @@ function CheckoutContent() {
           orderId: bookingId,
           paymentMethod: paymentMethod,
           productName: `${serviceTitle} (${bookingId})`,
-          successUrl: `${window.location.origin}/booking-confirmation?status=success&paymentType=xpay&ref=${bookingId}&tx=${txId}&tripId=${tripId}&price=${basePrice}&titleAr=${encodeURIComponent(titleAr)}&titleEn=${encodeURIComponent(titleEn)}&type=${type}&category=${category}&city=${searchParams.get('city')}&originalAmount=${convertedTotal}&originalCurrency=${currency}&egpAmount=${finalEgpAmount}&session_id={CHECKOUT_SESSION_ID}`,
+          successUrl: `${window.location.origin}/booking-confirmation?status=success&paymentType=xpay&ref=${bookingId}&tx=${txId}&tripId=${tripId}&price=${basePrice}&titleAr=${encodeURIComponent(titleAr)}&titleEn=${encodeURIComponent(titleEn)}&type=${type}&category=${category}&city=${searchParams.get('city')}&originalAmount=${totalAmount}&originalCurrency=EUR&egpAmount=${chargeInfo.amount}&session_id={CHECKOUT_SESSION_ID}`,
           cancelUrl: `${window.location.origin}/checkout?status=cancelled&tripId=${tripId}&price=${basePrice}&titleAr=${encodeURIComponent(titleAr)}&type=${type}`
         })
       });
@@ -792,13 +921,8 @@ function CheckoutContent() {
         city: searchParams.get('city') || 'شرم الشيخ',
         agentId: promoDetails ? promoDetails.agentId || null : null,
         agentName: promoDetails ? promoDetails.agentName : translate('directAgent'),
-        originalAmount: convertedTotal,
-        original_amount: convertedTotal,
-        original_currency: currency,
-        applied_exchange_rate: appliedRate,
-        final_egp_amount: finalEgpAmount,
-        finalAmount: finalEgpAmount, // Primary settlement amount in EGP
-        currency: 'EGP',
+        originalAmount: originalTotal,
+        currency: 'EUR',
         settlement_currency: 'EGP',
         travelers: travelers,
         status: 'قيد الانتظار', // Pending until payment is confirmed
@@ -825,8 +949,8 @@ function CheckoutContent() {
         customerEmail: email,
         customerPhone: phone,
         orderId: bookingId,
-        productName: `${serviceTitle} - Original: ${convertedTotal} ${currency} (Rate: ${appliedRate})`,
-        successUrl: `${window.location.origin}/booking-confirmation?status=success&paymentType=paytabs&tx=${txId}&tripId=${tripId}&price=${basePrice}&titleAr=${encodeURIComponent(titleAr)}&titleEn=${encodeURIComponent(titleEn)}&type=${type}&category=${category}&city=${searchParams.get('city')}&originalAmount=${convertedTotal}&originalCurrency=${currency}&egpAmount=${finalEgpAmount}`,
+        productName: `${serviceTitle} - EUR ${totalAmount.toFixed(2)} (EGP ${chargeInfo.amount})`,
+        successUrl: `${window.location.origin}/booking-confirmation?status=success&paymentType=paytabs&tx=${txId}&tripId=${tripId}&price=${basePrice}&titleAr=${encodeURIComponent(titleAr)}&titleEn=${encodeURIComponent(titleEn)}&type=${type}&category=${category}&city=${searchParams.get('city')}&originalAmount=${totalAmount}&originalCurrency=EUR&egpAmount=${chargeInfo.amount}`,
         cancelUrl: `${window.location.origin}/checkout?status=failed&tripId=${tripId}&price=${basePrice}&titleAr=${encodeURIComponent(titleAr)}&type=${type}`,
         callbackUrl: `${window.location.origin}/api/paytabs/callback`
       });
@@ -2107,103 +2231,7 @@ function CheckoutContent() {
                   )}
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: '1rem' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>{translate('basePrice')}</span>
-                  <span style={{ fontWeight: 'bold', color: 'var(--text-primary)', fontFamily: 'var(--font-en)' }}>
-                    €{basePrice}
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>{translate('travelers')}</span>
-                  <span style={{ fontWeight: 'bold', color: 'var(--text-primary)', fontFamily: 'var(--font-en)' }}>{travelers}</span>
-                </div>
-
-                {/* Children row */}
-                {children > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-                    <span style={{ color: 'var(--text-tertiary)' }}>• {translate('childrenLabel')} ×{children}</span>
-                    <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-en)' }}>
-                      {childrenTotal > 0 ? `+€${childrenTotal.toFixed(2)}` : '✓ Free'}
-                    </span>
-                  </div>
-                )}
-
-                {/* Infants row */}
-                {infants > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-                    <span style={{ color: 'var(--text-tertiary)' }}>• {translate('infantsLabel')} ×{infants}</span>
-                    <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-en)' }}>
-                      {infantPrice > 0 ? `+€${(infantPrice * infants).toFixed(2)}` : (locale === 'ar' ? 'مجاناً' : '✓ Free')}
-                    </span>
-                  </div>
-                )}
-
-                {/* Extras Cost rows */}
-                {checkoutAddons.map(addon => (
-                  selectedExtras[addon.id] ? (
-                    <div key={addon.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-                      <span style={{ color: 'var(--text-tertiary)' }}>
-                        • {locale === 'de' ? ({
-                          'guide': 'Privater Reiseleiter',
-                          'lunch': 'Mittagessen & Erfrischungsgetränke',
-                          'transfer': 'Privater Hin- und Rücktransfer',
-                          'photos': 'Professionelles Fotoshooting',
-                          'vip': 'VIP Flughafenservice'
-                        }[addon.id] || addon.nameEn) : (locale === 'ar' ? (addon.nameAr || addon.nameEn) : (addon.nameEn || addon.nameAr))}
-                      </span>
-                      <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-en)' }}>
-                        +€{addonTotal(addon).toFixed(2)}
-                      </span>
-                    </div>
-                  ) : null
-                ))}
-
-                {promoDetails && discountAmount > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#10b981', background: 'rgba(16,185,129,0.06)', borderRadius: '8px', padding: '0.5rem 0.8rem', border: '1px solid rgba(16,185,129,0.15)' }}>
-                    <span style={{ fontSize: '0.9rem' }}>🎟️ {translate('discount')} <strong style={{ fontFamily: 'var(--font-en)', letterSpacing: '1px' }}>{promoDetails.code}</strong></span>
-                    <span style={{ fontWeight: 'bold', fontFamily: 'var(--font-en)' }}>-€{discountAmount.toFixed(2)}</span>
-                  </div>
-                )}
-                {!promoDetails && discountAmount > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--coral-500)' }}>
-                    <span>{translate('discount')}</span>
-                    <span style={{ fontWeight: 'bold', fontFamily: 'var(--font-en)' }}>-€{discountAmount.toFixed(2)}</span>
-                  </div>
-                )}
-              </div>
-
-              <div style={{ borderTop: '2px solid var(--border-medium)', paddingTop: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontWeight: 'bold', fontSize: '1.1rem', color: 'var(--text-primary)' }}>{translate('totalDue')}</span>
-                <div style={{ textAlign: isAr ? 'left' : 'right' }}>
-                  <div style={{ fontFamily: 'var(--font-en)', fontWeight: '800', fontSize: '2rem', color: 'var(--gold-500)' }}>
-                    {currencyDetails?.symbol || '€'}{convertedTotal.toLocaleString()}
-                  </div>
-                  {currency !== 'EGP' && (
-                    <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: '600' }}>
-                      {isAr ? 'المعادل بالجنيه المصري:' : 'Settlement equivalent:'}{' '}
-                      <span style={{ color: '#10b981', fontWeight: 'bold' }}>{finalEgpAmount.toLocaleString()} EGP</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Compliance & Central Bank Currency Disclaimer */}
-              <div style={{
-                marginTop: '1rem',
-                padding: '10px 14px',
-                borderRadius: '8px',
-                background: 'rgba(201, 162, 39, 0.08)',
-                border: '1px solid rgba(201, 162, 39, 0.25)',
-                fontSize: '0.8rem',
-                lineHeight: '1.5',
-                color: 'var(--text-secondary)',
-                textAlign: isAr ? 'right' : 'left'
-              }}>
-                <span style={{ fontWeight: 'bold', color: 'var(--gold-400)' }}>ℹ️ {isAr ? 'إشعار الدفع والعملة:' : 'Payment Currency Notice:'}</span>{' '}
-                {isAr 
-                  ? 'الأسعار معروضة بالعملة المحددة لتسهيل المقارنة. سيتم خصم المبلغ بالجنيه المصري (EGP) وفقاً لسعر الصرف اليومي للبنك المركزي.'
-                  : 'Prices are shown in your selected currency for convenience. Charges will be processed in EGP (Egyptian Pounds) based on the current daily central bank exchange rate.'}
+                <PriceSummary summary={summary} translate={translate} format={format} isAr={isAr} />
               </div>
 
               <div style={{ marginTop: '1.5rem', display: 'flex', gap: '0.5rem', color: 'var(--text-tertiary)', fontSize: '0.8rem', lineHeight: '1.4' }}>
@@ -2484,7 +2512,7 @@ function CheckoutContent() {
                             {/* Amount Summary */}
                             <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: '8px', padding: '0.8rem 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.3rem' }}>
                               <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Total Amount to Pay:</span>
-                              <strong style={{ color: '#4ade80', fontSize: '1.2rem' }}>€{totalAmount.toFixed(2)}</strong>
+                              <strong style={{ color: '#4ade80', fontSize: '1.2rem' }}>{displayTotal}</strong>
                             </div>
                           </div>
 
@@ -2515,7 +2543,7 @@ function CheckoutContent() {
                             ) : (
                               <>
                                 <span>🔒</span>
-                                <span>{`Proceed to Secure Card Payment (€${totalAmount.toFixed(2)})`}</span>
+                                <span>{`Proceed to Secure Card Payment (${displayTotal})`}</span>
                               </>
                             )}
                           </button>
@@ -2595,7 +2623,7 @@ function CheckoutContent() {
                             <span style={{ color: 'var(--text-secondary)', fontWeight: 'bold' }}>{isAr ? 'المبلغ المطلوب:' : 'Amount to Send:'}</span>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                               <span style={{ color: 'var(--gold-400)', fontWeight: '800', fontSize: '1.2rem', fontFamily: 'var(--font-en)' }}>
-                                €{totalAmount.toFixed(2)}
+                                {displayTotal}
                               </span>
                               <button
                                 type="button"
@@ -2635,7 +2663,7 @@ function CheckoutContent() {
                               onMouseLeave={(e) => e.currentTarget.style.background = '#0070ba'}
                             >
                               <span>🅿️</span>
-                              <span>{isAr ? `فتح صفحة الدفع المباشر عبر PayPal.me (€${totalAmount.toFixed(2)}) ↗` : `Pay via PayPal.me (€${totalAmount.toFixed(2)}) ↗`}</span>
+                              <span>{isAr ? `فتح صفحة الدفع المباشر عبر PayPal.me (${displayTotal}) ↗` : `Pay via PayPal.me (${displayTotal}) ↗`}</span>
                             </a>
                           </div>
 
@@ -2798,8 +2826,8 @@ function CheckoutContent() {
                               <span>🅿️</span>
                               <span>
                                 {receiptFile 
-                                  ? (isAr ? `تأكيد الحجز ورفع إيصال PayPal - €${totalAmount.toFixed(2)}` : `Confirm Booking & Submit PayPal Receipt - €${totalAmount.toFixed(2)}`)
-                                  : (isAr ? `تأكيد الحجز عبر PayPal - €${totalAmount.toFixed(2)}` : `Confirm Booking via PayPal - €${totalAmount.toFixed(2)}`)
+                                  ? (isAr ? `تأكيد الحجز ورفع إيصال PayPal - ${displayTotal}` : `Confirm Booking & Submit PayPal Receipt - ${displayTotal}`)
+                                  : (isAr ? `تأكيد الحجز عبر PayPal - ${displayTotal}` : `Confirm Booking via PayPal - ${displayTotal}`)
                                 }
                               </span>
                             </>
@@ -2842,7 +2870,7 @@ function CheckoutContent() {
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.9rem', marginTop: '6px' }}>
                           <span style={{ color: 'var(--text-secondary)' }}>{isAr ? 'المبلغ الإجمالي:' : 'Total Amount:'}</span>
-                          <strong style={{ color: '#4ade80', fontSize: '1.1rem' }}>€{totalAmount.toFixed(2)}</strong>
+                          <strong style={{ color: '#4ade80', fontSize: '1.1rem' }}>{displayTotal}</strong>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', marginTop: '6px' }}>
                           <span style={{ color: 'var(--text-tertiary)' }}>{isAr ? 'كود الحجز:' : 'Booking Ref:'}</span>
@@ -2876,7 +2904,7 @@ function CheckoutContent() {
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <span style={{ color: '#fff', fontSize: '1.4rem', lineHeight: 1 }}></span>
                             <span style={{ color: '#fff', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif', fontWeight: '700', fontSize: '1.1rem' }}>
-                              Pay €{totalAmount.toFixed(2)}
+                              Pay {displayTotal}
                             </span>
                           </div>
                         )}
@@ -2911,7 +2939,7 @@ function CheckoutContent() {
                       <div style={{ background: 'rgba(66,133,244,0.08)', border: '1px solid rgba(66,133,244,0.25)', borderRadius: '10px', padding: '1rem' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.9rem' }}>
                           <span style={{ color: 'var(--text-secondary)' }}>{isAr ? 'المبلغ الإجمالي:' : 'Total Amount:'}</span>
-                          <strong style={{ color: '#4ade80', fontSize: '1.1rem' }}>€{totalAmount.toFixed(2)}</strong>
+                          <strong style={{ color: '#4ade80', fontSize: '1.1rem' }}>{displayTotal}</strong>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', marginTop: '6px' }}>
                           <span style={{ color: 'var(--text-tertiary)' }}>{isAr ? 'كود الحجز:' : 'Booking Ref:'}</span>
@@ -2945,7 +2973,7 @@ function CheckoutContent() {
                           <>
                             <span style={{ color: '#4285F4', fontSize: '1.2rem', fontWeight: '900', fontFamily: 'sans-serif' }}>G</span>
                             <span style={{ color: '#fff', fontFamily: '"Google Sans", Roboto, sans-serif', fontWeight: '600', fontSize: '1rem' }}>
-                              {isAr ? `ادفع €${totalAmount.toFixed(2)} عبر Google Pay` : `Pay €${totalAmount.toFixed(2)} with Google Pay`}
+                              {isAr ? `ادفع ${displayTotal} عبر Google Pay` : `Pay ${displayTotal} with Google Pay`}
                             </span>
                           </>
                         )}
@@ -2978,8 +3006,8 @@ function CheckoutContent() {
                         }}
                       >
                         {isAr 
-                          ? `ادفع عبر Paytabs — ${finalEgpAmount.toLocaleString()} جنيه مصري (${currencyDetails?.symbol || '€'}${convertedTotal.toLocaleString()})`
-                          : `Pay with Paytabs — ${finalEgpAmount.toLocaleString()} EGP (${currencyDetails?.symbol || '€'}${convertedTotal.toLocaleString()})`}
+                          ? `ادفع عبر Paytabs — ${chargeInfo.amount.toLocaleString()} جنيه مصري (${displayTotal})`
+                          : `Pay with Paytabs — ${chargeInfo.amount.toLocaleString()} EGP (${displayTotal})`}
                       </button>
                     </div>
                   )}
@@ -3105,116 +3133,8 @@ function CheckoutContent() {
                 )}
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: '1rem' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>
-                  {isHotelBooking
-                    ? (isAr ? `إقامة فندقية (${hotelNights} ${hotelNights === 1 ? 'ليلة' : 'ليالٍ'})` : `Room Stay (${hotelNights} ${hotelNights === 1 ? 'Night' : 'Nights'})`)
-                    : translate('basePrice')}
-                </span>
-                <div style={{ textAlign: 'right' }}>
-                  <span style={{ fontWeight: 'bold', color: 'var(--text-primary)', fontFamily: 'var(--font-en)', display: 'block' }}>
-                    {currency === 'EGP' ? `€${basePrice.toFixed(2)}` : `${currencyDetails?.symbol || '€'}${convert(basePrice).toLocaleString()}`}
-                  </span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
-                    approx. {getEgpSettlement(convert(basePrice), currency).egpAmount.toLocaleString()} EGP
-                  </span>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>
-                  {isHotelBooking ? (isAr ? 'عدد الأفراد (إشغال الغرفة)' : 'Room Guests (Occupancy)') : translate('travelers')}
-                </span>
-                <span style={{ fontWeight: 'bold', color: 'var(--text-primary)', fontFamily: 'var(--font-en)' }}>
-                  {isHotelBooking
-                    ? `${travelers} (${hotelOccupancy === 'single' ? 'Single' : hotelOccupancy === 'triple' ? 'Triple' : 'Double'})`
-                    : travelers}
-                </span>
-              </div>
-              {isHotelBooking && hotelCheckIn && hotelCheckOut && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', color: 'var(--text-tertiary)' }}>
-                  <span>{isAr ? 'تاريخ الدخول / الخروج' : 'Check-in / Check-out'}</span>
-                  <span style={{ fontFamily: 'var(--font-en)', color: 'var(--text-secondary)' }}>{hotelCheckIn} → {hotelCheckOut}</span>
-                </div>
-              )}
-
-              {/* Children row */}
-              {children > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-                  <span style={{ color: 'var(--text-tertiary)' }}>• {translate('childrenLabel')} ×{children}</span>
-                  <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-en)' }}>
-                    {childrenTotal > 0 ? `+${currencyDetails?.symbol || 'EGP'} ${convert(childrenTotal).toLocaleString()}` : '✓ Free'}
-                  </span>
-                </div>
-              )}
-
-              {/* Infants row */}
-              {infants > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-                  <span style={{ color: 'var(--text-tertiary)' }}>• {translate('infantsLabel')} ×{infants}</span>
-                  <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-en)' }}>
-                    {infantPrice > 0 ? `+${currencyDetails?.symbol || 'EGP'} ${convert(infantPrice * infants).toLocaleString()}` : (locale === 'ar' ? 'مجاناً' : '✓ Free')}
-                  </span>
-                </div>
-              )}
-
-              {/* Extras Cost rows */}
-              {checkoutAddons.map(addon => (
-                selectedExtras[addon.id] ? (
-                  <div key={addon.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-                    <span style={{ color: 'var(--text-tertiary)' }}>
-                      • {locale === 'de' ? ({
-                        'guide': 'Privater Reiseleiter',
-                        'lunch': 'Mittagessen & Erfrischungsgetränke',
-                        'transfer': 'Privater Hin- und Rücktransfer',
-                        'photos': 'Professionelles Fotoshooting'
-                      }[addon.id] || addon.nameEn) : (locale === 'ar' ? (addon.nameAr || addon.nameEn) : (addon.nameEn || addon.nameAr))}
-                    </span>
-                    <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-en)' }}>
-                      +€{addonTotal(addon).toFixed(2)}
-                    </span>
-                  </div>
-                ) : null
-              ))}
-
-              {promoDetails && discountAmount > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#10b981', background: 'rgba(16,185,129,0.06)', borderRadius: '8px', padding: '0.5rem 0.8rem', border: '1px solid rgba(16,185,129,0.15)' }}>
-                  <span style={{ fontSize: '0.9rem' }}>🎟️ {translate('discount')} <strong style={{ fontFamily: 'var(--font-en)', letterSpacing: '1px' }}>{promoDetails.code}</strong></span>
-                  <span style={{ fontWeight: 'bold', fontFamily: 'var(--font-en)' }}>-{currencyDetails?.symbol || 'EGP'} {convert(discountAmount).toLocaleString()}</span>
-                </div>
-              )}
-              {!promoDetails && discountAmount > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--coral-500)' }}>
-                  <span>{translate('discount')}</span>
-                  <span style={{ fontWeight: 'bold', fontFamily: 'var(--font-en)' }}>-{currencyDetails?.symbol || '€'}{convert(discountAmount).toLocaleString()}</span>
-                </div>
-              )}
-              {isHotelBooking && hotelTaxAmount > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--gold-400)', background: 'rgba(201,162,39,0.08)', borderRadius: '8px', padding: '0.5rem 0.8rem', border: '1px solid rgba(201,162,39,0.25)' }}>
-                  <span style={{ fontSize: '0.88rem', fontWeight: '600' }}>🏨 Hotel VAT / Tax (14%)</span>
-                  <div style={{ textAlign: 'right' }}>
-                    <span style={{ fontWeight: 'bold', fontFamily: 'var(--font-en)', display: 'block' }}>+€{hotelTaxAmount.toFixed(2)}</span>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
-                      approx. {getEgpSettlement(hotelTaxAmount, 'EUR').egpAmount.toLocaleString()} EGP
-                    </span>
-                  </div>
-                </div>
-              )}
+              <PriceSummary summary={summary} translate={translate} format={format} isAr={isAr} />
             </div>
-
-            <div style={{ borderTop: '2px solid var(--border-medium)', paddingTop: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontWeight: 'bold', fontSize: '1.1rem', color: 'var(--text-primary)' }}>{translate('totalDue')}</span>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontFamily: 'var(--font-en)', fontWeight: '800', fontSize: '2rem', color: 'var(--gold-500)' }}>
-                  {quoteCanProceed ? (currency === 'EGP' ? `€${totalAmount.toFixed(2)}` : `${currencyDetails?.symbol || '€'}${convertedTotal.toLocaleString()}`) : (quoteFailed ? 'Price unavailable' : 'Checking price…')}
-                </div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: '600' }}>
-                  approx. <span style={{ color: '#10b981', fontWeight: 'bold' }}>{finalEgpAmount.toLocaleString()} EGP</span>
-                </div>
-              </div>
-            </div>
-
-
 
             <div style={{ marginTop: '2rem', display: 'flex', gap: '0.5rem', color: 'var(--text-tertiary)', fontSize: '0.8rem', lineHeight: '1.4' }}>
               <span>🔒</span>

@@ -8,10 +8,16 @@ import { cleanTitle } from '@/lib/text';
 import { fromPriceOf } from '@/lib/pricing';
 import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
+import { getServerCurrency, getManagedRates } from '@/lib/serverRates';
+import { ratesOf } from '@/lib/rates';
+import { convertFromEur, formatMoney } from '@/lib/currency';
 import { detailLabel, countLabel } from '@/lib/detailLabels';
 import HotelFlow from './HotelFlow';
 
 export const dynamic = 'force-dynamic';
+
+// Prices print in the currency the visitor picked, at the admin's rates. The
+// catalogue is priced in EUR; the checkout states the EGP amount charged.
 
 const SITE_URL = 'https://www.orluxus.com';
 
@@ -112,6 +118,11 @@ export default async function PackagePage({ params }) {
   const { id } = await params;
   const locale = await getServerLocale();
   const t = (key, values) => detailLabel(locale, key, values);
+  // Prices print in the currency the visitor picked, at the admin's rates. The
+  // catalogue is priced in EUR; the checkout states the EGP amount charged.
+  const displayCurrency = await getServerCurrency();
+  const displayRates = ratesOf(await getManagedRates());
+  const moneyFromPrice = (amountEur) => formatMoney(convertFromEur(amountEur, displayCurrency, displayRates), displayCurrency);
   const pkg = internalPackages.find((p) => p.id === id);
   if (!pkg) notFound();
 
@@ -214,7 +225,7 @@ export default async function PackagePage({ params }) {
                     if (!fromPrice) return null;
                     return (
                       <span style={{ marginTop: 'auto', paddingTop: '6px', color: 'var(--emerald-600)', fontWeight: 800, fontSize: '1.05rem' }}>
-                        {t('fromPrice', { price: fromPrice })}
+                        {t('fromPrice', { price: moneyFromPrice(fromPrice) })}
                       </span>
                     );
                   })()}
