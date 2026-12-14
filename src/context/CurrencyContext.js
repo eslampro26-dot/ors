@@ -54,8 +54,12 @@ function savedCurrency() {
   return cookieCurrency();
 }
 
-export function CurrencyProvider({ children }) {
-  const [currency, setCurrencyState] = useState(DEFAULT_CURRENCY);
+export function CurrencyProvider({ children, initialCurrency = DEFAULT_CURRENCY }) {
+  // The server read the cookie and rendered its markup in this currency, so the
+  // first client render must start there too: otherwise a slow connection
+  // flashes the base currency and swaps it after hydration.
+  const startingCurrency = OFFERED_CURRENCIES.includes(initialCurrency) ? initialCurrency : DEFAULT_CURRENCY;
+  const [currency, setCurrencyState] = useState(startingCurrency);
   const [rates, setRates] = useState(DEFAULT_EXCHANGE_RATES);
   const [ratesMeta, setRatesMeta] = useState({ updatedAt: {}, source: {}, stale: {}, ageDays: {} });
   const [isLoading, setIsLoading] = useState(true);
@@ -63,7 +67,7 @@ export function CurrencyProvider({ children }) {
   // 1. The guest's saved choice, defaulting to the base currency.
   useEffect(() => {
     const saved = savedCurrency();
-    const initial = saved || DEFAULT_CURRENCY;
+    const initial = saved || startingCurrency;
     setCurrencyState(initial);
     writeCurrencyCookie(initial);
     try {
@@ -126,6 +130,16 @@ export function CurrencyProvider({ children }) {
   // Base-EUR amount as the guest should read it, e.g. "€26", "1,573 EGP", "$28".
   const format = useCallback((amountEur) => formatMoney(convertFromEur(amountEur, currency, rates), currency), [currency, rates]);
 
+  // Base-EUR amount in the active currency with cents. Used where a column of
+  // figures has to add up exactly (the checkout summary in a non-base currency);
+  // cards and detail pages keep whole numbers.
+  const convertPrecise = useCallback((amountEur) => {
+    const rate = rates?.[currency] || 1;
+    return Math.round(((Number(amountEur) || 0) * rate + Number.EPSILON) * 100) / 100;
+  }, [currency, rates]);
+
+  const formatPrecise = useCallback((amountEur) => formatMoney(convertPrecise(amountEur), currency, { decimals: 2 }), [convertPrecise, currency]);
+
   // An amount already in a given currency, formatted.
   const formatIn = useCallback((amount, code = currency) => formatMoney(amount, code), [currency]);
 
@@ -163,7 +177,9 @@ export function CurrencyProvider({ children }) {
         rates,
         ratesMeta,
         convert,
+        convertPrecise,
         format,
+        formatPrecise,
         formatIn,
         charge,
         getEgpSettlement,
@@ -189,6 +205,8 @@ export function useCurrency() {
       rates: DEFAULT_EXCHANGE_RATES,
       ratesMeta: { updatedAt: {}, source: {}, stale: {}, ageDays: {} },
       convert: (amt) => convertFromEur(amt, DEFAULT_CURRENCY, DEFAULT_EXCHANGE_RATES),
+      convertPrecise: (amt) => Math.round((Number(amt) || 0) * 100) / 100,
+      formatPrecise: (amt) => formatMoney(Number(amt) || 0, DEFAULT_CURRENCY, { decimals: 2 }),
       format: (amt) => formatMoney(convertFromEur(amt, DEFAULT_CURRENCY, DEFAULT_EXCHANGE_RATES), DEFAULT_CURRENCY),
       formatIn: (amt, code = DEFAULT_CURRENCY) => formatMoney(amt, code),
       charge: (amt) => {

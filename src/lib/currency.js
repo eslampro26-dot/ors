@@ -107,10 +107,15 @@ export const roundMoney = (n) => Math.round((Number(n) + Number.EPSILON) * 100) 
  * does not have: the EGP charge is rounded to the pound by the gateway.
  * The amount is expected to already be in `currency`.
  */
-export function formatMoney(amount, currency = DEFAULT_CURRENCY) {
+export function formatMoney(amount, currency = DEFAULT_CURRENCY, { decimals = 0 } = {}) {
   const code = SUPPORTED_CURRENCIES[currency] ? currency : DEFAULT_CURRENCY;
-  const value = Math.round(Number(amount) || 0);
-  const grouped = value.toLocaleString('en-US');
+  const value = decimals > 0
+    ? Math.round((Number(amount) || 0) * 100) / 100
+    : Math.round(Number(amount) || 0);
+  const grouped = value.toLocaleString('en-US', {
+    minimumFractionDigits: decimals > 0 ? 2 : 0,
+    maximumFractionDigits: decimals > 0 ? 2 : 0,
+  });
   return code === 'EGP' ? `${grouped} EGP` : `${SUPPORTED_CURRENCIES[code].symbol}${grouped}`;
 }
 

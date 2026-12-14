@@ -6,6 +6,7 @@ import { convertFromEur } from '@/lib/currency';
 // The Admin SDK validator, not the browser one: the client SDK has no
 // credentials on the server, so every code would come back as 'error validating'.
 import { validatePromoCode } from '@/lib/db.admin';
+import { promoReasonCode } from '@/lib/promoReasons';
 import { noStoreJson } from '@/lib/apiHeaders';
 
 export const dynamic = 'force-dynamic';
@@ -50,10 +51,12 @@ export async function POST(request) {
     let discountValue = 0;
     let discountType = 'fixed';
     let promoError = '';
+    let promoErrorCode = '';
     if (promoCode) {
       const val = await validatePromoCode(promoCode);
       if (!val || !val.isValid) {
         promoError = val?.reason || 'This discount code is not valid.';
+        promoErrorCode = promoReasonCode(val?.reason);
       } else {
         discountValue = Number(val.discountValue) > 0 ? Number(val.discountValue) : 0;
         discountType = val.discountType === 'percentage' ? 'percentage' : 'fixed';
@@ -87,7 +90,7 @@ export async function POST(request) {
       unit: quote.unit || null,
       lines: quote.lines || [],
       breakdown: quote.breakdown,
-      promo: { code: promoCode, applied: Boolean(promoCode) && !promoError, error: promoError },
+      promo: { code: promoCode, applied: Boolean(promoCode) && !promoError, error: promoError, errorCode: promoErrorCode },
       // What the gateway will be asked for. Never a converted figure.
       settlement: {
         currency: SETTLEMENT_CURRENCY,

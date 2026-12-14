@@ -9,6 +9,7 @@ import SkipToContent from "@/components/SkipToContent";
 import { getSeoMetadata } from "@/lib/seo";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { CurrencyProvider } from "@/context/CurrencyContext";
+import { getServerCurrency } from "@/lib/serverRates";
 import WhatsAppFloatingButton from "@/components/WhatsAppFloatingButton";
 import GlobalBackground from "@/components/GlobalBackground";
 
@@ -113,7 +114,7 @@ export default async function RootLayout({ children, params }) {
       <body suppressHydrationWarning>
         <GlobalBackground />
         <LanguageProvider initialLocale={initialLocale}>
-          <CurrencyProvider>
+          <CurrencyProvider initialCurrency={await getServerCurrency()}>
             <SkipToContent />
             <SplashScreen />
             <LocaleProvider />

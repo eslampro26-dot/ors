@@ -9,6 +9,8 @@ import { createPaytabsPayment } from '@/lib/paytabs';
 import { PAYTABS_ENABLED } from '@/lib/paymentGateways';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency } from '@/context/CurrencyContext';
+import { promoMessageKey } from '@/lib/promoReasons';
+import { formatMoney } from '@/lib/currency';
 import { useSettings } from '@/hooks/useSettings';
 import DafahSimulatedGateway from '@/components/DafahSimulatedGateway';
 import TranslatedText from '@/components/TranslatedText';
@@ -102,7 +104,7 @@ function CheckoutContent() {
   const isAr = locale === 'ar';
   const isRtl = locale === 'ar';
   const { settings } = useSettings();
-  const { currency, format, formatIn, charge } = useCurrency();
+  const { currency, format, formatIn, charge, rates, convertPrecise } = useCurrency();
 
   const defaultCheckoutAddons = [
     { id: 'guide', nameEn: 'Private Tour Guide', nameAr: 'مرشد سياحي خاص', nameDe: 'Privater Reiseleiter', price: 25, unit: 'booking' },
@@ -249,7 +251,7 @@ function CheckoutContent() {
       // The server re-validates the promo code. If it no longer applies, say so
       // and drop it instead of quietly charging the undiscounted total.
       if (quote?.promo?.error) {
-        setPromoError(quote.promo.error);
+        setPromoError(translate(promoMessageKey(quote.promo.errorCode || 'INVALID')) || translate('promoInvalid') || quote.promo.error);
         setPromoDetails(null);
         setPromoSuccess('');
       }
@@ -520,6 +522,16 @@ function CheckoutContent() {
   const chargeInfo = charge(totalAmount);
 
   // The panel's content: the server's own lines, labelled for this visitor.
+  //
+  // In a converted currency the column has to add up to the total exactly, so
+  // those figures carry cents and the last line absorbs the rounding remainder
+  // (a cent or two at most). In euro - the base currency, which is what the
+  // catalogue is priced in - everything stays a whole number.
+  const precise = currency !== 'EUR';
+  const decimals = precise ? 2 : 0;
+  const toDisplay = precise ? convertPrecise : convert;
+  const showMoney = (valueInCurrency) => formatMoney(valueInCurrency, currency, { decimals });
+
   const summaryLines = (quoteReady ? (currentQuote.lines || []) : []).map((line, index) => {
     const addon = line.kind === 'extra'
       ? checkoutAddons.find((a) => String(a.id) === String(line.id))
@@ -535,26 +547,38 @@ function CheckoutContent() {
     const perPerson = String(translate('perPerson') || '').replace(/^\s*\/\s*/, '').trim();
     let detail = '';
     if (line.unit === 'night') {
-      detail = `${line.qty} ${line.qty === 1 ? translate('night') : translate('nights')} × ${format(line.unitPrice)}`;
+      detail = `${line.qty} ${line.qty === 1 ? translate('night') : translate('nights')} × ${showMoney(toDisplay(line.unitPrice))}`;
     } else if (line.kind === 'base') {
       detail = perPerson;
     } else if (line.qty > 1) {
-      detail = `${line.qty} × ${format(line.unitPrice)}`;
+      detail = `${line.qty} × ${showMoney(toDisplay(line.unitPrice))}`;
     } else if (line.unit === 'person') {
       detail = perPerson;
     }
 
-    return { key: `${line.kind}-${line.id || 'line'}-${index}`, label, detail, amount: format(line.total) };
+    return { key: `${line.kind}-${line.id || 'line'}-${index}`, label, detail, value: toDisplay(line.total) };
   });
+
+  const discountDisplay = discountAmount > 0 ? toDisplay(discountAmount) : 0;
+  const taxDisplay = hotelTaxAmount > 0 ? toDisplay(hotelTaxAmount) : 0;
+  const totalDisplayValue = toDisplay(totalAmount);
+  if (summaryLines.length) {
+    const sum = summaryLines.reduce((acc, line) => acc + line.value, 0);
+    const residual = Math.round(((totalDisplayValue - (sum - discountDisplay + taxDisplay)) + Number.EPSILON) * 100) / 100;
+    if (residual !== 0) {
+      const last = summaryLines[summaryLines.length - 1];
+      last.value = Math.round((last.value + residual) * 100) / 100;
+    }
+  }
 
   const summary = {
     ready: quoteCanProceed,
     failed: quoteFailed,
-    lines: summaryLines,
-    discount: discountAmount > 0 ? `-${format(discountAmount)}` : '',
+    lines: summaryLines.map((line) => ({ ...line, amount: showMoney(line.value) })),
+    discount: discountDisplay ? `-${showMoney(discountDisplay)}` : '',
     promoCode: promoDetails?.code || '',
-    tax: hotelTaxAmount > 0 ? `+${format(hotelTaxAmount)}` : '',
-    total: quoteCanProceed ? displayTotal : '',
+    tax: taxDisplay ? `+${showMoney(taxDisplay)}` : '',
+    total: quoteCanProceed ? showMoney(totalDisplayValue) : '',
     charge: {
       ...chargeInfo,
       rateDate: chargeInfo.rateUpdatedAt ? new Date(chargeInfo.rateUpdatedAt).toLocaleDateString(locale) : '',
@@ -589,7 +613,9 @@ function CheckoutContent() {
       const validation = await res.json();
       if (!validation || validation.isValid !== true) {
         setPromoDetails(null);
-        setPromoError(validation?.reason || translate('promoError') || 'This discount code is not valid.');
+        // The server's reason is Arabic; say it in the page's language.
+        const key = promoMessageKey(validation?.code || 'INVALID');
+        setPromoError(translate(key) || translate('promoInvalid') || 'This discount code is not valid.');
         return;
       }
       setPromoDetails(validation);
@@ -1494,6 +1520,22 @@ function CheckoutContent() {
   const dateParam = searchParams.get('date') || '';
   const travelersParam = parseInt(searchParams.get('travelers') || '1', 10);
   const amountParam = parseFloat(searchParams.get('amount') || '0');
+  // A bank transfer is a payment into one specific account, so the receipt
+  // states the amount in THAT account's currency. The guest's chosen currency is
+  // shown beside it, labelled as a reference, and never as the amount to send.
+  const receiptAccountCurrency = (() => {
+    const accounts = (settings?.bankAccounts || []).filter((b) => b.isActive !== false);
+    const match = accounts.find((b) => String(b.bankName || '') === String(searchParams.get('bankName') || ''))
+      || accounts.find((b) => String(b.id) === String(selectedBankId))
+      || accounts[0];
+    const code = String(match?.currency || 'EUR').toUpperCase();
+    return ['EUR', 'EGP', 'USD'].includes(code) ? code : 'EUR';
+  })();
+  // A euro amount as the receiving account holds it.
+  const toAccount = (amountEur) => formatIn(
+    Math.round((Number(amountEur) || 0) * (rates?.[receiptAccountCurrency] || 1)),
+    receiptAccountCurrency
+  );
   const titleParam = searchParams.get('title') || '';
   const promoParam = searchParams.get('promoCode') || '';
   const discountParam = parseFloat(searchParams.get('discountAmount') || '0');
@@ -1681,8 +1723,18 @@ function CheckoutContent() {
                 )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem 1rem', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.4rem' }}>
                   <span style={{ color: 'var(--text-tertiary)' }}>{locale === 'ar' ? 'إجمالي المبلغ المطلوب:' : 'Total Amount:'}</span>
-                  <span style={{ fontWeight: 'bold', color: 'var(--gold-400)', fontFamily: 'var(--font-en)' }}>€{amountParam.toFixed(2)}</span>
+                  <span style={{ fontWeight: 'bold', color: 'var(--gold-400)', fontFamily: 'var(--font-en)' }}>{toAccount(amountParam)}</span>
                 </div>
+                {/* The amount to send is the one above, in the account's currency.
+                    The guest's own currency is a reference, labelled as one. */}
+                {receiptAccountCurrency !== currency && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem 1rem' }}>
+                    <span style={{ color: 'var(--text-tertiary)', fontSize: '0.82rem' }}>
+                      {locale === 'ar' ? 'للمرجع فقط بعملتك:' : 'For reference only, in your currency:'}
+                    </span>
+                    <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-en)', fontSize: '0.82rem' }}>{format(amountParam)}</span>
+                  </div>
+                )}
                 {receiptUrlParam && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.2rem' }}>
                     <span style={{ color: '#10b981', fontWeight: 'bold' }}>✓ {locale === 'ar' ? 'تم إرفاق إيصال التحويل' : 'Receipt Uploaded'}</span>
@@ -1700,7 +1752,7 @@ function CheckoutContent() {
               
               <div style={{ textAlign: 'center', marginTop: '1rem' }}>
                 <a 
-                  href={`https://wa.me/${(settings?.whatsapp || '201038820019').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(locale === 'ar' ? `مرحباً، قمت بعمل حجز تحويل بنكي برقم مرجع ${refCodeParam || bookingIdParam} بقيمة €${amountParam.toFixed(2)} لرحلة ${titleParam}. أرجو تأكيد الاستلام.` : `Hello, I placed a direct bank transfer booking #${refCodeParam || bookingIdParam} (€${amountParam.toFixed(2)}) for ${titleParam}. Please confirm receipt.`)}`}
+                  href={`https://wa.me/${(settings?.whatsapp || '201038820019').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(locale === 'ar' ? `مرحباً، قمت بعمل حجز تحويل بنكي برقم مرجع ${refCodeParam || bookingIdParam} بقيمة ${toAccount(amountParam)} لرحلة ${titleParam}. أرجو تأكيد الاستلام.` : `Hello, I placed a direct bank transfer booking #${refCodeParam || bookingIdParam} (${toAccount(amountParam)}) for ${titleParam}. Please confirm receipt.`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn btn-primary"
@@ -1846,9 +1898,9 @@ function CheckoutContent() {
                           {titleParam || 'Egypt Travel Package'} {locale === 'ar' ? '(كبار)' : '(Adults)'} × {travelersParam}
                         </td>
                         <td style={{ padding: '0.9rem 1rem', textAlign: 'center', fontFamily: 'var(--font-en)' }}>{travelersParam}</td>
-                        <td style={{ padding: '0.9rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)' }}>€{basePriceParam > 0 ? (travelersParam === 1 ? basePriceParam.toFixed(2) : `${basePriceParam.toFixed(2)} + ${additionalPersonPriceParam.toFixed(2)}×${travelersParam-1}`) : perAdultRate.toFixed(2)}</td>
+                        <td style={{ padding: '0.9rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)' }}>{basePriceParam > 0 ? (travelersParam === 1 ? toAccount(basePriceParam) : `${toAccount(basePriceParam)} + ${toAccount(additionalPersonPriceParam)}×${travelersParam-1}`) : toAccount(perAdultRate)}</td>
                         <td style={{ padding: '0.9rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)', fontWeight: 'bold' }}>
-                          €{finalAdultsTotal.toFixed(2)}
+                          {toAccount(finalAdultsTotal)}
                         </td>
                       </tr>
                       {/* Children row */}
@@ -1858,8 +1910,8 @@ function CheckoutContent() {
                             {locale === 'ar' ? 'أطفال (2-12 سنة)' : 'Children (2-12 years)'}
                           </td>
                           <td style={{ padding: '0.9rem 1rem', textAlign: 'center', fontFamily: 'var(--font-en)' }}>{childrenParam}</td>
-                          <td style={{ padding: '0.9rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)' }}>€{childPriceParam.toFixed(2)}</td>
-                          <td style={{ padding: '0.9rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)', fontWeight: 'bold' }}>€{childrenRowTotal.toFixed(2)}</td>
+                          <td style={{ padding: '0.9rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)' }}>{toAccount(childPriceParam)}</td>
+                          <td style={{ padding: '0.9rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)', fontWeight: 'bold' }}>{toAccount(childrenRowTotal)}</td>
                         </tr>
                       )}
                       {/* Infants row */}
@@ -1869,8 +1921,8 @@ function CheckoutContent() {
                             {locale === 'ar' ? 'رضع (أقل من سنتين)' : 'Infants (under 2 years)'}
                           </td>
                           <td style={{ padding: '0.9rem 1rem', textAlign: 'center', fontFamily: 'var(--font-en)' }}>{infantsParam}</td>
-                          <td style={{ padding: '0.9rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)' }}>€{infantPriceParam.toFixed(2)}</td>
-                          <td style={{ padding: '0.9rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)', fontWeight: 'bold' }}>€{infantsRowTotal.toFixed(2)}</td>
+                          <td style={{ padding: '0.9rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)' }}>{toAccount(infantPriceParam)}</td>
+                          <td style={{ padding: '0.9rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)', fontWeight: 'bold' }}>{toAccount(infantsRowTotal)}</td>
                         </tr>
                       )}
                       {/* Extras / Add-ons itemized rows */}
@@ -1882,10 +1934,10 @@ function CheckoutContent() {
                             </td>
                             <td style={{ padding: '0.8rem 1rem', textAlign: 'center', fontFamily: 'var(--font-en)' }}>{item.qty || 1}</td>
                             <td style={{ padding: '0.8rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)' }}>
-                              €{Number(item.rate || item.total || 0).toFixed(2)}
+                              {toAccount(Number(item.rate || item.total || 0))}
                             </td>
                             <td style={{ padding: '0.8rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)', color: '#1e293b', fontWeight: 'bold' }}>
-                              €{Number(item.total || item.rate || 0).toFixed(2)}
+                              {toAccount(Number(item.total || item.rate || 0))}
                             </td>
                           </tr>
                         ))
@@ -1896,10 +1948,10 @@ function CheckoutContent() {
                           </td>
                           <td style={{ padding: '0.8rem 1rem', textAlign: 'center', fontFamily: 'var(--font-en)' }}>1</td>
                           <td style={{ padding: '0.8rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)' }}>
-                            {extrasCost > 0 ? `€${extrasCost.toFixed(2)}` : '-'}
+                            {extrasCost > 0 ? toAccount(extrasCost) : '-'}
                           </td>
                           <td style={{ padding: '0.8rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)', color: '#1e293b', fontWeight: 'bold' }}>
-                            {extrasCost > 0 ? `€${extrasCost.toFixed(2)}` : tGlobal('checkout.extrasIncluded')}
+                            {extrasCost > 0 ? toAccount(extrasCost) : tGlobal('checkout.extrasIncluded')}
                           </td>
                         </tr>
                       ) : null)}
@@ -1914,7 +1966,7 @@ function CheckoutContent() {
                     <td style={{ padding: '0.8rem 1rem', textAlign: 'center' }}>-</td>
                     <td style={{ padding: '0.8rem 1rem', textAlign: 'right' }}>-</td>
                     <td style={{ padding: '0.8rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)', color: '#dc2626', fontWeight: 'bold' }}>
-                      -€{discountParam.toFixed(2)}
+                      -{toAccount(discountParam)}
                     </td>
                   </tr>
                 )}
@@ -1949,7 +2001,7 @@ function CheckoutContent() {
                   {locale === 'ar' ? 'إجمالي قيمة الحجز' : locale === 'fr' ? 'Valeur totale' : locale === 'de' ? 'Gesamtbuchungswert' : locale === 'es' ? 'Valor total de reserva' : locale === 'ru' ? 'Общая стоимость' : locale === 'zh' ? '预订总价' : locale === 'ja' ? '予約合計金額' : locale === 'tr' ? 'Toplam rezervasyon' : 'Total Booking Value'}
                 </span>
                 <div style={{ fontSize: '2.2rem', fontWeight: '900', color: '#b45309', fontFamily: 'var(--font-en)', marginTop: '0.2rem' }}>
-                  €{amountParam.toFixed(2)}
+                  {toAccount(amountParam)}
                 </div>
               </div>
             </div>

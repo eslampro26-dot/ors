@@ -4,6 +4,7 @@ import { getCookieFromRequest, verifyAgentToken, verifyAdminToken } from '@/lib/
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 import { revalidateTag } from 'next/cache';
 import { getPromoCodesCached, ADMIN_TAGS } from '@/lib/admin-cache';
+import { promoReasonCode } from '@/lib/promoReasons';
 
 function isAdmin(request) {
   const adminToken = getCookieFromRequest(request, 'admin_session');
@@ -33,7 +34,11 @@ export async function GET(request) {
       }
 
       const result = await validatePromoCode(validate);
-      return NextResponse.json(result);
+      // The reason is the validator's Arabic text; the code lets the page say it
+      // in the visitor's own language.
+      return NextResponse.json(result?.isValid
+        ? result
+        : { ...result, code: promoReasonCode(result?.reason) });
     }
 
     // Listing all promo codes requires admin authorization
