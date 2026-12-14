@@ -4,7 +4,6 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/navigation/Navbar';
-import { validatePromoCode } from '@/lib/db';
 import { createDafahCheckoutSession } from '@/lib/dafah';
 import { createPaytabsPayment } from '@/lib/paytabs';
 import { PAYTABS_ENABLED } from '@/lib/paymentGateways';
@@ -576,20 +575,32 @@ function CheckoutContent() {
     }
 
     try {
-      const validation = await validatePromoCode(promoInput);
-      if (!validation.isValid) {
-        setPromoError(validation.reason);
+      // The code is checked on the server. The browser used to read Firestore
+      // directly, which the security rules refuse, so every code - real or fake -
+      // came back as "error validating" instead of being checked at all.
+      const res = await fetch(`/api/promo-codes?validate=${encodeURIComponent(promoInput.trim())}`, { cache: 'no-store' });
+      if (!res.ok) {
+        // The check itself did not run (rate limit, outage). Say that, rather
+        // than calling a possibly valid code invalid.
         setPromoDetails(null);
-      } else {
-        setPromoDetails(validation);
-        const valStr = validation.discountType === 'percentage'
-          ? `${validation.discountValue}%`
-          : `€${validation.discountValue}`;
-        setPromoSuccess(`${translate('promoSuccess') || 'Discount code applied successfully!'} (${valStr})`);
+        setPromoError(translate('promoCheckFailed') || 'We could not check that code just now. Please try again in a moment.');
+        return;
       }
+      const validation = await res.json();
+      if (!validation || validation.isValid !== true) {
+        setPromoDetails(null);
+        setPromoError(validation?.reason || translate('promoError') || 'This discount code is not valid.');
+        return;
+      }
+      setPromoDetails(validation);
+      const valStr = validation.discountType === 'percentage'
+        ? `${validation.discountValue}%`
+        : format(Number(validation.discountValue) || 0);
+      setPromoSuccess(`${translate('promoSuccess') || 'Discount code applied successfully!'} (${valStr})`);
     } catch (err) {
       console.error('Error applying promo:', err);
-      setPromoError(translate('promoError') || 'Error verifying discount code');
+      setPromoDetails(null);
+      setPromoError(translate('promoCheckFailed') || 'We could not check that code just now. Please try again in a moment.');
     }
   };
 
@@ -3459,10 +3470,12 @@ function CheckoutContent() {
                               <TranslatedText text={name} />
                               {' '}
                               {(() => {
+                                // Add-on prices are stored in euro; the guest reads them in
+                                // the currency they picked, like every other price.
                                 if (isPerPersonAddon(addon) && travelers > 1) {
-                                  return `(+€${addonTotal(addon).toFixed(2)} = €${Number(addon.price || 0).toLocaleString()} × ${travelers})`;
+                                  return `(+${format(addonTotal(addon))} = ${format(Number(addon.price || 0))} × ${travelers})`;
                                 }
-                                return `(+€${addonTotal(addon).toFixed(2)})`;
+                                return `(+${format(addonTotal(addon))})`;
                               })()}
                             </span>
                           </label>

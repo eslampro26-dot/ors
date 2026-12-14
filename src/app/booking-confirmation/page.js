@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from 'react';
 import Navbar from '@/components/navigation/Navbar';
 import Link from 'next/link';
 import { useLanguage } from '@/context/LanguageContext';
+import { useCurrency } from '@/context/CurrencyContext';
 import { useSettings } from '@/hooks/useSettings';
 import { cities, getLocalizedCity } from '@/lib/data';
 import { useSearchParams } from 'next/navigation';
@@ -16,6 +17,8 @@ const STATUS_BG = {
 };
 
 function BookingConfirmationContent() {
+  // Prices print in the currency the guest picked, at the admin's rates.
+  const { format } = useCurrency();
   const { locale, t, isReady } = useLanguage();
   const { settings } = useSettings();
   const searchParams = useSearchParams();
@@ -158,7 +161,10 @@ function BookingConfirmationContent() {
     if (isGbp) return `£${val}`;
     if (isSar) return isAr ? `${val} ر.س` : `${val} SAR`;
     if (isAed) return isAr ? `${val} د.إ` : `${val} AED`;
-    return `€${val}`;
+    // A euro booking is shown in the currency the guest picked, at the same
+    // rates as the price they agreed to. Bookings stored in another currency
+    // keep their own code above.
+    return format(Number(amt) || 0);
   };
 
   const finalAmt = Number(booking?.amount || booking?.finalAmount || 0) || 0;

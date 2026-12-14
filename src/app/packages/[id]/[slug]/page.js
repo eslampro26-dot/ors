@@ -10,6 +10,9 @@ import { cleanTitle } from '@/lib/text';
 import { hasRealRoomRates, lowestRoomRate } from '@/lib/rooms';
 import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
+import { getServerCurrency, getManagedRates } from '@/lib/serverRates';
+import { ratesOf } from '@/lib/rates';
+import { convertFromEur, formatMoney } from '@/lib/currency';
 import { detailLabel, countLabel } from '@/lib/detailLabels';
 
 export const dynamic = 'force-dynamic';
@@ -134,6 +137,12 @@ export async function generateMetadata({ params }) {
 export default async function PackageDetailPage({ params, searchParams }) {
   const { id, slug } = await params;
   const locale = await getServerLocale();
+  // Every price on this page prints in the currency the visitor picked, at the
+  // admin's rates: the headline, the per-night sentence, the stay total and each
+  // room row. The catalogue is priced in EUR; the checkout states the EGP charge.
+  const displayCurrency = await getServerCurrency();
+  const displayRates = ratesOf(await getManagedRates());
+  const money = (amountEur) => formatMoney(convertFromEur(amountEur, displayCurrency, displayRates), displayCurrency);
   const t = (key, values) => detailLabel(locale, key, values);
   const query = (await searchParams) || {};
   const category = internalPackages.find((p) => p.id === id);
@@ -257,7 +266,7 @@ export default async function PackageDetailPage({ params, searchParams }) {
                   if (perNight) {
                     return (
                       <div style={{ fontFamily: 'var(--font-title)', fontSize: '1.55rem', fontWeight: 800, color: 'var(--emerald-600)', margin: '0.35rem 0 0.9rem', lineHeight: 1.25 }}>
-                        {t('perNightFrom', { price: amount })}
+                        {t('perNightFrom', { price: money(amount) })}
                       </div>
                     );
                   }
@@ -268,7 +277,7 @@ export default async function PackageDetailPage({ params, searchParams }) {
                       </span>
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', margin: '0.35rem 0 0.9rem' }}>
                         <span style={{ fontFamily: 'var(--font-title)', fontSize: '2rem', fontWeight: 800, color: 'var(--emerald-600)' }}>
-                          {`€${amount}`}
+                          {money(amount)}
                         </span>
                       </div>
                     </>
@@ -279,7 +288,7 @@ export default async function PackageDetailPage({ params, searchParams }) {
 
             {isHotel ? (
               <p style={{ margin: '0 0 0.9rem', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.92rem' }}>
-                {countLabel(locale, nights, 'night')}{total ? ` · ${t('totalOf', { total: `€${total}` })}` : ''}
+                {countLabel(locale, nights, 'night')}{total ? ` · ${t('totalOf', { total: money(total) })}` : ''}
               </p>
             ) : null}
 
@@ -301,7 +310,7 @@ export default async function PackageDetailPage({ params, searchParams }) {
                           ) : null}
                         </span>
                         {nightlyPrice ? (
-                          <span style={{ color: 'var(--emerald-600)', fontWeight: 700, whiteSpace: 'nowrap' }}>{`€${nightlyPrice} ${t('perNightShort')}`}</span>
+                          <span style={{ color: 'var(--emerald-600)', fontWeight: 700, whiteSpace: 'nowrap' }}>{`${money(nightlyPrice)} ${t('perNightShort')}`}</span>
                         ) : null}
                       </>
                     );

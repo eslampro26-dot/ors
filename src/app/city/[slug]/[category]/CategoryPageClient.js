@@ -7,6 +7,7 @@ import Link from 'next/link';
 import Navbar from '@/components/navigation/Navbar';
 import { notFound } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';
+import { useCurrency } from '@/context/CurrencyContext';
 
 import TranslatedText from '@/components/TranslatedText';
 import TranslatedTextWithFallback from '@/components/TranslatedTextWithFallback';
@@ -23,6 +24,8 @@ import { fromPriceOf } from '@/lib/pricing';
 const VENUE_CATEGORIES = new Set(['restaurants', 'cafes', 'restaurants-cafes']);
 
 export default function CategoryPageClient({ slug, category, initialTrips }) {
+  // Prices print in the currency the guest picked, at the admin's rates.
+  const { format } = useCurrency();
   const isVenue = VENUE_CATEGORIES.has(String(category || '').toLowerCase());
   const { locale, t, isReady } = useLanguage();
   
@@ -805,7 +808,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                             }}
                           >
                             <span>{t.names?.[locale] || t.names?.en || t.id}</span>
-                            {!isVenue && <span style={{ fontFamily: 'var(--font-en)', fontWeight: 'bold' }}>€{t.price}</span>}
+                            {!isVenue && <span style={{ fontFamily: 'var(--font-en)', fontWeight: 'bold' }}>{format(t.price)}</span>}
                           </button>
                         );
                       })}

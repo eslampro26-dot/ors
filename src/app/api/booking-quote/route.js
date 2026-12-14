@@ -3,7 +3,9 @@ import { computeBookingQuote, computeBookingTotals, computeEgpSettlement } from 
 import { getManagedRates } from '@/lib/serverRates';
 import { ratesOf, RATE_CURRENCIES, SETTLEMENT_CURRENCY } from '@/lib/rates';
 import { convertFromEur } from '@/lib/currency';
-import { validatePromoCode } from '@/lib/db';
+// The Admin SDK validator, not the browser one: the client SDK has no
+// credentials on the server, so every code would come back as 'error validating'.
+import { validatePromoCode } from '@/lib/db.admin';
 import { noStoreJson } from '@/lib/apiHeaders';
 
 export const dynamic = 'force-dynamic';

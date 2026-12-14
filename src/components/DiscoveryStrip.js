@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import OptimizedImage from '@/components/OptimizedImage';
 import { useLanguage } from '@/context/LanguageContext';
+import { useCurrency } from '@/context/CurrencyContext';
 import styles from './DiscoveryStrip.module.css';
 
 /**
@@ -13,6 +14,7 @@ import styles from './DiscoveryStrip.module.css';
  * track makes the titles unreadable.
  */
 function StripRow({ group, isAr }) {
+  const { format } = useCurrency();
   const scrollerRef = useRef(null);
   const [atStart, setAtStart] = useState(true);
   const [atEnd, setAtEnd] = useState(true);
@@ -105,7 +107,7 @@ function StripRow({ group, isAr }) {
                   {item.type ? <span className={styles.kicker}>{item.type}</span> : null}
                   <span className={styles.name}>{item.title}</span>
                   {item.price ? (
-                    <span className={styles.price}>€{item.price}</span>
+                    <span className={styles.price}>{format(item.price)}</span>
                   ) : item.meta ? (
                     <span className={styles.meta}>{item.meta}</span>
                   ) : null}

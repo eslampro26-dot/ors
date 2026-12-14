@@ -212,7 +212,7 @@ export default async function PackagePage({ params }) {
                       {source.hotelRooms.slice(0, 4).map((room, roomIndex) => (
                         <li key={`${item.id}-room-${roomIndex}`} style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
                           {cleanTitle(localizedField(room, 'name', locale) || room.nameEn || room.nameAr || t('room'))}
-                          {Number(room.priceDouble) > 0 ? ` · €${Number(room.priceDouble)} ${t('perNightShort')}` : ''}
+                          {Number(room.priceDouble) > 0 ? ` · ${moneyFromPrice(Number(room.priceDouble))} ${t('perNightShort')}` : ''}
                         </li>
                       ))}
                     </ul>

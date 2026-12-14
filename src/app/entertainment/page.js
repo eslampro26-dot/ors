@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Navbar from '@/components/navigation/Navbar';
 import { useLanguage } from '@/context/LanguageContext';
+import { useCurrency } from '@/context/CurrencyContext';
 import OptimizedImage from '@/components/OptimizedImage';
 
 const pickLocalized = (obj, locale, fallbacks = []) => {
@@ -74,6 +75,8 @@ function EntertainmentIntro() {
 }
 
 export default function EntertainmentPage() {
+  // Prices print in the currency the guest picked, at the admin's rates.
+  const { format } = useCurrency();
   const { locale, isReady, t } = useLanguage();
   const [events, setEvents] = useState(null);
   const [loadError, setLoadError] = useState(false);
@@ -205,7 +208,7 @@ export default function EntertainmentPage() {
                     <div style={{ marginTop: 'auto', display: 'flex', flexWrap: 'wrap', gap: '0.6rem', fontSize: '0.8rem', color: 'var(--text-tertiary)' }}>
                       {dateOf(ev) && <span>📅 {dateOf(ev)}</span>}
                       {locOf(ev) && <span>📍 {locOf(ev)}</span>}
-                      {priceOf(ev) !== null && <span style={{ color: 'var(--gold-500)', fontWeight: 700 }}>€{priceOf(ev)}</span>}
+                      {priceOf(ev) !== null && <span style={{ color: 'var(--gold-500)', fontWeight: 700 }}>{format(priceOf(ev))}</span>}
                     </div>
                   </div>
                 </div>

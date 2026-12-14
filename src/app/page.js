@@ -9,6 +9,7 @@ import { cities, getLocalizedCity, getCategoryName } from '@/lib/data';
 import DiscoveryStrip from '@/components/DiscoveryStrip';
 import { getReviews, addReview, getSocialMedia } from '@/lib/db';
 import { useLanguage } from '@/context/LanguageContext';
+import { useCurrency } from '@/context/CurrencyContext';
 import { getMessages, messages } from '@/lib/messages';
 import { useSettings, getPolicyText } from '@/hooks/useSettings';
 import TranslatedText from '@/components/TranslatedText';
@@ -45,6 +46,8 @@ const CONTENT_FALLBACKS = {
 };
 
 export default function Home() {
+  // Prices print in the currency the guest picked, at the admin's rates.
+  const { format } = useCurrency();
   const [siteName, setSiteName] = useState('ORLUXUS');
   const [whatsapp, setWhatsapp] = useState('+201038820019');
   const [reviews, setReviews] = useState([]);
@@ -597,7 +600,7 @@ export default function Home() {
                         </div>
                         {item.price && (
                           <div style={{ fontSize: '0.9rem', fontWeight: 'bold', color: 'var(--emerald-400)', fontFamily: 'var(--font-en)' }}>
-                            €{item.price}
+                            {format(item.price)}
                           </div>
                         )}
                       </Link>

@@ -9,6 +9,7 @@ import { useLanguage } from '@/context/LanguageContext';
 
 import TranslatedText from '@/components/TranslatedText';
 import DualPrice from '@/components/DualPrice';
+import { useCurrency } from '@/context/CurrencyContext';
 import { buildGoogleMapsEmbedUrl } from '@/lib/googleMaps';
 
 const packageBackgrounds = {
@@ -26,6 +27,8 @@ const packageBackgrounds = {
 // trip list. Checkout is untouched: it still links to /checkout with the same
 // tripId, tier, nights, checkIn, checkOut and occupancy parameters.
 export default function HotelFlow({ id }) {
+  // Prices print in the currency the guest picked, at the admin's rates.
+  const { format } = useCurrency();
   const { locale, t, isReady } = useLanguage();
   const pkg = internalPackages.find(p => p.id === id);
 
@@ -627,7 +630,7 @@ export default function HotelFlow({ id }) {
                               <div style={{ textAlign: isRtl ? 'left' : 'right', flexShrink: 0 }}>
                                 {discountedRoomPrice > 0 ? (
                                   <div style={{ fontSize: '0.95rem', fontWeight: '800', color: 'var(--gold-400)' }}>
-                                    €{discountedRoomPrice}
+                                    {format(discountedRoomPrice)}
                                     <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)', fontWeight: 'normal' }}>
                                       {' '}/ {isRtl ? 'ليلة' : 'night'}
                                     </span>
@@ -639,7 +642,7 @@ export default function HotelFlow({ id }) {
                                 )}
                                 {discountPercent > 0 && (
                                   <span style={{ fontSize: '0.74rem', color: 'var(--text-tertiary)', textDecoration: 'line-through' }}>
-                                    €{roomPrice}
+                                    {format(roomPrice)}
                                   </span>
                                 )}
                               </div>
@@ -685,19 +688,19 @@ export default function HotelFlow({ id }) {
                       </span>
                       <div style={{ margin: '6px 0 6px 0' }}>
                         <span style={{ fontFamily: 'var(--font-title)', fontSize: '1.6rem', fontWeight: 800, color: 'var(--gold-500)' }}>
-                          €{totalPriceForStay}
+                          {format(totalPriceForStay)}
                         </span>
                       </div>
                       <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
                         <span>🏨 {isRtl ? 'ضريبة الفندق (14%)' : 'Hotel VAT / Tax (14%)'}</span>
-                        <span style={{ fontWeight: 700 }}>+€{hotelTaxAmount}</span>
+                        <span style={{ fontWeight: 700 }}>+{format(hotelTaxAmount)}</span>
                       </span>
                       <div style={{ margin: '8px 0 10px 0', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)' }}>
                         <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)', display: 'block' }}>
                           {isRtl ? 'الإجمالي المستحق' : 'Total to pay'}
                         </span>
                         <span style={{ fontFamily: 'var(--font-title)', fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                          €{totalWithTax}
+                          {format(totalWithTax)}
                         </span>
                       </div>
                     </div>

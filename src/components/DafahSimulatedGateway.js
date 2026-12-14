@@ -2,8 +2,11 @@
 
 import { useState } from 'react';
 import TranslatedText from '@/components/TranslatedText';
+import { useCurrency } from '@/context/CurrencyContext';
 
 export default function DafahSimulatedGateway({ searchParams, router, addBooking, locale }) {
+  // The amount arrives in euro; the guest reads it in the currency they picked.
+  const { format } = useCurrency();
   const [cardNumber, setCardNumber] = useState('');
   const [expiry, setExpiry] = useState('');
   const [cvv, setCvv] = useState('');
@@ -62,7 +65,7 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
         cardNumberLabel: 'Card Number',
         expiryLabel: 'Expiration Date',
         cvvLabel: 'CVV / Security Code',
-        payButton: `Pay €${amount.toFixed(2)}`,
+        payButton: `Pay ${format(amount)}`,
         processing: 'Processing transaction securely, please do not close this window...',
         successText: 'Payment Authorized Successfully!',
         failedText: 'Payment failed, please try again.',
@@ -78,7 +81,7 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
         cardNumberLabel: 'رقم البطاقة (Visa / MasterCard / مدى)',
         expiryLabel: 'تاريخ الانتهاء (MM/YY)',
         cvvLabel: 'الرمز السري (CVV)',
-        payButton: `دفع €${amount.toFixed(2)}`,
+        payButton: `دفع ${format(amount)}`,
         processing: 'جاري معالجة المعاملة بأمان، يرجى عدم إغلاق هذه الصفحة...',
         successText: 'تم تأكيد الدفع بنجاح!',
         failedText: 'فشلت عملية الدفع، يرجى المحاولة مرة أخرى.',
@@ -94,7 +97,7 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
         cardNumberLabel: 'Kartennummer',
         expiryLabel: 'Ablaufdatum',
         cvvLabel: 'CVV / Sicherheitscode',
-        payButton: `€${amount.toFixed(2)} bezahlen`,
+        payButton: `${format(amount)} bezahlen`,
         processing: 'Sichere Verarbeitung der Transaktion...',
         successText: 'Zahlung erfolgreich autorisiert!',
         failedText: 'Zahlung fehlgeschlagen.',
@@ -110,7 +113,7 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
         cardNumberLabel: 'Numéro de carte',
         expiryLabel: "Date d'expiration",
         cvvLabel: 'Cryptogramme visuel (CVV)',
-        payButton: `Payer €${amount.toFixed(2)}`,
+        payButton: `Payer ${format(amount)}`,
         processing: 'Traitement sécurisé en cours...',
         successText: 'Paiement autorisé avec succès !',
         failedText: 'Échec du paiement.',
@@ -126,7 +129,7 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
         cardNumberLabel: 'Número de tarjeta',
         expiryLabel: 'Fecha de caducidad',
         cvvLabel: 'Código de seguridad (CVV)',
-        payButton: `Pagar €${amount.toFixed(2)}`,
+        payButton: `Pagar ${format(amount)}`,
         processing: 'Procesando transacción de forma segura...',
         successText: '¡Pago autorizado con éxito!',
         failedText: 'Pago fallido.',
@@ -142,7 +145,7 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
         cardNumberLabel: 'Numero di carta',
         expiryLabel: 'Data di scadenza',
         cvvLabel: 'Codice di sicurezza (CVV)',
-        payButton: `Paga €${amount.toFixed(2)}`,
+        payButton: `Paga ${format(amount)}`,
         processing: 'Elaborazione sicura della transazione in corso...',
         successText: 'Pagamento autorizzato con successo!',
         failedText: 'Pagamento non riuscito.',
@@ -158,7 +161,7 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
         cardNumberLabel: 'Номер карты',
         expiryLabel: 'Срок действия',
         cvvLabel: 'Код безопасности (CVV)',
-        payButton: `Оплатить €${amount.toFixed(2)}`,
+        payButton: `Оплатить ${format(amount)}`,
         processing: 'Безопасная обработка транзакции...',
         successText: 'Платеж успешно подтвержден!',
         failedText: 'Ошибка оплаты.',
@@ -174,7 +177,7 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
         cardNumberLabel: 'Kart Numarası',
         expiryLabel: 'Son Kullanma Tarihi',
         cvvLabel: 'Güvenlik Kodu (CVV)',
-        payButton: `€${amount.toFixed(2)} Öde`,
+        payButton: `${format(amount)} Öde`,
         processing: 'İşlem güvenli bir şekilde işleniyor...',
         successText: 'Ödeme Başarıyla Onaylandı!',
         failedText: 'Ödeme başarısız.',
@@ -190,7 +193,7 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
         cardNumberLabel: '卡号',
         expiryLabel: '有效期',
         cvvLabel: 'CVV / 安全码',
-        payButton: `支付 €${amount.toFixed(2)}`,
+        payButton: `支付 ${format(amount)}`,
         processing: '正在安全处理交易，请勿关闭窗口...',
         successText: '支付成功！',
         failedText: '支付失败，请重试。',
@@ -206,7 +209,7 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
         cardNumberLabel: 'カード番号',
         expiryLabel: '有効期限',
         cvvLabel: 'セキュリティコード (CVV)',
-        payButton: `€${amount.toFixed(2)} を支払う`,
+        payButton: `${format(amount)} を支払う`,
         processing: '決済を安全に処理中です...',
         successText: '決済が正常に完了しました！',
         failedText: '決済に失敗しました。',
@@ -430,7 +433,7 @@ export default function DafahSimulatedGateway({ searchParams, router, addBooking
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span style={{ color: 'var(--text-secondary)' }}>{translate('total')}:</span>
-            <span style={{ fontWeight: 'bold', color: 'var(--gold-500)', fontFamily: 'var(--font-en)' }}>€{amount.toFixed(2)}</span>
+            <span style={{ fontWeight: 'bold', color: 'var(--gold-500)', fontFamily: 'var(--font-en)' }}>{format(amount)}</span>
           </div>
         </div>
 
