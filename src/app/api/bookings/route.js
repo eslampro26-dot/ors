@@ -230,6 +230,43 @@ export async function POST(request) {
       : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 18)}`;
     clean.createdAt = clean.createdAt || new Date().toISOString();
 
+    // --- Dry run: price and shape a booking without writing one ---
+    //
+    // Built for verifying the payment step without creating a record. Three
+    // guards, because the failure that matters is a guest's booking being
+    // reported as created while nothing was written:
+    //   1. the caller must explicitly ask for it (body.dryRun === true);
+    //   2. the caller must hold a valid admin session - a guest can never reach
+    //      this branch, whatever the client sends;
+    //   3. a production deployment refuses it outright unless the operator has
+    //      opted in with ORLUXUS_PAYMENT_DRY_RUN=1, and says so loudly.
+    // The object returned is the same `clean` object the real path writes and
+    // returns, so the checkout cannot tell the two apart.
+    if (body.dryRun === true) {
+      if (!isAdminRequest(request)) {
+        return NextResponse.json(
+          { error: 'A dry run requires an admin session. Nothing was created.' },
+          { status: 403 }
+        );
+      }
+      const optedIn = process.env.ORLUXUS_PAYMENT_DRY_RUN === '1';
+      if (process.env.NODE_ENV === 'production' && !optedIn) {
+        console.error(
+          '[bookings] DRY RUN REFUSED: requested on a production deployment without ORLUXUS_PAYMENT_DRY_RUN=1. No booking was written.'
+        );
+        return NextResponse.json(
+          { error: 'Dry run is refused on this deployment. Nothing was created.' },
+          { status: 403 }
+        );
+      }
+      console.warn('[bookings] DRY RUN: priced and shaped a booking, nothing written.', {
+        itemId: clean.itemId,
+        finalAmount: clean.finalAmount,
+        final_egp_amount: clean.final_egp_amount,
+      });
+      return NextResponse.json({ ...clean, dryRun: true }, { status: 200 });
+    }
+
     // Reject client-chosen IDs that would overwrite an existing booking
     if (clean.id) {
       const existing = await getBookings().catch(() => []);

@@ -104,7 +104,7 @@ function CheckoutContent() {
   const isAr = locale === 'ar';
   const isRtl = locale === 'ar';
   const { settings } = useSettings();
-  const { currency, format, formatIn, charge, rates, convertPrecise } = useCurrency();
+  const { currency, convert, format, formatIn, charge, rates, convertPrecise } = useCurrency();
 
   const defaultCheckoutAddons = [
     { id: 'guide', nameEn: 'Private Tour Guide', nameAr: 'مرشد سياحي خاص', nameDe: 'Privater Reiseleiter', price: 25, unit: 'booking' },
@@ -477,7 +477,9 @@ function CheckoutContent() {
       err.bookingResponse = { error: err.message };
       throw err;
     }
-    const payload = { ...bookingItemFields, ...data };
+    // A dry run is priced and shaped but never written. The server only honours
+    // it for an admin session, so a guest adding ?dryRun=1 is refused there.
+    const payload = { ...bookingItemFields, ...data, ...(searchParams.get('dryRun') === '1' ? { dryRun: true } : {}) };
     const res = await fetch('/api/bookings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -527,7 +529,10 @@ function CheckoutContent() {
   // those figures carry cents and the last line absorbs the rounding remainder
   // (a cent or two at most). In euro - the base currency, which is what the
   // catalogue is priced in - everything stays a whole number.
-  const precise = currency !== 'EUR';
+  // Cents only where a conversion makes the column drift from the total. In
+  // euro (the base) and in EGP (what the card is actually charged) the figures
+  // are whole units, so the displayed total equals the displayed charge.
+  const precise = currency !== 'EUR' && currency !== 'EGP';
   const decimals = precise ? 2 : 0;
   const toDisplay = precise ? convertPrecise : convert;
   const showMoney = (valueInCurrency) => formatMoney(valueInCurrency, currency, { decimals });
@@ -1531,11 +1536,31 @@ function CheckoutContent() {
     const code = String(match?.currency || 'EUR').toUpperCase();
     return ['EUR', 'EGP', 'USD'].includes(code) ? code : 'EUR';
   })();
-  // A euro amount as the receiving account holds it.
+  // A euro amount as the receiving account holds it, at the rate THIS booking
+  // recorded. The booking is the record of what the guest was told to send; the
+  // admin's current rate must never rewrite an older receipt, or a guest could
+  // transfer a different sum than the one they were shown.
+  const recordedSettlement = Number(serverBooking?.final_egp_amount) || 0;
+  const recordedRate = Number(serverBooking?.applied_exchange_rate) || 0;
+  const recordedSettlementCurrency = String(serverBooking?.settlement_currency || 'EGP').toUpperCase();
+  const recordedBookingCurrency = String(serverBooking?.currency || serverBooking?.priceCurrency || 'EUR').toUpperCase();
+  const recordedBookingTotal = Number(serverBooking?.finalAmount ?? serverBooking?.amount) || 0;
+  // The booking-level rate for the account's currency, when the booking recorded
+  // one (it records the settlement rate; the base currency needs no rate).
+  const bookingRateForAccount = receiptAccountCurrency === recordedSettlementCurrency
+    ? (recordedRate || (recordedSettlement && recordedBookingTotal > 0 ? recordedSettlement / recordedBookingTotal : 0))
+    : (receiptAccountCurrency === recordedBookingCurrency ? 1 : 0);
+  const receiptUsesRecordedRate = bookingRateForAccount > 0;
+  const receiptRate = receiptUsesRecordedRate ? bookingRateForAccount : (rates?.[receiptAccountCurrency] || 1);
   const toAccount = (amountEur) => formatIn(
-    Math.round((Number(amountEur) || 0) * (rates?.[receiptAccountCurrency] || 1)),
+    Math.round((Number(amountEur) || 0) * receiptRate),
     receiptAccountCurrency
   );
+  // The headline figure is the booking's own recorded settlement when the
+  // account is held in that currency: the exact amount the guest was told.
+  const receiptTotal = (receiptAccountCurrency === recordedSettlementCurrency && recordedSettlement > 0)
+    ? formatIn(recordedSettlement, receiptAccountCurrency)
+    : toAccount(amountParam);
   const titleParam = searchParams.get('title') || '';
   const promoParam = searchParams.get('promoCode') || '';
   const discountParam = parseFloat(searchParams.get('discountAmount') || '0');
@@ -1723,10 +1748,17 @@ function CheckoutContent() {
                 )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem 1rem', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.4rem' }}>
                   <span style={{ color: 'var(--text-tertiary)' }}>{locale === 'ar' ? 'إجمالي المبلغ المطلوب:' : 'Total Amount:'}</span>
-                  <span style={{ fontWeight: 'bold', color: 'var(--gold-400)', fontFamily: 'var(--font-en)' }}>{toAccount(amountParam)}</span>
+                  <span style={{ fontWeight: 'bold', color: 'var(--gold-400)', fontFamily: 'var(--font-en)' }}>{receiptTotal}</span>
                 </div>
                 {/* The amount to send is the one above, in the account's currency.
                     The guest's own currency is a reference, labelled as one. */}
+                {!receiptUsesRecordedRate && (
+                  <div style={{ fontSize: '0.78rem', color: 'var(--gold-400)', lineHeight: 1.5 }}>
+                    {locale === 'ar'
+                      ? 'هذا الحجز ليس فيه سعر صرف مسجل لهذه العملة، فالمبلغ محول بسعر اليوم.'
+                      : 'This booking has no recorded exchange rate for this currency, so the amount is converted at today’s rate.'}
+                  </div>
+                )}
                 {receiptAccountCurrency !== currency && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem 1rem' }}>
                     <span style={{ color: 'var(--text-tertiary)', fontSize: '0.82rem' }}>
@@ -1752,7 +1784,7 @@ function CheckoutContent() {
               
               <div style={{ textAlign: 'center', marginTop: '1rem' }}>
                 <a 
-                  href={`https://wa.me/${(settings?.whatsapp || '201038820019').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(locale === 'ar' ? `مرحباً، قمت بعمل حجز تحويل بنكي برقم مرجع ${refCodeParam || bookingIdParam} بقيمة ${toAccount(amountParam)} لرحلة ${titleParam}. أرجو تأكيد الاستلام.` : `Hello, I placed a direct bank transfer booking #${refCodeParam || bookingIdParam} (${toAccount(amountParam)}) for ${titleParam}. Please confirm receipt.`)}`}
+                  href={`https://wa.me/${(settings?.whatsapp || '201038820019').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(locale === 'ar' ? `مرحباً، قمت بعمل حجز تحويل بنكي برقم مرجع ${refCodeParam || bookingIdParam} بقيمة ${receiptTotal} لرحلة ${titleParam}. أرجو تأكيد الاستلام.` : `Hello, I placed a direct bank transfer booking #${refCodeParam || bookingIdParam} (${receiptTotal}) for ${titleParam}. Please confirm receipt.`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn btn-primary"
