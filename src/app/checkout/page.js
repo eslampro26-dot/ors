@@ -1552,14 +1552,17 @@ function CheckoutContent() {
     : (receiptAccountCurrency === recordedBookingCurrency ? 1 : 0);
   const receiptUsesRecordedRate = bookingRateForAccount > 0;
   const receiptRate = receiptUsesRecordedRate ? bookingRateForAccount : (rates?.[receiptAccountCurrency] || 1);
-  const toAccount = (amountEur) => formatIn(
-    Math.round((Number(amountEur) || 0) * receiptRate),
-    receiptAccountCurrency
+  // A receipt is an instruction to send a specific sum, so it is exact: cents
+  // included, in the account's currency, never rounded to whole units.
+  const toAccount = (amountEur) => formatMoney(
+    Math.round(((Number(amountEur) || 0) * receiptRate + Number.EPSILON) * 100) / 100,
+    receiptAccountCurrency,
+    { decimals: 2 }
   );
   // The headline figure is the booking's own recorded settlement when the
   // account is held in that currency: the exact amount the guest was told.
   const receiptTotal = (receiptAccountCurrency === recordedSettlementCurrency && recordedSettlement > 0)
-    ? formatIn(recordedSettlement, receiptAccountCurrency)
+    ? formatMoney(recordedSettlement, receiptAccountCurrency, { decimals: 2 })
     : toAccount(amountParam);
   const titleParam = searchParams.get('title') || '';
   const promoParam = searchParams.get('promoCode') || '';
@@ -1764,7 +1767,7 @@ function CheckoutContent() {
                     <span style={{ color: 'var(--text-tertiary)', fontSize: '0.82rem' }}>
                       {locale === 'ar' ? 'للمرجع فقط بعملتك:' : 'For reference only, in your currency:'}
                     </span>
-                    <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-en)', fontSize: '0.82rem' }}>{format(amountParam)}</span>
+                    <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-en)', fontSize: '0.82rem' }}>{formatMoney(convertPrecise(amountParam), currency, { decimals: 2 })}</span>
                   </div>
                 )}
                 {receiptUrlParam && (
