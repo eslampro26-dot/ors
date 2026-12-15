@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import OptimizedImage from '@/components/OptimizedImage';
 import { useLanguage } from '@/context/LanguageContext';
+import { chrome } from '@/lib/chromeStrings';
 import { useCurrency } from '@/context/CurrencyContext';
 import styles from './DiscoveryStrip.module.css';
 
@@ -134,7 +135,7 @@ export default function DiscoveryStrip({ groups = [] }) {
         <div>
           <span className={styles.eyebrow}>✦ {isAr ? 'اختيارات أورلوكسوس' : 'ORLUXUS Picks'}</span>
           <h2 className={styles.title}>
-            {isAr ? 'اكتشف أجمل الوجهات والتجارب' : 'Discover Egypt\u2019s Finest Experiences'}
+            {chrome(locale, 'discoverFinest')}
           </h2>
         </div>
       </div>

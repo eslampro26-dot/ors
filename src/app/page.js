@@ -9,6 +9,7 @@ import { cities, getLocalizedCity, getCategoryName } from '@/lib/data';
 import DiscoveryStrip from '@/components/DiscoveryStrip';
 import { getReviews, addReview, getSocialMedia } from '@/lib/db';
 import { useLanguage } from '@/context/LanguageContext';
+import { chrome } from '@/lib/chromeStrings';
 import { useCurrency } from '@/context/CurrencyContext';
 import { getMessages, messages } from '@/lib/messages';
 import { useSettings, getPolicyText } from '@/hooks/useSettings';
@@ -210,9 +211,9 @@ export default function Home() {
   const discoveryGroups = useMemo(() => {
     const isAr = locale === 'ar';
     const stripType = {
-      package: isAr ? 'باقة' : 'Package',
-      trip: isAr ? 'رحلة' : 'Trip',
-      destination: isAr ? 'وجهة' : 'Destination',
+      package: chrome(locale, 'package'),
+      trip: chrome(locale, 'trip'),
+      destination: chrome(locale, 'destination'),
     };
 
     const PACKAGE_IMAGES = {
@@ -240,7 +241,7 @@ export default function Home() {
       };
     });
     const destinationGroup = cityItems.length > 0
-      ? [{ id: 'row-destinations', title: isAr ? 'وجهاتنا' : 'Our Destinations', icon: '📍', items: cityItems }]
+      ? [{ id: 'row-destinations', title: chrome(locale, 'ourDestinations'), icon: '📍', items: cityItems }]
       : [];
 
     // --- Trip rows grouped by category ---
@@ -302,7 +303,7 @@ export default function Home() {
     if (overflowTrips.length >= 2) {
       tripGroups.push({
         id: 'row-cat-more',
-        title: isAr ? 'المزيد من الرحلات' : 'More Trips',
+        title: chrome(locale, 'moreTrips'),
         icon: '',
         items: overflowTrips.slice(0, 14).map(tripCard),
       });
@@ -519,7 +520,7 @@ export default function Home() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={locale === 'ar' ? 'ابحث عن أي رحلة، مدينة، كروز، أو تجربة فاخرة...' : 'Search any trip, city, cruise, or experience...'}
+                    placeholder={chrome(locale, 'searchPlaceholder')}
                     style={{
                       flex: 1,
                       background: 'transparent',
@@ -730,7 +731,7 @@ export default function Home() {
                       letterSpacing: '0.5px',
                       boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
                     }}>
-                      ✦ {locale === 'ar' ? 'وجهة فاخرة' : 'Luxury Destination'}
+                      ✦ {chrome(locale, 'luxuryDestination')}
                     </div>
                   </div>
 
