@@ -141,6 +141,32 @@ export function descriptionBlocks(raw, options = {}) {
     return { heading, body: '', paragraphs, list: [] };
   });
   if (!prose) return prepared;
-  // A block that is only a label and a list still wants its label above the list.
-  return prepared.map((block) => (block.paragraphs && block.paragraphs.length ? block : { ...block, paragraphs: [] }));
+  const withParagraphs = prepared.map((block) => (block.paragraphs ? block : { ...block, paragraphs: [] }));
+  // A short label line that stands on its own just above a list is that list's
+  // heading ("Im Lieferumfang enthalten" over the bullet list under it).
+  const merged = [];
+  for (const block of withParagraphs) {
+    const prev = merged[merged.length - 1];
+    const prevIsLabel = prev
+      && !prev.heading
+      && !(prev.list || []).length
+      && (prev.paragraphs || []).length === 1
+      && prev.paragraphs[0].length <= 64
+      && !/[.!?…]$/.test(prev.paragraphs[0]);
+    const blockIsBareList = (block.list || []).length > 0
+      && !block.heading
+      && !block.body
+      && !(block.paragraphs || []).length;
+    if (prevIsLabel && blockIsBareList) {
+      merged[merged.length - 1] = {
+        heading: prev.paragraphs[0].replace(/:\s*$/, ''),
+        body: '',
+        paragraphs: [],
+        list: block.list,
+      };
+      continue;
+    }
+    merged.push(block);
+  }
+  return merged;
 }
