@@ -559,14 +559,14 @@ export function getTripTiers(trip) {
       descriptions: {
         en: trip.businessDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "Upgraded amenities, premium lunch, and priority access.",
         ar: trip.businessDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "مرافق مطورة، وجبة غداء ممتازة، ودخول سريع ذو أولوية.",
-        de: trip.businessDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "Verbesserter Komfort, erstklassiges Mittagessen und bevorzugter Einlass.",
-        fr: trip.businessDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "Prestations améliorées, déjeuner de qualité et accès prioritaire.",
-        es: trip.businessDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "Servicios mejorados, almuerzo premium y acceso prioritario.",
-        it: trip.businessDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "Servizi avanzati, pranzo premium e accesso prioritario.",
-        ru: trip.businessDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "Улучшенные удобства, премиум-обед и приоритетный доступ.",
-        tr: trip.businessDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "Yükseltilmiş olanaklar, premium öğle yemeği ve öncelikli erişim.",
-        zh: trip.businessDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "升级服务、高端午餐和优先入场通道。",
-        ja: trip.businessDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "アップグレードされたアメニティ、プレミアムランチ、優先入場。"
+        de: (trip.businessDescDe || trip.businessDesc)?.trim()?.split(/\r?\n/)[0]?.trim() || "Verbesserter Komfort, erstklassiges Mittagessen und bevorzugter Einlass.",
+        fr: (trip.businessDescFr || trip.businessDesc)?.trim()?.split(/\r?\n/)[0]?.trim() || "Prestations améliorées, déjeuner de qualité et accès prioritaire.",
+        es: (trip.businessDescEs || trip.businessDesc)?.trim()?.split(/\r?\n/)[0]?.trim() || "Servicios mejorados, almuerzo premium y acceso prioritario.",
+        it: (trip.businessDescIt || trip.businessDesc)?.trim()?.split(/\r?\n/)[0]?.trim() || "Servizi avanzati, pranzo premium e accesso prioritario.",
+        ru: (trip.businessDescRu || trip.businessDesc)?.trim()?.split(/\r?\n/)[0]?.trim() || "Улучшенные удобства, премиум-обед и приоритетный доступ.",
+        tr: (trip.businessDescTr || trip.businessDesc)?.trim()?.split(/\r?\n/)[0]?.trim() || "Yükseltilmiş olanaklar, premium öğle yemeği ve öncelikli erişim.",
+        zh: (trip.businessDescZh || trip.businessDesc)?.trim()?.split(/\r?\n/)[0]?.trim() || "升级服务、高端午餐和优先入场通道。",
+        ja: (trip.businessDescJa || trip.businessDesc)?.trim()?.split(/\r?\n/)[0]?.trim() || "アップグレードされたアメニティ、プレミアムランチ、優先入場。"
       },
       richDesc: trip.businessDesc || null
     });
@@ -587,14 +587,14 @@ export function getTripTiers(trip) {
       descriptions: {
         en: trip.vipDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "Luxury private transfers, dedicated private guide, and elite amenities.",
         ar: trip.vipDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "انتقالات خاصة فاخرة، مرشد خاص مخصص، ومرافق النخبة الراقية.",
-        de: trip.vipDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "Luxuriöse Privattransfers, eigener Reiseleiter und exklusive Annehmlichkeiten.",
-        fr: trip.vipDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "Transferts privés de luxe, guide privé dédié et prestations d'élite.",
-        es: trip.vipDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "Traslados privados de lujo, guía privado exclusivo y comodidades de élite.",
-        it: trip.vipDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "Trasferimenti privati di lusso, guida privata dedicata e servizi d'élite.",
-        ru: trip.vipDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "Роскошные индивидуальные трансферы, персональный гид и эксклюзивные услуги.",
-        tr: trip.vipDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "Lüks özel transferler, size özel rehber ve seçkin olanaklar.",
-        zh: trip.vipDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "豪华私人接送、专属私人导游及顶级贵宾礼遇。",
-        ja: trip.vipDesc?.trim()?.split(/\r?\n/)[0]?.trim() || "豪華なプライベート送迎、専属ガイド、一流のアメニティ。"
+        de: (trip.vipDescDe || trip.vipDesc)?.trim()?.split(/\r?\n/)[0]?.trim() || "Luxuriöse Privattransfers, eigener Reiseleiter und exklusive Annehmlichkeiten.",
+        fr: (trip.vipDescFr || trip.vipDesc)?.trim()?.split(/\r?\n/)[0]?.trim() || "Transferts privés de luxe, guide privé dédié et prestations d'élite.",
+        es: (trip.vipDescEs || trip.vipDesc)?.trim()?.split(/\r?\n/)[0]?.trim() || "Traslados privados de lujo, guía privado exclusivo y comodidades de élite.",
+        it: (trip.vipDescIt || trip.vipDesc)?.trim()?.split(/\r?\n/)[0]?.trim() || "Trasferimenti privati di lusso, guida privata dedicata e servizi d'élite.",
+        ru: (trip.vipDescRu || trip.vipDesc)?.trim()?.split(/\r?\n/)[0]?.trim() || "Роскошные индивидуальные трансферы, персональный гид и эксклюзивные услуги.",
+        tr: (trip.vipDescTr || trip.vipDesc)?.trim()?.split(/\r?\n/)[0]?.trim() || "Lüks özel transferler, size özel rehber ve seçkin olanaklar.",
+        zh: (trip.vipDescZh || trip.vipDesc)?.trim()?.split(/\r?\n/)[0]?.trim() || "豪华私人接送、专属私人导游及顶级贵宾礼遇。",
+        ja: (trip.vipDescJa || trip.vipDesc)?.trim()?.split(/\r?\n/)[0]?.trim() || "豪華なプライベート送迎、専属ガイド、一流のアメニティ。"
       },
       richDesc: trip.vipDesc || null
     });

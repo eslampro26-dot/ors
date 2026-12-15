@@ -9,7 +9,7 @@ export function cleanTitle(value) {
 // Only catalog wording; never imply amenities from a generic tier fallback.
 export function tripTierExcerpt(trip, tierId, locale = 'en') {
   const cap = locale.charAt(0).toUpperCase() + locale.slice(1);
-  const candidates = tierId === 'business' ? [trip.businessDesc] : tierId === 'vip' ? [trip.vipDesc] : [
+  const candidates = tierId === 'business' ? [trip[`businessDesc${cap}`], trip.businessDesc] : tierId === 'vip' ? [trip[`vipDesc${cap}`], trip.vipDesc] : [
     trip[`tripDescription${cap}`], trip.economyDesc, trip[`description${cap}`],
     trip.tripDescriptionEn, trip.descriptionEn, trip.tripDescription, trip.description,
   ];

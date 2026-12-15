@@ -35,7 +35,7 @@ export const TARGET_LOCALES = ['de', 'fr', 'es', 'it', 'ru', 'tr', 'zh', 'ja'];
 
 // Which stored fields carry prose that has to follow the visitor's language.
 const RECORD_FIELDS = {
-  trip: ['title', 'description', 'tripDescription'],
+  trip: ['title', 'description', 'tripDescription', 'businessDesc', 'vipDesc'],
   package: ['title', 'description'],
 };
 
@@ -226,6 +226,10 @@ export async function translateText(text, locale, { from = SOURCE_LOCALE, provid
 export function sourceOf(doc, base) {
   if (!doc) return { text: '', field: '' };
   const candidates = [`${base}En`, `${base}Ar`, base];
+  // Many trips keep their description only in the standard-tier field, with no
+  // tripDescriptionEn at all. Without this fallback the generator found no source
+  // for them and silently wrote nothing, which left the card in English.
+  if (base === 'tripDescription') candidates.push('economyDesc');
   for (const field of candidates) {
     const value = doc[field];
     if (typeof value === 'string' && value.trim()) return { text: value, field };
