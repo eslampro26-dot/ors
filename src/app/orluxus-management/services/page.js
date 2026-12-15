@@ -6,6 +6,9 @@ import { getTripsForAdmin as getTrips, getTripForAdmin, getPackageForAdmin, addT
 import { useSettings } from '@/hooks/useSettings';
 import { resolvedPackagePrice, packagePriceSource } from '@/lib/rooms';
 import TranslationPanel from './TranslationPanel';
+import HotelPricingPanel from './HotelPricingPanel';
+import { validatePeriod, validatePromotion, validateStopSale } from '@/lib/hotelPricing';
+import { arabicPricingError } from './hotelPricingText';
 import styles from './page.module.css';
 
 // Category Icons
@@ -207,7 +210,12 @@ export default function AdminServices() {
     // Room / Deluxe Room / Sea View Suite / Family Suite" on packages that have
     // nothing to do with rooms. A room category is added only when the operator
     // adds one, and it is shown only when it carries a rate.
-    hotelRooms: []
+    hotelRooms: [],
+    // Date-based pricing: periods, offers and stop sales live on the hotel
+    // record itself, so they save and read back with it.
+    pricingPeriods: [],
+    promotions: [],
+    stopSales: []
   });
   const [useTierPrices, setUseTierPrices] = useState(false);
   const [activeLangTab, setActiveLangTab] = useState('ar');
@@ -569,7 +577,10 @@ export default function AdminServices() {
       // Rooms come from the record being edited, never from whatever the form
       // held before: falling back to prev.hotelRooms copied one package's rooms
       // into another package on save.
-      hotelRooms: Array.isArray(item.hotelRooms) ? item.hotelRooms : []
+      hotelRooms: Array.isArray(item.hotelRooms) ? item.hotelRooms : [],
+      pricingPeriods: Array.isArray(item.pricingPeriods) ? item.pricingPeriods : [],
+      promotions: Array.isArray(item.promotions) ? item.promotions : [],
+      stopSales: Array.isArray(item.stopSales) ? item.stopSales : []
     }));
     setRecordTranslationMeta(item.translationMeta || null);
     setPendingResets([]);
@@ -660,7 +671,10 @@ export default function AdminServices() {
       hotelCancellationPolicy: trip.hotelCancellationPolicy || '',
       // No seeded rooms: an empty list, so saving a trip never invents rooms
       // the operator did not enter.
-      hotelRooms: Array.isArray(trip.hotelRooms) ? trip.hotelRooms : []
+      hotelRooms: Array.isArray(trip.hotelRooms) ? trip.hotelRooms : [],
+      pricingPeriods: Array.isArray(trip.pricingPeriods) ? trip.pricingPeriods : [],
+      promotions: Array.isArray(trip.promotions) ? trip.promotions : [],
+      stopSales: Array.isArray(trip.stopSales) ? trip.stopSales : []
     });
     setRecordTranslationMeta(trip.translationMeta || null);
     setPendingResets([]);
@@ -1009,8 +1023,65 @@ export default function AdminServices() {
             descriptionEn: r.descriptionEn || '',
             image: r.image || ''
           })),
+          // Date-based pricing, saved on the same record. Numbers are coerced
+          // here so a field left as text never reaches the engine as a string
+          // it cannot use.
+          pricingPeriods: (formData.pricingPeriods || []).map((period) => ({
+            ...period,
+            roomId: String(period.roomId || ''),
+            from: period.from || '',
+            to: period.to || '',
+            priceSingle: parseFloat(period.priceSingle) || 0,
+            priceDouble: parseFloat(period.priceDouble) || 0,
+            priceTriple: parseFloat(period.priceTriple) || 0,
+            enabled: period.enabled !== false,
+          })),
+          promotions: (formData.promotions || []).map((promo) => ({
+            ...promo,
+            scope: promo.scope === 'room' ? 'room' : 'hotel',
+            roomId: promo.scope === 'room' ? String(promo.roomId || '') : null,
+            type: promo.type === 'fixed' ? 'fixed' : 'percent',
+            value: parseFloat(promo.value) || 0,
+            minNights: parseInt(promo.minNights, 10) || 0,
+            dates: Array.isArray(promo.dates) ? promo.dates : [],
+            stackable: promo.stackable === true,
+            enabled: promo.enabled !== false,
+          })),
+          stopSales: (formData.stopSales || []).map((sale) => ({
+            ...sale,
+            scope: sale.scope === 'room' ? 'room' : 'hotel',
+            roomId: sale.scope === 'room' ? String(sale.roomId || '') : null,
+            from: sale.from || '',
+            to: sale.to || '',
+            reason: sale.reason || '',
+            enabled: sale.enabled !== false,
+          })),
           resetTranslations: pendingResets.length ? pendingResets : undefined
         };
+
+        // The same validators the panels use, run once more over everything this
+        // record is about to save: a clash must not reach the database because a
+        // row was edited around the panel.
+        {
+          const roomIds = (formData.hotelRooms || []).map((room) => String(room.id));
+          const problems = [];
+          (packagePayload.pricingPeriods || []).forEach((period, index) => {
+            const result = validatePeriod(period, { periods: packagePayload.pricingPeriods, roomIds, ignoreId: period.id });
+            if (!result.ok) problems.push(`فترة سعر #${index + 1}: ${arabicPricingError(result.errors[0])}`);
+          });
+          (packagePayload.promotions || []).forEach((promo, index) => {
+            const result = validatePromotion(promo, { roomIds });
+            if (!result.ok) problems.push(`عرض #${index + 1} (${promo.name || 'بدون اسم'}): ${arabicPricingError(result.errors[0])}`);
+          });
+          (packagePayload.stopSales || []).forEach((sale, index) => {
+            const result = validateStopSale(sale, { roomIds });
+            if (!result.ok) problems.push(`إيقاف بيع #${index + 1}: ${arabicPricingError(result.errors[0])}`);
+          });
+          if (problems.length) {
+            alert(`لم يتم الحفظ، صحّح الآتي أولاً:\n\n${problems.join('\n')}`);
+            return;
+          }
+        }
 
         const wasEditingPkg = !!editingPackage;
         const previousPkgId = wasEditingPkg ? String(editingPackage.pkgId || category) : '';
@@ -2585,6 +2656,10 @@ export default function AdminServices() {
                         </div>
                       </div>
                     </div>
+                  )}
+
+                  {formData.category === 'relaxation' && (
+                    <HotelPricingPanel formData={formData} setFormData={setFormData} />
                   )}
 
                   {formData.category !== 'relaxation' && (
