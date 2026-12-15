@@ -299,13 +299,16 @@ export default async function PackageDetailPage({ params, searchParams }) {
                   {rooms.map((r) => {
                     const active = isHotel && String(r.id) === String(room?.id);
                     const label = cleanTitle(localizedField(r, 'name', locale) || r.nameEn || r.nameAr || '');
-                    const nightlyPrice = isHotel ? roomNightly(r, occupancy) : 0;
+                    // A package that sells by the room shows each room's own
+                    // rate, resolved with the same helper the from-price uses
+                    // (lowestRoomRate), so the cheapest room always equals it.
+                    const nightlyPrice = isHotel ? roomNightly(r, occupancy) : lowestRoomRate([r]);
                     const roomNote = cleanTitle(localizedField(r, 'description', locale) || r.descriptionEn || '');
                     const content = (
                       <>
                         <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                           {label ? <span>{label}</span> : null}
-                          {!nightlyPrice && roomNote ? (
+                          {roomNote && (!nightlyPrice || !isHotel) ? (
                             <span style={{ fontSize: '0.76rem', color: 'var(--text-tertiary)' }}>{roomNote}</span>
                           ) : null}
                         </span>
