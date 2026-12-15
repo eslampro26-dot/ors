@@ -7,7 +7,7 @@ import { findTripBySlug, tripPath } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
 import DescriptionBlocks from '@/components/DescriptionBlocks';
 import { cleanTitle, tripTierExcerpt } from '@/lib/text';
-import { fromPriceOf } from '@/lib/pricing';
+import { fromPriceOf, unitPriceFor } from '@/lib/pricing';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
 import { getServerCurrency, getManagedRates } from '@/lib/serverRates';
 import { ratesOf } from '@/lib/rates';
@@ -107,9 +107,12 @@ export default async function TripPage({ params, searchParams }) {
   // The price shown is the price charged: the tier price. A stored displayPrice
   // is not a charge, so it is shown next to that price as the offer, never in
   // its place.
-  const tierPrice = Number(tier?.price) || 0;
+  // The rail's number is the checkout's number: both read lib/pricing's
+  // unitPriceFor, which is what the booking route charges. Reading the stored
+  // field directly here is how a page and a charge start to disagree.
+  const tierUnit = isVenue ? null : unitPriceFor({ tiers, record: trip, optionId: tier?.id });
   // A venue has no price to show: the stored 1 is a placeholder.
-  const price = isVenue ? 0 : tierPrice;
+  const price = isVenue ? 0 : (tierUnit?.price || 0);
   // The page's own headline price is the cheapest bookable price, the same number
   // a card for this trip shows.
   const fromPrice = isVenue ? null : fromPriceOf({ tiers, record: trip });
@@ -304,16 +307,19 @@ export default async function TripPage({ params, searchParams }) {
                 </p>
                 {tiers.length > 1 && (
                   <nav aria-label="Price tiers" className="trip-rail-tiers">
-                    {tiers.map(choice => (
-                      <Link
-                        key={choice.id}
-                        href={`?tier=${encodeURIComponent(choice.id)}`}
-                        aria-current={choice.id === tier?.id ? 'true' : undefined}
-                        className={choice.id === tier?.id ? 'btn btn-primary' : 'btn btn-secondary'}>
-                        <span>{choice.names?.[locale] || choice.names?.en || choice.id}</span>
-                        <span>{money(choice.price)}</span>
-                      </Link>
-                    ))}
+                    {tiers.map(choice => {
+                      const choiceUnit = unitPriceFor({ tiers, record: trip, optionId: choice.id });
+                      return (
+                        <Link
+                          key={choice.id}
+                          href={`?tier=${encodeURIComponent(choice.id)}`}
+                          aria-current={choice.id === tier?.id ? 'true' : undefined}
+                          className={choice.id === tier?.id ? 'btn btn-primary' : 'btn btn-secondary'}>
+                          <span>{choice.names?.[locale] || choice.names?.en || choice.id}</span>
+                          <span>{money(choiceUnit?.price || 0)}</span>
+                        </Link>
+                      );
+                    })}
                   </nav>
                 )}
                 <Link href={checkoutHref} className="btn btn-primary" style={{ display: 'block', textAlign: 'center' }}>{t('bookThisTrip')}</Link>

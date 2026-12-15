@@ -101,6 +101,8 @@ export async function POST(request) {
       category: body.category,
       occupancy: body.occupancy,
       nights: body.nights,
+      checkIn: body.checkIn,
+      checkOut: body.checkOut,
       travelers,
       children,
       infants,
@@ -136,7 +138,14 @@ export async function POST(request) {
     // checkout quote used, so the number the guest saw is the number stored.
     // The 14% hotel-tax variant is applied for verified hotel bookings; the
     // client figure is never trusted.
-    const totals = computeBookingTotals({ originalAmount, isHotel, discountValue, discountType, travelers });
+    const totals = computeBookingTotals({
+      originalAmount,
+      isHotel,
+      discountValue,
+      discountType,
+      travelers,
+      promotionDiscount: quote.promotionDiscount || 0,
+    });
     const { discountAmount, finalAmount, taxAmount } = totals;
 
     // Reject in either direction so the shown total and the persisted total agree.
@@ -192,6 +201,14 @@ export async function POST(request) {
     clean.taxAmount = taxAmount;
     clean.taxRate = isHotel ? 0.14 : 0;
     clean.taxSource = 'checkout';
+    // The hotel's own offers, as they applied to the nights of this stay, and
+    // the dates they applied to. Stored with the booking so a later price or
+    // offer edit cannot rewrite what this guest was charged.
+    clean.promotionDiscount = totals.promotionDiscount || 0;
+    clean.appliedPromotions = quote.appliedPromotions || [];
+    clean.checkIn = quote.stay?.checkIn || String(body.checkIn || '');
+    clean.checkOut = quote.stay?.checkOut || String(body.checkOut || '');
+    clean.nights = quote.stay?.nightCount || quote.breakdown?.nights || null;
     clean.promoCode = promoCode || '';
     clean.agentId = agentId;
     clean.agentName = agentName || '';
@@ -218,7 +235,13 @@ export async function POST(request) {
     clean.itemType = quote.isHotel ? 'hotel' : (body.itemType || 'trip');
     clean.tier = body.tier ? String(body.tier) : '';
     clean.category = body.category ? String(body.category) : '';
-    clean.priceBreakdown = quote.breakdown || null;
+    clean.priceBreakdown = {
+      ...(quote.breakdown || {}),
+      stay: quote.stay || null,
+      promotionDiscount: totals.promotionDiscount || 0,
+      appliedPromotions: quote.appliedPromotions || [],
+      lines: quote.lines || [],
+    };
     clean.adultPrice = (quote.basePrice + (quote.breakdown?.adultsExtraTotal || 0)) / travelers;
     clean.childPrice = children > 0 ? quote.breakdown.childrenTotal / children : (quote.breakdown?.childPrice || 0);
     clean.infantPrice = quote.breakdown?.infantPrice || 0;

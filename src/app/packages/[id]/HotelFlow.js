@@ -11,6 +11,7 @@ import TranslatedText from '@/components/TranslatedText';
 import DualPrice from '@/components/DualPrice';
 import { useCurrency } from '@/context/CurrencyContext';
 import { buildGoogleMapsEmbedUrl } from '@/lib/googleMaps';
+import { priceStay } from '@/lib/hotelPricing';
 
 const packageBackgrounds = {
   'relaxation': '/egypt_bg.jpg',
@@ -429,32 +430,29 @@ export default function HotelFlow({ id }) {
               const selectedRoomId = selectedRoomPerHotel[item.id] || roomsList[0].id;
               const activeRoom = roomsList.find(r => r.id === selectedRoomId) || roomsList[0];
 
-              // One nightly rule for the summary and for each room row, matching
-              // serverPricing.js so the card and the checkout quote agree.
-              // Strictly the room's own stored rate for the chosen occupancy. No
-              // fallback to the package price and no invented default: a room with
-              // no rate is not priced and cannot be booked.
-              const nightlyForRoom = (room) => {
-                if (!room) return 0;
-                const single = parseFloat(room.priceSingle) || 0;
-                const double = parseFloat(room.priceDouble) || 0;
-                const triple = parseFloat(room.priceTriple) || 0;
-                return occupancy === 'single' ? single : occupancy === 'triple' ? triple : double;
-              };
-              const roomNightlyPrice = nightlyForRoom(activeRoom);
-              const hasRate = roomNightlyPrice > 0;
+              // The stay is priced by lib/hotelPricing, the same engine the quote,
+              // the hotel page and the checkout run: each night takes its own
+              // pricing period, offers apply to the nights they cover, and a
+              // stop-sale night blocks the booking. No arithmetic of its own.
+              const quoteForRoom = (room) => priceStay({
+                record: item,
+                roomId: room?.id,
+                checkIn: checkInDate,
+                checkOut: checkOutDate,
+                occupancy,
+              });
+              const stayQuote = quoteForRoom(activeRoom);
+              const blocked = stayQuote.reason === 'stop_sale';
+              const hasRate = stayQuote.ok || (blocked && stayQuote.originalTotal > 0);
 
-              // Discount Calculation
-              const discountPercent = parseFloat(item.hotelDiscount) || 0;
-              const discountedNightlyPrice = discountPercent > 0
-                ? Math.round(roomNightlyPrice * (1 - discountPercent / 100))
-                : roomNightlyPrice;
-              const totalPriceForStay = discountedNightlyPrice * nightsCount;
-              // The checkout adds this same line for hotel bookings before it
-              // charges, so the card has to show it too or the card understates
-              // what the guest pays. The label matches the checkout's wording.
+              // The stay subtotal after the hotel's offers, then the tax the
+              // checkout adds, so the card states the amount the guest will pay.
+              const totalPriceForStay = stayQuote.finalTotal;
               const hotelTaxAmount = totalPriceForStay > 0 ? Math.round(totalPriceForStay * 14) / 100 : 0;
               const totalWithTax = Number((totalPriceForStay + hotelTaxAmount).toFixed(2));
+              const discountPercent = stayQuote.originalTotal > 0
+                ? Math.round((stayQuote.discountTotal / stayQuote.originalTotal) * 100)
+                : 0;
 
               return (
                 <div key={item.id} className="glass-card stagger-children" style={{ 
@@ -578,10 +576,17 @@ export default function HotelFlow({ id }) {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                         {roomsList.map(room => {
                           const isRoomSelected = room.id === selectedRoomId;
-                          const roomPrice = nightlyForRoom(room);
-                          const discountedRoomPrice = discountPercent > 0
-                            ? Math.round(roomPrice * (1 - discountPercent / 100))
-                            : roomPrice;
+                          // Each room is priced for the same dates through the same
+                          // engine, so the row, the summary and the checkout agree.
+                          const roomQuote = quoteForRoom(room);
+                          const roomNights = roomQuote.nightCount || nightsCount || 1;
+                          const roomPrice = roomQuote.originalTotal > 0
+                            ? Math.round((roomQuote.originalTotal / roomNights) * 100) / 100
+                            : 0;
+                          const discountedRoomPrice = roomQuote.finalTotal > 0
+                            ? Math.round((roomQuote.finalTotal / roomNights) * 100) / 100
+                            : 0;
+                          const roomBlocked = roomQuote.reason === 'stop_sale';
 
                           return (
                             <div
@@ -628,7 +633,11 @@ export default function HotelFlow({ id }) {
                               </div>
 
                               <div style={{ textAlign: isRtl ? 'left' : 'right', flexShrink: 0 }}>
-                                {discountedRoomPrice > 0 ? (
+                                {roomBlocked ? (
+                                  <div style={{ fontSize: '0.78rem', color: '#f87171', fontWeight: 700 }}>
+                                    {isRtl ? 'غير متاح في هذه التواريخ' : 'Not on sale for these dates'}
+                                  </div>
+                                ) : discountedRoomPrice > 0 ? (
                                   <div style={{ fontSize: '0.95rem', fontWeight: '800', color: 'var(--gold-400)' }}>
                                     {format(discountedRoomPrice)}
                                     <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)', fontWeight: 'normal' }}>
@@ -681,7 +690,7 @@ export default function HotelFlow({ id }) {
                     borderRadius: '12px',
                     border: '1px solid rgba(255, 255, 255, 0.06)'
                   }}>
-                    {hasRate && !dateError ? (
+                    {hasRate && !dateError && !blocked ? (
                     <div>
                       <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)', display: 'block' }}>
                         {isRtl ? 'إجمالي الإقامة لـ' : 'Stay subtotal for'} {nightsCount} {isRtl ? (nightsCount === 1 ? 'ليلة' : 'ليالٍ') : (nightsCount === 1 ? 'night' : 'nights')} ({occupancy === 'single' ? (isRtl ? 'فرد' : '1 guest') : occupancy === 'triple' ? (isRtl ? '3 أفراد' : '3 guests') : (isRtl ? 'فردين' : '2 guests')}):
@@ -707,14 +716,20 @@ export default function HotelFlow({ id }) {
                     ) : (
                     <div>
                       <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block' }}>
-                        {dateError ? dateErrorText : (isRtl ? 'لا يوجد سعر ليلي مسجل لهذه الغرفة وهذا الإشغال، لذلك لا يمكن الحجز.' : 'No nightly rate is set for this room and occupancy, so it cannot be booked.')}
+                        {dateError
+                          ? dateErrorText
+                          : blocked
+                            ? (isRtl
+                              ? `التواريخ غير متاحة للحجز: ${stayQuote.blockedDates.map(b => b.date).join('، ')}`
+                              : `Not on sale for these dates: ${stayQuote.blockedDates.map(b => b.date).join(', ')}`)
+                            : (isRtl ? 'لا يوجد سعر ليلي مسجل لهذه الغرفة وهذا الإشغال، لذلك لا يمكن الحجز.' : 'No nightly rate is set for this room and occupancy, so it cannot be booked.')}
                       </span>
                     </div>
                     )}
 
                     <style>{`@media (max-width: 640px){ .hotel-card-cta{ margin-bottom: 4.5rem; } }`}</style>
                     <div className="hotel-card-cta" style={{ marginTop: '1.5rem' }}>
-                      {hasRate && !dateError && (
+                      {hasRate && !dateError && !blocked && (
                       <Link 
                         href={`/checkout?tripId=${item.id}&price=${totalPriceForStay}&titleAr=${encodeURIComponent(item.titleAr + ' - ' + (activeRoom.nameAr || ''))}&titleEn=${encodeURIComponent((item.titleEn || item.titleAr) + ' - ' + (activeRoom.nameEn || ''))}&type=hotel&category=hotels&tier=${activeRoom.id}&itemTier=${currentTierId}&nights=${nightsCount}&checkIn=${checkInDate}&checkOut=${checkOutDate}&occupancy=${occupancy}&discount=${discountPercent}&policy=${encodeURIComponent(item.hotelCancellationPolicy || item.customCancellationPolicy || '')}`}
                         className="btn btn-primary" 

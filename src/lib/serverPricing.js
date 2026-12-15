@@ -7,6 +7,7 @@ import { getTripById, getPackageById, getSettings } from '@/lib/db.admin';
 import { getTripTiers } from '@/lib/data';
 import { calculateEgpSettlement } from '@/lib/currency';
 import { unitPriceFor } from '@/lib/pricing';
+import { priceStay, todayIn } from '@/lib/hotelPricing';
 
 const toNum = (v) => {
   const n = Number(v);
@@ -14,6 +15,40 @@ const toNum = (v) => {
 };
 
 const round2 = (n) => Math.round(n * 100) / 100;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function addDays(day, count) {
+  const ts = Date.parse(`${day}T00:00:00Z`);
+  return new Date(ts + count * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * The dates a hotel stay is priced for.
+ *
+ * A hotel is priced by its calendar, so the stay dates are what the price is
+ * computed from. Callers that only send a night count (an older link, an
+ * internal caller) still get a priced stay: the count is laid out from today,
+ * which is what the night count meant before dates existed.
+ */
+function resolveStayDates({ checkIn, checkOut, nights }) {
+  const ci = String(checkIn || '').trim();
+  const co = String(checkOut || '').trim();
+  if (ci && co) return { checkIn: ci, checkOut: co };
+  const start = ci || todayIn();
+  return { checkIn: start, checkOut: addDays(start, Math.max(1, Math.floor(Number(nights) || 1))) };
+}
+
+/** Consecutive nights at one rate, so the checkout itemises periods, not nights. */
+function groupNights(nights) {
+  const groups = [];
+  for (const night of nights || []) {
+    const last = groups[groups.length - 1];
+    if (last && last.rate === night.baseRate && last.periodId === night.periodId) last.qty += 1;
+    else groups.push({ rate: night.baseRate, periodId: night.periodId, qty: 1 });
+  }
+  return groups;
+}
 
 // Mirrors the fallback addon catalog in checkout/page.js
 const DEFAULT_CHECKOUT_ADDONS = [
@@ -182,8 +217,17 @@ export async function computeBookingQuote(input = {}) {
   // same arithmetic the server charged.
   const lines = [];
 
+  let promotionDiscount = 0;
+  let appliedPromotions = [];
+  let stay = null;
+
   if (isHotel) {
-    // ---- Hotel: the room's own stored nightly rate x nights ----
+    // ---- Hotel: the stay priced night by night by lib/hotelPricing ----
+    // One engine prices every surface: the hotel page, the listing cards and
+    // this quote. Each night takes its own pricing period's rate, a night
+    // outside every period falls back to the room's own rate, and promotions
+    // apply to the nights they cover.
+    //
     // No invented room and no fallback to the package price: a room with no rate
     // for the chosen occupancy is rejected here rather than priced from
     // something else. Trips and packages keep their existing rule.
@@ -197,19 +241,49 @@ export async function computeBookingQuote(input = {}) {
       return { ok: false, error: 'Check-out must be after check-in.' };
     }
 
-    const discountPercent = toNum(item.hotelDiscount);
-    const discountedNightly = discountPercent > 0
-      ? Math.round(unit.price * (1 - discountPercent / 100))
-      : unit.price;
-    basePrice = discountedNightly * nights;
-    lines.push({
-      kind: 'base',
-      label: unit.label,
-      unit: 'night',
-      qty: nights,
-      unitPrice: round2(discountedNightly),
-      total: round2(basePrice),
+    const dates = resolveStayDates({ checkIn: input.checkIn, checkOut: input.checkOut, nights });
+    const priced = priceStay({
+      record: item,
+      roomId: unit.id,
+      checkIn: dates.checkIn,
+      checkOut: dates.checkOut,
+      occupancy,
     });
+
+    if (!priced.ok) {
+      if (priced.reason === 'stop_sale') {
+        const blocked = priced.blockedDates.map((b) => b.date).join(', ');
+        return {
+          ok: false,
+          code: 'STOP_SALE',
+          error: `These dates are not on sale for this room (${blocked}).`,
+          blockedDates: priced.blockedDates,
+        };
+      }
+      if (priced.reason === 'invalid_dates') {
+        return { ok: false, error: 'Check-out must be after check-in.' };
+      }
+      return { ok: false, error: 'This room has no nightly rate for the selected occupancy.' };
+    }
+
+    promotionDiscount = priced.discountTotal;
+    appliedPromotions = priced.appliedPromotions;
+    stay = { checkIn: priced.checkIn, checkOut: priced.checkOut, nightCount: priced.nightCount };
+    basePrice = priced.finalTotal;
+
+    // One line per distinct rate, so a stay across two periods shows both
+    // prices rather than an invented average.
+    for (const group of groupNights(priced.nights)) {
+      lines.push({
+        kind: 'base',
+        label: unit.label,
+        unit: 'night',
+        qty: group.qty,
+        unitPrice: round2(group.rate),
+        total: round2(group.rate * group.qty),
+        periodId: group.periodId || null,
+      });
+    }
   } else {
     // ---- Trip / package item: tiered per-person pricing ----
     basePrice = toNum(unit?.price ?? item.price);
@@ -265,7 +339,7 @@ export async function computeBookingQuote(input = {}) {
   }
 
   const originalAmount = isHotel
-    ? basePrice + childrenTotal + infantsTotal + extrasTotal
+    ? round2(basePrice + promotionDiscount + childrenTotal + infantsTotal + extrasTotal)
     : (travelers <= 1
         ? basePrice + childrenTotal + infantsTotal + extrasTotal
         : basePrice + adultsExtraTotal + childrenTotal + infantsTotal + extrasTotal);
@@ -311,6 +385,9 @@ export async function computeBookingQuote(input = {}) {
     isHotel,
     originalAmount: round2(originalAmount),
     basePrice: round2(basePrice),
+    promotionDiscount: round2(promotionDiscount),
+    appliedPromotions,
+    stay,
     lines,
     unit: unit ? { kind: unit.kind, id: unit.id, label: unit.label, unit: unit.unit, occupancy: unit.occupancy || null } : null,
     breakdown: {
@@ -338,38 +415,7 @@ export function computeEgpSettlement(amountEur, rates) {
   return calculateEgpSettlement(toNum(amountEur), 'EUR', rates);
 }
 
-/**
- * The money a booking totals to, from the canonical pre-discount EUR amount.
- *
- * One implementation, used by the checkout quote and by the bookings route, so
- * the total shown on screen is the total persisted and charged. A promo code is
- * applied per room for a hotel and per traveller otherwise; a hotel booking then
- * carries 14% VAT.
- *
- * @param {Object} input
- * @param {number} input.originalAmount  pre-discount EUR total from computeBookingQuote
- * @param {boolean} input.isHotel
- * @param {number} [input.discountValue] validated promo value (percent or fixed)
- * @param {string} [input.discountType]  'percentage' | anything else for a fixed amount
- * @param {number} [input.travelers]
- * @returns {{originalAmount: number, discountAmount: number, afterDiscount: number, taxAmount: number, finalAmount: number, taxRate: number}}
- */
-export function computeBookingTotals({ originalAmount, isHotel, discountValue = 0, discountType = 'fixed', travelers = 1 } = {}) {
-  const original = round2(Math.max(0, toNum(originalAmount)));
-  const value = toNum(discountValue);
-
-  let discountAmount = 0;
-  if (value > 0) {
-    discountAmount = discountType === 'percentage'
-      ? original * (value / 100)
-      : value * (isHotel ? 1 : Math.max(1, toNum(travelers)));
-    discountAmount = round2(Math.min(original, Math.max(0, discountAmount)));
-  }
-
-  const afterDiscount = round2(original - discountAmount);
-  const taxRate = isHotel ? 0.14 : 0;
-  const finalAmount = round2(afterDiscount * (1 + taxRate));
-  const taxAmount = round2(finalAmount - afterDiscount);
-
-  return { originalAmount: original, discountAmount, afterDiscount, taxAmount, finalAmount, taxRate };
-}
+// The money a booking totals to now lives in lib/bookingTotals.js, a pure
+// module with no imports, so it can be unit-tested on its own. Re-exported here
+// because every caller already imports it from this module.
+export { computeBookingTotals } from './bookingTotals.js';

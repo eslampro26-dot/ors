@@ -8,6 +8,7 @@ import { getPackagesCached, getTripsCached } from '@/lib/data-cache';
 import { tripPath, slugifyTitle } from '@/lib/trip-url';
 import { cleanTitle } from '@/lib/text';
 import { hasRealRoomRates, lowestRoomRate } from '@/lib/rooms';
+import { priceStay, lowestNightlyPrice, todayIn } from '@/lib/hotelPricing';
 import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
 import { getServerCurrency, getManagedRates } from '@/lib/serverRates';
@@ -68,13 +69,12 @@ function nightsOf(pkg) {
   return 1;
 }
 
-function roomNightly(room, occupancy) {
-  const single = Number(room?.priceSingle) || 0;
-  const double = Number(room?.priceDouble) || 0;
-  const triple = Number(room?.priceTriple) || 0;
-  if (occupancy === 'single') return single || double || triple || 0;
-  if (occupancy === 'triple') return triple || Math.round(double * 1.3) || Math.round(single * 1.7) || 0;
-  return double || Math.round(single * 1.35) || triple || 0;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A calendar day N days after another, as 'YYYY-MM-DD'. */
+function addDays(day, count) {
+  const ts = Date.parse(`${day}T00:00:00Z`);
+  return new Date(ts + count * DAY_MS).toISOString().slice(0, 10);
 }
 
 async function loadItem(pkgId, slug) {
@@ -174,12 +174,27 @@ export default async function PackageDetailPage({ params, searchParams }) {
   const room = rooms.find((r) => String(r.id) === roomParam) || rooms[0] || null;
   const occParam = String(query.occupancy || '').toLowerCase();
   const occupancy = ['single', 'double', 'triple'].includes(occParam) ? occParam : 'double';
-  const nightly = isHotel ? roomNightly(room, occupancy) : 0;
+  // A hotel is priced by its calendar, so the page prices the same stay it hands
+  // to the checkout: one night from tomorrow, then the package's own night count.
+  const stayFrom = isHotel ? addDays(todayIn(), 1) : null;
+  const stayTo = isHotel ? addDays(stayFrom, nights) : null;
+  const stayQuote = isHotel
+    ? priceStay({ record: pkg, roomId: room?.id, checkIn: stayFrom, checkOut: stayTo, occupancy })
+    : null;
+  // "From" is the cheapest night this room can really be sold at, so an offer
+  // that makes a high season cheaper than the low season is visible here.
+  const nightly = isHotel
+    ? lowestNightlyPrice({ record: pkg, roomId: room?.id, occupancy, today: todayIn() })
+    : 0;
   const ownPrice = priceOf(pkg);
   // A package with no price of its own but with priced room categories sells at
   // its cheapest room rate, so that is the number the page shows.
   const roomOnlyNightly = !isHotel && !ownPrice && pricedRooms ? lowestRoomRate(rooms) : 0;
-  const total = isHotel ? (nightly ? nightly * nights : null) : ownPrice;
+  // The total the guest will be charged, tax included: the checkout states the
+  // same figure for the same dates, so the page cannot promise a different one.
+  const total = isHotel
+    ? (stayQuote?.ok ? Math.round(stayQuote.finalTotal * 1.14 * 100) / 100 : null)
+    : ownPrice;
   const duration = translateDuration(pkg, locale);
   const image = imageOf(pkg);
   const description = localizedField(pkg, 'description', locale) || descriptionOf(pkg);
@@ -192,6 +207,10 @@ export default async function PackageDetailPage({ params, searchParams }) {
     bookParams.set('tier', String(room?.id || ''));
     bookParams.set('occupancy', occupancy);
     bookParams.set('nights', String(nights));
+    if (stayFrom && stayTo) {
+      bookParams.set('checkIn', stayFrom);
+      bookParams.set('checkOut', stayTo);
+    }
   }
   if (name) bookParams.set('titleEn', name);
   if (pkg.titleAr) bookParams.set('titleAr', pkg.titleAr);
@@ -302,7 +321,9 @@ export default async function PackageDetailPage({ params, searchParams }) {
                     // A package that sells by the room shows each room's own
                     // rate, resolved with the same helper the from-price uses
                     // (lowestRoomRate), so the cheapest room always equals it.
-                    const nightlyPrice = isHotel ? roomNightly(r, occupancy) : lowestRoomRate([r]);
+                    const nightlyPrice = isHotel
+                      ? lowestNightlyPrice({ record: pkg, roomId: r.id, occupancy, today: todayIn() })
+                      : lowestRoomRate([r]);
                     const roomNote = cleanTitle(localizedField(r, 'description', locale) || r.descriptionEn || '');
                     const content = (
                       <>

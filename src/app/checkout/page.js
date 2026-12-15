@@ -47,6 +47,13 @@ function PriceSummary({ summary, translate, format, isAr }) {
           </div>
         ))}
 
+        {(summary.promotions || []).map((promo, index) => (
+          <div key={`promo-${index}`} style={{ display: 'flex', justifyContent: 'space-between', color: '#10b981', background: 'rgba(16,185,129,0.06)', borderRadius: '8px', padding: '0.5rem 0.8rem', border: '1px solid rgba(16,185,129,0.15)' }}>
+            <span style={{ fontSize: '0.9rem' }}>🏷️ {promo.name || translate('discount')}</span>
+            <span style={{ fontWeight: 'bold', fontFamily: 'var(--font-en)' }}>{promo.amount}</span>
+          </div>
+        ))}
+
         {summary.discount ? (
           <div style={{ display: 'flex', justifyContent: 'space-between', color: '#10b981', background: 'rgba(16,185,129,0.06)', borderRadius: '8px', padding: '0.5rem 0.8rem', border: '1px solid rgba(16,185,129,0.15)' }}>
             <span style={{ fontSize: '0.9rem' }}>
@@ -230,7 +237,7 @@ function CheckoutContent() {
   // server prices it too instead of the browser working it out.
   const quoteKey = JSON.stringify({
     itemId: tripId, itemType: type, tier, itemTier: itemTierParam, category,
-    occupancy: hotelOccupancy, nights: hotelNights, travelers, children, infants,
+    occupancy: hotelOccupancy, nights: hotelNights, checkIn: hotelCheckIn, checkOut: hotelCheckOut, travelers, children, infants,
     extrasDetails: Object.keys(selectedExtras).filter(id => selectedExtras[id]).sort().map(id => ({ id })),
     promoCode: promoDetails?.code || '',
   });
@@ -463,6 +470,8 @@ function CheckoutContent() {
     category,
     occupancy: hotelOccupancy,
     nights: hotelNights,
+    checkIn: hotelCheckIn,
+    checkOut: hotelCheckOut,
     currency,
     clientTotalEur: totalAmount,
   };
@@ -564,6 +573,12 @@ function CheckoutContent() {
     return { key: `${line.kind}-${line.id || 'line'}-${index}`, label, detail, value: toDisplay(line.total) };
   });
 
+  // The hotel's own offers are a price reduction, so they sit above the code
+  // discount and are named: the guest sees which offer took what off.
+  const promotionLines = (quoteReady && Array.isArray(currentQuote.appliedPromotions) ? currentQuote.appliedPromotions : [])
+    .filter((promo) => Number(promo.amount) > 0)
+    .map((promo) => ({ name: promo.name || '', amount: `-${showMoney(toDisplay(Number(promo.amount)))}` }));
+
   const discountDisplay = discountAmount > 0 ? toDisplay(discountAmount) : 0;
   const taxDisplay = hotelTaxAmount > 0 ? toDisplay(hotelTaxAmount) : 0;
   const totalDisplayValue = toDisplay(totalAmount);
@@ -580,6 +595,7 @@ function CheckoutContent() {
     ready: quoteCanProceed,
     failed: quoteFailed,
     lines: summaryLines.map((line) => ({ ...line, amount: showMoney(line.value) })),
+    promotions: promotionLines,
     discount: discountDisplay ? `-${showMoney(discountDisplay)}` : '',
     promoCode: promoDetails?.code || '',
     tax: taxDisplay ? `+${showMoney(taxDisplay)}` : '',

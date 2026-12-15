@@ -34,6 +34,8 @@ export async function POST(request) {
       category: body.category,
       occupancy: body.occupancy,
       nights: body.nights,
+      checkIn: body.checkIn,
+      checkOut: body.checkOut,
       travelers: body.travelers,
       children: body.children,
       infants: body.infants,
@@ -69,6 +71,7 @@ export async function POST(request) {
       discountValue,
       discountType,
       travelers: quote.breakdown?.travelers || body.travelers || 1,
+      promotionDiscount: quote.promotionDiscount || 0,
     });
 
     const rateTable = await getManagedRates();
@@ -83,6 +86,9 @@ export async function POST(request) {
       currency: 'EUR',
       isHotel: quote.isHotel,
       originalAmount: totals.originalAmount,
+      promotionDiscount: totals.promotionDiscount,
+      appliedPromotions: quote.appliedPromotions || [],
+      stay: quote.stay || null,
       discountAmount: totals.discountAmount,
       taxAmount: totals.taxAmount,
       finalAmount: totals.finalAmount,

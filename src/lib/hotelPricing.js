@@ -236,11 +236,23 @@ export function promotionCoversNight(promo, { night, nights, roomId, today }) {
   return true;
 }
 
-/** What one promotion takes off one night, never more than the night costs. */
+/**
+ * What one promotion takes off one night, never more than the night costs.
+ *
+ * The legacy whole-hotel percentage (`hotelDiscount`) is the one exception: the
+ * checkout has always rounded a discounted night to a whole euro, and existing
+ * bookings, invoices and the price the guest was shown all carry that number.
+ * So that field keeps its old arithmetic exactly, and every new promotion
+ * carries cents like the rest of the catalogue.
+ */
 export function promotionAmountForNight(promo, baseRate) {
   const rate = positive(baseRate);
   const value = Number(promo?.value);
   if (!(rate > 0) || !Number.isFinite(value) || value <= 0) return 0;
+  if (promo.legacy === true && String(promo.type) === 'percent') {
+    const discounted = Math.min(rate, Math.round(rate * (1 - value / 100)));
+    return round2(rate - discounted);
+  }
   const raw = promo.type === 'percent' ? rate * (value / 100) : value;
   return round2(Math.min(rate, raw));
 }
