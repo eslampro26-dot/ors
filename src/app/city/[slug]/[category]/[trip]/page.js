@@ -1,3 +1,4 @@
+import NaturalImage from '@/components/NaturalImage';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cities, getCategoryName, getTripTiers, translateDuration } from '@/lib/data';
@@ -212,7 +213,7 @@ export default async function TripPage({ params, searchParams }) {
 
         {images[0] && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={images[0]} alt={title} style={{ width: '100%', maxHeight: '460px', objectFit: 'cover', borderRadius: '14px', marginBottom: '1.5rem' }} />
+          <NaturalImage src={images[0]} alt={title} wrapStyle={{ borderRadius: '14px', marginBottom: '1.5rem', overflow: 'hidden' }} style={{ maxHeight: '460px', objectFit: 'cover' }} />
         )}
 
         {description && (

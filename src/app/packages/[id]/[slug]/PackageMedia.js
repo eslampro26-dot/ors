@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
+import NaturalImage from '@/components/NaturalImage';
 
 // Mirrors the trip page's video presentation for packages: the same play button
 // over the hero image and the same "Trip Videos" section, reading the fields the
@@ -64,8 +65,7 @@ export default function PackageMedia({ image, name, videoUrl, videos, locale = '
     <>
       {image ? (
         <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 10', background: 'var(--bg-tertiary)' }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={image} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          <NaturalImage src={image} alt={name} wrapStyle={{ height: '100%' }} style={{ height: '100%', objectFit: 'cover' }} />
           {hasVideo ? (
             <div
               data-prevent-nav="true"
