@@ -1,17 +1,12 @@
-const GM_B64 = 'QUl6YVN5RFVOWFZEYWlObkhzcnRlT1RpNVRQVjZsZ1hObXhvSjg4';
-
 export function getGoogleMapsApiKey() {
-  if (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
-    return process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  // The key comes from the environment only. A baked copy used to live here,
+  // base64-encoded; it was a credential in the repository, so it is gone. With
+  // the variable unset, map embeds render without a key and the console says so.
+  const key = typeof process !== 'undefined' ? process.env?.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '' : '';
+  if (!key && typeof console !== 'undefined') {
+    console.warn('NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is not set: map embeds will render without a key.');
   }
-  try {
-    if (typeof window !== 'undefined' && typeof atob === 'function') {
-      return atob(GM_B64);
-    }
-    return Buffer.from(GM_B64, 'base64').toString('utf-8');
-  } catch {
-    return '';
-  }
+  return key;
 }
 
 export function buildGoogleMapsEmbedUrl(locationOrQuery, fallbackQuery = '') {
