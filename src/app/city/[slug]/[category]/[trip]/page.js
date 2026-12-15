@@ -212,78 +212,125 @@ export default async function TripPage({ params, searchParams }) {
         </p>
 
         {images[0] && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <NaturalImage src={images[0]} alt={title} wrapStyle={{ borderRadius: '14px', marginBottom: '1.5rem', overflow: 'hidden' }} style={{ maxHeight: '460px', objectFit: 'cover' }} />
+          // The photo keeps its own pixels. A blurred copy of it fills the frame
+          // behind, so a small upload does not leave a flat band on both sides.
+          <div className="trip-hero">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="trip-hero-backdrop" src={images[0]} alt="" aria-hidden="true" />
+            <div className="trip-hero-photo">
+              <NaturalImage
+                src={images[0]}
+                alt={title}
+                wrapStyle={{ background: 'transparent' }}
+                style={{ maxHeight: '460px', objectFit: 'cover' }}
+              />
+            </div>
+          </div>
         )}
 
-        {description && (
-          <section style={{ marginBottom: '1.75rem', maxWidth: '820px' }}>
-            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{isVenue ? t('aboutThisPlace') : t('aboutThisTrip')}</h2>
-            <DescriptionBlocks text={description} style={{ lineHeight: 1.8 }} />
-          </section>
-        )}
+        <div className="trip-layout">
+          <div className="trip-main">
+            {description && (
+              <section style={{ marginBottom: '1.75rem' }}>
+                <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{isVenue ? t('aboutThisPlace') : t('aboutThisTrip')}</h2>
+                <DescriptionBlocks text={description} prose />
+              </section>
+            )}
 
-        <section style={{ marginBottom: '1.75rem', maxWidth: '820px' }}>
-          <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{isVenue ? t('goodToKnow') : t('priceAndWhatYouGet')}</h2>
-          {!isVenue && tiers.length > 1 && (
-            <nav aria-label="Price tiers" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
-              {tiers.map(choice => (
-                <Link key={choice.id} href={`?tier=${encodeURIComponent(choice.id)}`}
-                  aria-current={choice.id === tier?.id ? 'true' : undefined}
-                  className={choice.id === tier?.id ? 'btn btn-primary' : 'btn btn-secondary'}>
-                  {choice.names?.[locale] || choice.names?.en || choice.id} · {money(choice.price)}
-                </Link>
-              ))}
-            </nav>
-          )}
-          <ul style={{ lineHeight: 1.9, paddingLeft: '1.2rem' }}>
-            {price > 0 && <li>{t('standardPrice', { tier: tierName, price: money(price) })}</li>}
-            {duration && <li>{t('duration')}: {duration}</li>}
-            {tier?.childPrice > 0 && <li>{t('childPrice', { price: money(tier.childPrice) })}</li>}
-            {tier?.infantPrice > 0 && <li>{t('infantPrice', { price: money(tier.infantPrice) })}</li>}
-            {extras.length > 0 && <li>{t('optionalExtras')}</li>}
-          </ul>
-        </section>
+            <section style={{ marginBottom: '1.75rem' }}>
+              <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{isVenue ? t('goodToKnow') : t('priceAndWhatYouGet')}</h2>
+              <ul style={{ lineHeight: 1.9, paddingLeft: '1.2rem' }}>
+                {price > 0 && <li>{t('standardPrice', { tier: tierName, price: money(price) })}</li>}
+                {duration && <li>{t('duration')}: {duration}</li>}
+                {tier?.childPrice > 0 && <li>{t('childPrice', { price: money(tier.childPrice) })}</li>}
+                {tier?.infantPrice > 0 && <li>{t('infantPrice', { price: money(tier.infantPrice) })}</li>}
+                {extras.length > 0 && <li>{t('optionalExtras')}</li>}
+              </ul>
+            </section>
 
-        {meetingPoint && (
-          <section style={{ marginBottom: '1.75rem', maxWidth: '820px' }}>
-            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{t('meetingPoint')}</h2>
-            <p style={{ lineHeight: 1.8 }}>
-              <a href={meetingPoint} target="_blank" rel="noopener noreferrer">{t('openMeetingPoint')}</a>
-            </p>
-          </section>
-        )}
+            {meetingPoint && (
+              <section style={{ marginBottom: '1.75rem' }}>
+                <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{t('meetingPoint')}</h2>
+                <p style={{ lineHeight: 1.8 }}>
+                  <a href={meetingPoint} target="_blank" rel="noopener noreferrer">{t('openMeetingPoint')}</a>
+                </p>
+              </section>
+            )}
 
-        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '2.5rem' }}>
-          {/* A venue has no price to charge, so it has no checkout handoff. */}
-          {!isVenue && <Link href={checkoutHref} className="btn btn-primary">{t('bookThisTrip')}</Link>}
-          <Link href={`/city/${slug}/${category}`} className="btn btn-secondary">{categoryInCityLabel(locale, 'seeAll', { categoryId: category, categoryName, citySlug: slug, cityName })}</Link>
-        </div>
+            <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '2.5rem' }}>
+              {/* The booking handoff lives in the price rail, so it is stated once. */}
+              <Link href={`/city/${slug}/${category}`} className="btn btn-secondary">{categoryInCityLabel(locale, 'seeAll', { categoryId: category, categoryName, citySlug: slug, cityName })}</Link>
+            </div>
 
-        {faqs.length > 0 && (
-          <section style={{ marginBottom: '2.5rem', maxWidth: '820px' }}>
-            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.8rem' }}>{t('questionsPeopleAsk')}</h2>
-            {faqs.map((f) => (
-              <div key={f.q} style={{ marginBottom: '1rem' }}>
-                <h3 style={{ fontSize: '1.05rem', marginBottom: '0.3rem' }}>{f.q}</h3>
-                <p style={{ lineHeight: 1.7 }}>{f.a}</p>
+            {faqs.length > 0 && (
+              <section style={{ marginBottom: '2.5rem' }}>
+                <h2 style={{ fontSize: '1.4rem', marginBottom: '0.8rem' }}>{t('questionsPeopleAsk')}</h2>
+                {faqs.map((f) => (
+                  <div key={f.q} style={{ marginBottom: '1rem' }}>
+                    <h3 style={{ fontSize: '1.05rem', marginBottom: '0.3rem' }}>{f.q}</h3>
+                    <p style={{ lineHeight: 1.7 }}>{f.a}</p>
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {related.length > 0 && (
+              <section>
+                <h2 style={{ fontSize: '1.4rem', marginBottom: '0.8rem' }}>{categoryInCityLabel(locale, 'moreIn', { categoryId: category, categoryName, citySlug: slug, cityName })}</h2>
+                <ul style={{ lineHeight: 2 }}>
+                  {related.map((t) => (
+                    <li key={t.id}>
+                      <Link href={tripPath(t)}>{localizedField(t, 'title', locale) || t.titleEn || t.title}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+
+          {/* The price rail: the same numbers the page already states, put in the
+              column that used to be empty on a wide screen. */}
+          {!isVenue && (
+            <aside className="trip-rail" aria-label={t('priceAndWhatYouGet')}>
+              <div className="trip-rail-card">
+                {fromPrice ? (
+                  <p style={{ margin: '0 0 0.15rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                    {t('fromPrice', { price: money(fromPrice) })}
+                  </p>
+                ) : null}
+                <p style={{ margin: '0 0 0.9rem', fontFamily: 'var(--font-title)', fontSize: '1.45rem', fontWeight: 800, color: 'var(--emerald-600)', lineHeight: 1.2 }}>
+                  {money(price)}
+                  <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}> {t('perPerson')}</span>
+                </p>
+                {tiers.length > 1 && (
+                  <nav aria-label="Price tiers" className="trip-rail-tiers">
+                    {tiers.map(choice => (
+                      <Link
+                        key={choice.id}
+                        href={`?tier=${encodeURIComponent(choice.id)}`}
+                        aria-current={choice.id === tier?.id ? 'true' : undefined}
+                        className={choice.id === tier?.id ? 'btn btn-primary' : 'btn btn-secondary'}>
+                        <span>{choice.names?.[locale] || choice.names?.en || choice.id}</span>
+                        <span>{money(choice.price)}</span>
+                      </Link>
+                    ))}
+                  </nav>
+                )}
+                <Link href={checkoutHref} className="btn btn-primary" style={{ display: 'block', textAlign: 'center' }}>{t('bookThisTrip')}</Link>
+                <ul style={{ listStyle: 'none', margin: '0.9rem 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+                  {duration && <li>{t('duration')}: {duration}</li>}
+                  {tier?.childPrice > 0 && <li>{t('childPrice', { price: money(tier.childPrice) })}</li>}
+                  {tier?.infantPrice > 0 && <li>{t('infantPrice', { price: money(tier.infantPrice) })}</li>}
+                  {meetingPoint && (
+                    <li>
+                      <a href={meetingPoint} target="_blank" rel="noopener noreferrer">{t('openMeetingPoint')}</a>
+                    </li>
+                  )}
+                </ul>
               </div>
-            ))}
-          </section>
-        )}
-
-        {related.length > 0 && (
-          <section>
-            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.8rem' }}>{categoryInCityLabel(locale, 'moreIn', { categoryId: category, categoryName, citySlug: slug, cityName })}</h2>
-            <ul style={{ lineHeight: 2 }}>
-              {related.map((t) => (
-                <li key={t.id}>
-                  <Link href={tripPath(t)}>{localizedField(t, 'title', locale) || t.titleEn || t.title}</Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+            </aside>
+          )}
+        </div>
       </div>
     </main>
   );
