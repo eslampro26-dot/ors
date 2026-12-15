@@ -125,14 +125,20 @@ function safeAsync(fn) {
 // ==========================================
 // INITIALIZATION - Seed default data
 // ==========================================
+// Demo agent accounts seeded into an empty database. Their password comes from
+// the environment; with no DEFAULT_AGENT_PASSWORD set they are created without
+// one, which the agent login refuses (it rejects an empty password), rather than
+// shipping a known password in the source.
+const DEFAULT_AGENT_PASSWORD = process.env.DEFAULT_AGENT_PASSWORD || '';
+
 const DEFAULT_AGENTS = [
-  { id: '1', name: 'أحمد محمود', email: 'ahmed@example.com', username: 'ahmed', password: 'Agent@2026!Sec', tier: 'silver', sales: 105000, subAgents: 3, joinDate: '2026-01-10', status: 'نشط', parentId: '5', promoCodes: ['AHMED10'] },
-  { id: '2', name: 'سارة إبراهيم', email: 'sara@example.com', username: 'sara', password: 'Agent@2026!Sec', tier: 'gold', sales: 98500, subAgents: 0, joinDate: '2025-11-20', status: 'نشط', parentId: '5', promoCodes: ['SARA20'] },
-  { id: '3', name: 'خالد عبد الرحمن', email: 'khaled@example.com', username: 'khaled', password: 'Agent@2026!Sec', tier: 'silver', sales: 85200, subAgents: 0, joinDate: '2026-02-05', status: 'نشط', parentId: '5', promoCodes: ['KHALED15'] },
-  { id: '4', name: 'منى جمال', email: 'mona@example.com', username: 'mona', password: 'Agent@2026!Sec', tier: 'bronze', sales: 75000, subAgents: 0, joinDate: '2026-03-15', status: 'موقوف', parentId: '1', promoCodes: ['MONA5'] },
-  { id: '5', name: 'طارق زياد', email: 'tarek@example.com', username: 'tarek', password: 'Agent@2026!Sec', tier: 'platinum', sales: 250000, subAgents: 4, joinDate: '2025-05-10', status: 'نشط', parentId: null, promoCodes: ['TAREK25'] },
-  { id: '6', name: 'يوسف سليم', email: 'youssef@example.com', username: 'youssef', password: 'Agent@2026!Sec', tier: 'bronze', sales: 20000, subAgents: 0, joinDate: '2026-04-01', status: 'نشط', parentId: '1', promoCodes: ['YOUSSEF10'] },
-  { id: '7', name: 'حازم عمر', email: 'hazem@example.com', username: 'hazem', password: 'Agent@2026!Sec', tier: 'bronze', sales: 12000, subAgents: 0, joinDate: '2026-04-10', status: 'نشط', parentId: '1', promoCodes: ['HAZEM10'] },
+  { id: '1', name: 'أحمد محمود', email: 'ahmed@example.com', username: 'ahmed', password: DEFAULT_AGENT_PASSWORD, tier: 'silver', sales: 105000, subAgents: 3, joinDate: '2026-01-10', status: 'نشط', parentId: '5', promoCodes: ['AHMED10'] },
+  { id: '2', name: 'سارة إبراهيم', email: 'sara@example.com', username: 'sara', password: DEFAULT_AGENT_PASSWORD, tier: 'gold', sales: 98500, subAgents: 0, joinDate: '2025-11-20', status: 'نشط', parentId: '5', promoCodes: ['SARA20'] },
+  { id: '3', name: 'خالد عبد الرحمن', email: 'khaled@example.com', username: 'khaled', password: DEFAULT_AGENT_PASSWORD, tier: 'silver', sales: 85200, subAgents: 0, joinDate: '2026-02-05', status: 'نشط', parentId: '5', promoCodes: ['KHALED15'] },
+  { id: '4', name: 'منى جمال', email: 'mona@example.com', username: 'mona', password: DEFAULT_AGENT_PASSWORD, tier: 'bronze', sales: 75000, subAgents: 0, joinDate: '2026-03-15', status: 'موقوف', parentId: '1', promoCodes: ['MONA5'] },
+  { id: '5', name: 'طارق زياد', email: 'tarek@example.com', username: 'tarek', password: DEFAULT_AGENT_PASSWORD, tier: 'platinum', sales: 250000, subAgents: 4, joinDate: '2025-05-10', status: 'نشط', parentId: null, promoCodes: ['TAREK25'] },
+  { id: '6', name: 'يوسف سليم', email: 'youssef@example.com', username: 'youssef', password: DEFAULT_AGENT_PASSWORD, tier: 'bronze', sales: 20000, subAgents: 0, joinDate: '2026-04-01', status: 'نشط', parentId: '1', promoCodes: ['YOUSSEF10'] },
+  { id: '7', name: 'حازم عمر', email: 'hazem@example.com', username: 'hazem', password: DEFAULT_AGENT_PASSWORD, tier: 'bronze', sales: 12000, subAgents: 0, joinDate: '2026-04-10', status: 'نشط', parentId: '1', promoCodes: ['HAZEM10'] },
 ];
 
 const DEFAULT_PROMO_CODES = [
