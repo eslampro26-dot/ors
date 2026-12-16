@@ -470,7 +470,24 @@ export async function getAgentByUsername(username) {
 
 export async function addAgent(agentData) {
   if (!isClient) return fbAddAgent(agentData);
-  return await apiCall('/api/agents', 'POST', agentData);
+  // With errors kept: the server names the field that clashed, and the admin
+  // form shows that message instead of a generic failure.
+  return await apiCallWithError('/api/agents', 'POST', agentData);
+}
+
+// Edit with the server's message preserved (field-named duplicate errors).
+export async function updateAgentDetailed(id, agentData) {
+  if (!isClient) {
+    const ok = await fbUpdateAgent(id, agentData);
+    return { success: ok };
+  }
+  return await apiCallWithError('/api/agents', 'PUT', { id, ...agentData });
+}
+
+// Issue a fresh password. The plaintext comes back exactly once.
+export async function resetAgentPassword(id) {
+  if (!isClient) return { error: 'Password reset needs the admin session.' };
+  return await apiCallWithError('/api/agents/password', 'POST', { id });
 }
 
 export async function updateAgent(id, agentData) {

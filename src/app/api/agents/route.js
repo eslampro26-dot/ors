@@ -1,10 +1,16 @@
 import { NextResponse } from 'next/server';
 import { getAgents, addAgent, updateAgent, deleteAgent, saveAgents, getPromoCodes } from '@/lib/db.admin';
 import { isAdminRequest } from '@/lib/auth';
+import { generateAgentPassword } from '@/lib/agentPassword';
+import { passwordForUpdate } from '@/lib/agentAuth';
 
 /**
  * Agents API — admin-only on every method.
- * Enforces strict uniqueness on username, password, and promoCodes.
+ *
+ * Passwords are never accepted from the browser. A new agent gets a
+ * server-generated password, hashed before it is stored, and the plaintext is
+ * returned exactly once in the 201 response so the admin can hand it over.
+ * Duplicate checks live here and the messages name the field that clashed.
  */
 
 export const dynamic = 'force-dynamic';
@@ -24,6 +30,7 @@ export async function GET(request) {
   }
 }
 
+// Returns { field, message } for the first clash, or null.
 async function checkAgentDuplicates(body, excludeId = null) {
   const [agents, promoCodes] = await Promise.all([
     getAgents().catch(() => []),
@@ -34,15 +41,12 @@ async function checkAgentDuplicates(body, excludeId = null) {
 
   if (body.username) {
     const cleanUser = String(body.username).trim().toLowerCase();
-    if (others.some(a => String(a.username || '').trim().toLowerCase() === cleanUser)) {
-      return 'Username already exists. Duplicate usernames are not allowed.';
-    }
-  }
-
-  if (body.password) {
-    const cleanPass = String(body.password);
-    if (others.some(a => a.password && String(a.password) === cleanPass)) {
-      return 'Password is already in use by another account. Please choose a unique password.';
+    const clash = others.find(a => String(a.username || '').trim().toLowerCase() === cleanUser);
+    if (clash) {
+      return {
+        field: 'username',
+        message: `Username "${String(body.username).trim()}" is already used by AG-${clash.id}${clash.name ? ` (${clash.name})` : ''}. Choose a different username.`,
+      };
     }
   }
 
@@ -50,15 +54,18 @@ async function checkAgentDuplicates(body, excludeId = null) {
     for (const rawCode of body.promoCodes) {
       const code = String(rawCode || '').trim().toUpperCase();
       if (!code) continue;
-      const inOtherAgent = others.some(a =>
+      const owner = others.find(a =>
         Array.isArray(a.promoCodes) && a.promoCodes.some(c => String(c || '').trim().toUpperCase() === code)
       );
-      const inPromoDb = (promoCodes || []).some(p =>
+      const inPromoDb = (promoCodes || []).find(p =>
         String(p.code || '').trim().toUpperCase() === code &&
         (!excludeId || String(p.agentId) !== String(excludeId))
       );
-      if (inOtherAgent || inPromoDb) {
-        return `Promo code "${code}" already exists. Duplicate promo codes are not allowed.`;
+      if (owner || inPromoDb) {
+        return {
+          field: 'promoCodes',
+          message: `Promo code "${code}" is already used${owner ? ` by AG-${owner.id}` : ' by another account'}. Choose a different code.`,
+        };
       }
     }
   }
@@ -74,17 +81,32 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Missing required fields (name, username, email).' }, { status: 400 });
     }
 
-    const dupError = await checkAgentDuplicates(body, null);
-    if (dupError) {
-      return NextResponse.json({ error: dupError }, { status: 400 });
+    const dup = await checkAgentDuplicates(body, null);
+    if (dup) {
+      return NextResponse.json({ error: dup.message, field: dup.field }, { status: 400 });
     }
 
-    const result = await addAgent(body);
+    const password = generateAgentPassword();
+    const bcrypt = require('bcryptjs');
+    const hashed = bcrypt.hashSync(password, bcrypt.genSaltSync(10));
+    const now = new Date().toISOString();
+
+    const result = await addAgent({ ...body, password: hashed, passwordSetAt: now, lastLoginAt: null });
     if (!result) {
       return NextResponse.json({ error: 'Failed to add agent' }, { status: 500 });
     }
-    const { password, ...safe } = result;
-    return NextResponse.json(safe, { status: 201 });
+    const { password: _stored, ...safe } = result;
+    return NextResponse.json({
+      ...safe,
+      // Shown once, never stored in readable form.
+      credentials: {
+        agentId: String(result.id),
+        agentName: result.name || '',
+        username: result.username || result.email || '',
+        password,
+        loginUrl: '/agent/login',
+      },
+    }, { status: 201 });
   } catch (e) {
     return NextResponse.json({ error: 'Failed to add agent' }, { status: 500 });
   }
@@ -101,9 +123,22 @@ export async function PUT(request) {
     const { id, ...data } = body;
     if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
 
-    const dupError = await checkAgentDuplicates(data, id);
-    if (dupError) {
-      return NextResponse.json({ error: dupError }, { status: 400 });
+    const dup = await checkAgentDuplicates(data, id);
+    if (dup) {
+      return NextResponse.json({ error: dup.message, field: dup.field }, { status: 400 });
+    }
+
+    // An empty password box means "keep the stored password": the edit form
+    // opens empty because the API never returns stored passwords. A typed one
+    // is hashed here, so plaintext never reaches the database.
+    const typedPassword = passwordForUpdate(data.password);
+    if (typedPassword) {
+      const bcrypt = require('bcryptjs');
+      data.password = bcrypt.hashSync(typedPassword, bcrypt.genSaltSync(10));
+      data.passwordSetAt = new Date().toISOString();
+      data.lastLoginAt = null;
+    } else {
+      delete data.password;
     }
 
     const result = await updateAgent(id, data);
