@@ -1190,8 +1190,10 @@ html[dir="rtl"] .luxury-experience-card:hover .explore-label-cta {
     max-width: 100% !important;
   }
   
-  /* Fix form layout on mobile */
-  [style*="flex-wrap: wrap"] {
+  /* Fix form layout on mobile. Rows that manage their own wrapping on a narrow
+     screen opt out with data-chat-row: without that, the assistant's shortcut
+     chips and page links were forced into a column and clipped. */
+  [style*="flex-wrap: wrap"]:not([data-chat-row]) {
     flex-direction: column !important;
   }
   
@@ -2160,3 +2162,25 @@ html[dir="rtl"] .luxury-experience-card:hover .explore-label-cta {
   opacity: 0.55;
 }
 .trip-hero-photo { position: relative; }
+
+/* Assistant panel motion: a quiet entrance and a thinking state, both dropped under reduced motion. */
+@keyframes orluxusChatIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes orluxusChatDot {
+  0%, 80%, 100% { opacity: 0.35; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes orluxusChatIn { from { opacity: 1; } to { opacity: 1; } }
+  @keyframes orluxusChatDot { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+}
+
+/* While the assistant panel is open, the app-install card steps aside so it
+   cannot push the panel up the screen and squeeze the conversation. */
+html[data-chat-open="true"] aside[aria-label] {
+  display: none !important;
+}
