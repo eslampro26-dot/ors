@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { bundledPolicyText } from '@/lib/policyTexts';
 
 // Module-level cache so we don't fetch on every component mount
 let _cache = null;
@@ -86,18 +87,30 @@ export function getPolicyText(settings, arField, enField, locale, t, msgKey) {
 
   // Normalize locale key for DB property lookup (e.g. 'De', 'Fr', 'Es', 'It', 'Ru', 'Tr', 'Zh', 'Ja')
   const localeSuffix = locale ? (locale.charAt(0).toUpperCase() + locale.slice(1).toLowerCase()) : 'En';
-  const customFieldForLocale = arField ? arField.replace(/Ar$/, '') + localeSuffix : null;
+  const base = arField ? arField.replace(/Ar$/, '') : null;
+  const customFieldForLocale = base ? base + localeSuffix : null;
 
-  // 1. If custom DB text exists specifically for current locale
+  // 1. A value written for this exact locale in the admin wins, and so does the
+  //    admin's own English box on the English site.
   if (locale === 'ar' && settings[arField]) return settings[arField];
   if (locale === 'en' && settings[enField]) return settings[enField];
   if (customFieldForLocale && settings[customFieldForLocale]) return settings[customFieldForLocale];
 
-  // 2. Return admin custom text (English first, then Arabic) so <TranslatedText> translates it dynamically
+  // 2. A bundled full document for this locale (lib/policyTexts.js). Until one
+  //    exists the page keeps the English document below rather than being shown
+  //    a shortened version of it.
+  const longText = bundledPolicyText(base, locale, 'long');
+  if (longText) return longText;
+
+  // 3. The English document the admin wrote: the text these pages show today.
   if (settings[enField]) return settings[enField];
+
+  // 4. The bundled one-line summary for this locale, then the admin's other box.
+  const shortText = bundledPolicyText(base, locale, 'short');
+  if (shortText) return shortText;
   if (settings[arField]) return settings[arField];
 
-  // 3. Fallback: try messages.js if no custom DB text exists
+  // 5. Fallback: try messages.js if no custom DB text exists
   if (msgKey && typeof t === 'function') {
     const translated = t(msgKey);
     if (translated && translated !== msgKey) return translated;
@@ -105,3 +118,4 @@ export function getPolicyText(settings, arField, enField, locale, t, msgKey) {
 
   return '';
 }
+

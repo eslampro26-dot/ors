@@ -247,8 +247,8 @@ function treeToHtml(nodes) {
 
 // Plain text the admin pasted or saved before the editor existed: the same day
 // markers, paragraphs and lists the pages already render, as real blocks.
-function blocksFromPlainText(text) {
-  const blocks = descriptionBlocks(text, { prose: true });
+function blocksFromPlainText(text, { splitParagraphs = true } = {}) {
+  const blocks = descriptionBlocks(text, { prose: true, splitParagraphs });
   const tree = [];
   for (const block of blocks) {
     if (block.rule) { tree.push({ tag: 'hr', attrs: {}, children: [] }); continue; }
@@ -284,15 +284,7 @@ function promoteLabels(blocks) {
     const endsWithColon = /:$/.test(text);
     const introducesList = Boolean(next) && (next.tag === 'ul' || next.tag === 'ol');
     if (!short || !(endsWithColon || introducesList)) { out.push(block); continue; }
-    // Drop the trailing colon from the heading's last text node.
-    const children = block.children.map((node) => ({ ...node }));
-    for (let j = children.length - 1; j >= 0; j -= 1) {
-      if (children[j].text !== undefined) {
-        children[j] = { text: children[j].text.replace(/\s*:\s*$/, '') };
-        break;
-      }
-    }
-    out.push({ tag: 'h3', attrs: {}, children });
+    out.push({ tag: 'h3', attrs: {}, children: block.children });
   }
   return out;
 }
@@ -326,7 +318,12 @@ export function plainTextToHtml(text) {
 
 /** What the editor should show for a stored value, whichever format it is in. */
 export function contentToHtml(content) {
-  return plainTextToHtml(content);
+  const raw = String(content == null ? '' : content);
+  if (!raw.trim()) return '';
+  if (looksLikeHtml(raw)) return sanitizeHtml(raw);
+  // The editor opens a plain-text value without splitting it any further: what
+  // it shows and saves has to be the same characters it was given.
+  return treeToHtml(blocksFromPlainText(raw, { splitParagraphs: false }));
 }
 
 /** The plain words of a value, for a translation service or a search index. */

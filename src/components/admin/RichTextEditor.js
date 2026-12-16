@@ -40,6 +40,7 @@ export default function RichTextEditor({
   onChange,
   placeholder = 'Write the description, or paste the text you already have…',
   minHeight = 190,
+  dir = 'ltr',
 }) {
   const ref = useRef(null);
   const lastEmitted = useRef(null);
@@ -138,6 +139,7 @@ export default function RichTextEditor({
           role="textbox"
           aria-multiline="true"
           aria-label="Description"
+          dir={dir}
           onInput={emit}
           onBlur={emit}
           onPaste={onPaste}
@@ -152,6 +154,7 @@ export default function RichTextEditor({
             fontSize: '0.92rem',
             lineHeight: 1.7,
             overflowY: 'auto',
+            textAlign: dir === 'rtl' ? 'right' : 'left',
           }}
         />
       </div>

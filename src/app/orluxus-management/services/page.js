@@ -2176,38 +2176,35 @@ export default function AdminServices() {
                   
                   <div className={styles.formGroup}>
                     <label style={{ color: 'var(--text-secondary)' }}>Economy class description (Economy)</label>
-                    <textarea 
-                      name="economyDesc" 
-                      value={formData.economyDesc} 
-                      onChange={handleInputChange}
-                      placeholder="Write all the details offered by Economy class here..."
-                      className={styles.input}
-                      rows="6"
-                    ></textarea>
+<RichTextEditor
+                      name="economyDesc"
+                      value={formData.economyDesc}
+                      onChange={(html) => setFormData(prev => ({ ...prev, economyDesc: html }))}
+                      placeholder="Write all the details offered by economy class here, or paste the text you already have."
+                      minHeight={170}
+                    />
                   </div>
 
                   <div className={styles.formGroup}>
                     <label style={{ color: 'var(--gold-400)' }}>Business class description (Business)</label>
-                    <textarea 
-                      name="businessDesc" 
-                      value={formData.businessDesc} 
-                      onChange={handleInputChange}
-                      placeholder="Write all the details offered by Business class here..."
-                      className={styles.input}
-                      rows="6"
-                    ></textarea>
+<RichTextEditor
+                      name="businessDesc"
+                      value={formData.businessDesc}
+                      onChange={(html) => setFormData(prev => ({ ...prev, businessDesc: html }))}
+                      placeholder="Write all the details offered by business class here, or paste the text you already have."
+                      minHeight={170}
+                    />
                   </div>
 
                   <div className={styles.formGroup}>
                     <label style={{ color: 'var(--coral-400)' }}>VIP class description (VIP)</label>
-                    <textarea 
-                      name="vipDesc" 
-                      value={formData.vipDesc} 
-                      onChange={handleInputChange}
-                      placeholder="Write all the details offered by VIP class here..."
-                      className={styles.input}
-                      rows="6"
-                    ></textarea>
+<RichTextEditor
+                      name="vipDesc"
+                      value={formData.vipDesc}
+                      onChange={(html) => setFormData(prev => ({ ...prev, vipDesc: html }))}
+                      placeholder="Write all the details offered by vip class here, or paste the text you already have."
+                      minHeight={170}
+                    />
                   </div>
                 </div>
               )}

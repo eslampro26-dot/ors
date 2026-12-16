@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import RichText from '@/components/RichText';
+import { looksLikeHtml } from '@/lib/richText';
 import { cities, getLocalizedCity, getCategoryName, getTripTiers, translateDuration } from '@/lib/data';
 import { getTrips } from '@/lib/db';
 import Link from 'next/link';
@@ -849,9 +851,13 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                         📋 {lbl('tripDetails')}
                       </h4>
                       <div style={{ color: 'var(--text-secondary)', lineHeight: '1.85', fontSize: '0.95rem', textAlign: isAr ? 'right' : 'left' }}>
-                        <span style={{ whiteSpace: 'pre-wrap' }}>
-                          {modalDesc || fallbackTripDesc}
-                        </span>
+                        {looksLikeHtml(modalDesc || fallbackTripDesc) ? (
+                          <RichText content={modalDesc || fallbackTripDesc} prose />
+                        ) : (
+                          <span style={{ whiteSpace: 'pre-wrap' }}>
+                            {modalDesc || fallbackTripDesc}
+                          </span>
+                        )}
                       </div>
                     </div>
                   );

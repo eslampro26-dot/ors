@@ -1,5 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
+import RichText from '@/components/RichText';
+import { looksLikeHtml } from '@/lib/richText';
 import { reportFetchOutcome } from '@/lib/dataStatus';
 import { internalPackages, getLocalizedPackage, getLocalizedCity, getTripTiers, translateDuration, cities } from '@/lib/data';
 import Link from 'next/link';
@@ -845,9 +847,11 @@ export default function HotelFlow({ id }) {
               lineHeight: '1.8', 
               fontSize: '0.95rem',
               textAlign: isRtl ? 'right' : 'left',
-              whiteSpace: 'pre-wrap'
+              whiteSpace: looksLikeHtml(modalConfig.richDesc) ? 'normal' : 'pre-wrap'
             }}>
-              <TranslatedText text={modalConfig.richDesc} />
+              {looksLikeHtml(modalConfig.richDesc)
+                ? <RichText content={modalConfig.richDesc} prose />
+                : <TranslatedText text={modalConfig.richDesc} />}
             </div>
             <div style={{ marginTop: '2rem', textAlign: 'center' }}>
               <button className="btn btn-primary" onClick={() => setModalConfig(prev => ({ ...prev, isOpen: false }))}>
