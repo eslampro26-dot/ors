@@ -1,6 +1,19 @@
+'use client';
+
+import { useContext } from 'react';
 import Link from 'next/link';
+import { LanguageContext } from '@/context/LanguageContext';
+
+const FALLBACK = {
+  title: 'Page Not Found',
+  desc: 'The page you are looking for does not exist or has been moved. Let us take you back home.',
+  back: 'Back to Home',
+};
 
 export default function NotFound() {
+  const ctx = useContext(LanguageContext);
+  const t = ctx && typeof ctx.t === 'function' ? ctx.t : null;
+
   return (
     <div style={{
       display: 'flex',
@@ -19,7 +32,7 @@ export default function NotFound() {
         color: 'var(--text-primary)',
         marginBottom: '1rem'
       }}>
-        Page Not Found
+        {t ? t('common.pageNotFound') : FALLBACK.title}
       </h1>
       <p style={{
         color: 'var(--text-secondary)',
@@ -28,7 +41,7 @@ export default function NotFound() {
         maxWidth: '500px',
         marginBottom: '2rem'
       }}>
-        The page you are looking for does not exist or has been moved. Let us take you back home.
+        {t ? t('common.pageNotFoundDesc') : FALLBACK.desc}
       </p>
       <Link
         href="/"
@@ -45,7 +58,7 @@ export default function NotFound() {
           boxShadow: '0 4px 15px rgba(251, 191, 36, 0.3)'
         }}
       >
-        Back to Home
+        {t ? t('common.backHome') : FALLBACK.back}
       </Link>
     </div>
   );

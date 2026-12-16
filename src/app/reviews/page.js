@@ -202,12 +202,12 @@ export default function ReviewsPage() {
     setSubmitSuccess('');
 
     if (!formData.name || !formData.country || !formData.rating || !formData.text) {
-      setSubmitError('Please fill all required fields and select a rating!');
+      setSubmitError(t('reviews.errFill'));
       return;
     }
 
     if (formData.text.trim().length < 3) {
-      setSubmitError('Please write a longer review (at least 3 characters)');
+      setSubmitError(t('reviews.errShort'));
       return;
     }
 
@@ -236,7 +236,7 @@ export default function ReviewsPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        setSubmitError(data.error || 'Error submitting review.');
+        setSubmitError(data.error || t('reviews.errSubmit'));
         return;
       }
 
@@ -245,17 +245,21 @@ export default function ReviewsPage() {
         setFormData({ name: '', country: '', rating: 0, text: '', image: '', images: [], video: '' });
         setImagePreviews([]);
         setVideoPreview('');
-        setSubmitSuccess('Thank you! Your review has been submitted and will appear after moderation.');
+        setSubmitSuccess(t('reviews.successModeration'));
       } else {
-        setSubmitError('Error submitting review. Please try again.');
+        setSubmitError(t('reviews.errRetry'));
       }
     } catch (error) {
       console.error('Error submitting review:', error);
-      setSubmitError('Connection error. Please try again.');
+      setSubmitError(t('reviews.errConn'));
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const avgRating = reviews.length
+    ? (reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / reviews.length).toFixed(1)
+    : '0.0';
 
   return (
     <main style={{ minHeight: '100vh', background: 'transparent', display: 'flex', flexDirection: 'column' }}>
@@ -289,7 +293,7 @@ export default function ReviewsPage() {
 
         <div className="container" style={{ position: 'relative', zIndex: 10 }}>
           <span style={{ color: 'var(--gold-600)', fontWeight: '700', letterSpacing: '3px', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'block', fontSize: 'var(--font-size-sm)' }}>
-            Your Experience Matters
+            {t('reviews.eyebrow')}
           </span>
           <h1 style={{
             fontSize: 'clamp(2rem, 5vw, 3.5rem)',
@@ -298,7 +302,7 @@ export default function ReviewsPage() {
             lineHeight: 1.2,
             marginBottom: '1.5rem'
           }}>
-            {'Guest Reviews & Experiences 🌟'}
+            {t('reviews.heroTitle')}
           </h1>
           <p style={{
             fontSize: 'var(--font-size-lg)',
@@ -307,7 +311,7 @@ export default function ReviewsPage() {
             margin: '0 auto 1.5rem',
             lineHeight: '1.7'
           }}>
-            {'Authentic verified experiences from our guests in Egypt. Share your feedback with photos or short videos!'}
+            {t('reviews.heroDesc')}
           </p>
 
           {/* 🛡️ Guarantee Badge */}
@@ -326,7 +330,7 @@ export default function ReviewsPage() {
           }}>
             <span style={{ fontSize: '1.3rem' }}>🛡️</span>
             <span>
-              {'Free Cancellation up to 24h & 100% Full Refund'}
+              {t('reviews.guarantee')}
             </span>
           </div>
         </div>
@@ -346,18 +350,18 @@ export default function ReviewsPage() {
                 borderRadius: '12px'
               }}>
                 <h2 style={{ marginBottom: '1.5rem', color: 'var(--text-primary)', fontSize: '1.5rem', fontWeight: 'bold' }}>
-                  ✍️ Write a Review
+                  ✍️ {t('reviews.formTitle')}
                 </h2>
                 
                 <form onSubmit={handleSubmitReview} style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
                   {/* Name Input */}
                   <div>
                     <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
-                      👤 Your Name
+                      👤 {t('reviews.name')}
                     </label>
                     <input
                       type="text"
-                      placeholder="Enter your name"
+                      placeholder={t('reviews.namePlaceholder')}
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       style={{
@@ -379,11 +383,11 @@ export default function ReviewsPage() {
                   {/* Country Input */}
                   <div>
                     <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
-                      🌍 Country / Nationality
+                      🌍 {t('reviews.country')}
                     </label>
                     <input
                       type="text"
-                      placeholder="Germany, UK, France, USA..."
+                      placeholder={t('reviews.countryPlaceholder')}
                       value={formData.country}
                       onChange={(e) => setFormData({ ...formData, country: e.target.value })}
                       style={{
@@ -405,7 +409,7 @@ export default function ReviewsPage() {
                   {/* Rating Stars */}
                   <div>
                     <label style={{ display: 'block', marginBottom: '0.8rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
-                      ⭐ Rating (1-5 Stars)
+                      ⭐ {t('reviews.ratingStars')}
                     </label>
                     <div style={{ display: 'flex', gap: '0.8rem', justifyContent: 'flex-start' }}>
                       {[1, 2, 3, 4, 5].map((star) => (
@@ -438,7 +442,7 @@ export default function ReviewsPage() {
                       📝 Your Review &amp; Feedback
                     </label>
                     <textarea
-                      placeholder="Share your experience with our services... What did you enjoy most?"
+                      placeholder={t('reviews.textPlaceholder')}
                       value={formData.text}
                       onChange={(e) => setFormData({ ...formData, text: e.target.value })}
                       rows="5"
@@ -463,7 +467,7 @@ export default function ReviewsPage() {
                   {/* Image Upload */}
                   <div>
                     <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
-                      📷 Add Photos (Optional)
+                      📷 {t('reviews.addPhotos')}
                     </label>
                     <div style={{
                       position: 'relative',
@@ -531,14 +535,14 @@ export default function ReviewsPage() {
                               </div>
                             ))}
                           </div>
-                          <p style={{ color: 'var(--gold-400)', fontSize: '0.9rem' }}>✓ {imagePreviews.length} photo(s) selected</p>
-                          <p style={{ color: 'var(--text-tertiary)', fontSize: '0.8rem' }}>Click to add more (max 5 photos)</p>
+                          <p style={{ color: 'var(--gold-400)', fontSize: '0.9rem' }}>✓ {imagePreviews.length} {t('reviews.photosSelected')}</p>
+                          <p style={{ color: 'var(--text-tertiary)', fontSize: '0.8rem' }}>{t('reviews.addMorePhotos')}</p>
                         </div>
                       ) : (
                         <div>
                           <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>📸</div>
-                          <p style={{ color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>Drag photos or click to select</p>
-                          <p style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>JPG, PNG - Under 5MB (max 5 photos)</p>
+                          <p style={{ color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>{t('reviews.photosDrag')}</p>
+                          <p style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>{t('reviews.photosHint')}</p>
                         </div>
                       )}
                     </div>
@@ -547,7 +551,7 @@ export default function ReviewsPage() {
                   {/* Video Upload (Optional) */}
                   <div>
                     <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
-                      🎬 {'Add Short Video (Optional)'}
+                      🎬 {t('reviews.addVideo')}
                     </label>
                     <div style={{
                       position: 'relative',
@@ -585,7 +589,7 @@ export default function ReviewsPage() {
                               fontWeight: 'bold'
                             }}
                           >
-                            🗑️ {'Remove Video'}
+                            🗑️ {t('reviews.removeVideo')}
                           </button>
                         </div>
                       ) : (
@@ -598,9 +602,9 @@ export default function ReviewsPage() {
                           />
                           <div style={{ fontSize: '2rem', marginBottom: '0.4rem' }}>🎥</div>
                           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '0.3rem' }}>
-                            {'Click to upload a short experience video'}
+                            {t('reviews.videoClick')}
                           </p>
-                          <p style={{ color: 'var(--text-tertiary)', fontSize: '0.8rem' }}>MP4, WebM — Max 25MB</p>
+                          <p style={{ color: 'var(--text-tertiary)', fontSize: '0.8rem' }}>{t('reviews.videoHint')}</p>
                         </div>
                       )}
                     </div>
@@ -647,7 +651,7 @@ export default function ReviewsPage() {
                       }
                     }}
                   >
-                    {isSubmitting ? ('⏳ Submitting...') : ('📤 Submit Review')}
+                    {isSubmitting ? ('⏳ ' + t('reviews.submitting')) : t('reviews.submit')}
                   </button>
                 </form>
               </div>
@@ -668,7 +672,7 @@ export default function ReviewsPage() {
                   border: '1px solid rgba(201, 162, 39, 0.25)',
                   fontWeight: '700'
                 }}>
-                  ⭐ 5.0 · {reviews.length} {'Reviews'}
+                  ⭐ {avgRating} · {reviews.length} {t('common.reviews')}
                 </span>
               </div>
               
@@ -741,7 +745,7 @@ export default function ReviewsPage() {
                               {review.name}
                             </h4>
                             <span style={{ fontSize: '0.72rem', color: '#10b981', background: 'rgba(16, 185, 129, 0.1)', padding: '2px 6px', borderRadius: '10px' }}>
-                              ✓ Verified
+                              ✓ {t('reviews.verified')}
                             </span>
                           </div>
                           <span style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)' }}>
@@ -786,7 +790,7 @@ export default function ReviewsPage() {
           onMouseLeave={(e) => {
             e.currentTarget.style.gap = '0.5rem';
           }}>
-            ← العودة للصفحة الرئيسية
+            ← {t('common.backHome')}
           </Link>
         </div>
       </div>

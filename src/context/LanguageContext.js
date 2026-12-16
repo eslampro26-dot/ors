@@ -4,7 +4,7 @@ import { createContext, useContext, useState, useEffect } from 'react';
 import { getMessages, t } from '@/lib/messages';
 import { SUPPORTED_LOCALES } from '@/lib/i18n';
 
-const LanguageContext = createContext(null);
+export const LanguageContext = createContext(null);
 
 // The same choice is also kept in a cookie so server-rendered pages (trip and
 // package pages) can read it: they never see localStorage. Writing it here, and
