@@ -17,7 +17,7 @@ export const maxDuration = 30;
 // then falls back inside the same price family rather than failing the visitor.
 const MODELS = [
   process.env.GEMINI_MODEL || 'gemini-3.6-flash',
-  process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash',
+  process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite',
 ];
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -151,11 +151,17 @@ export async function POST(request) {
 
   // A visitor should never wait on a slow model: each attempt gets 15 seconds
   // and the whole call gives up after 30, then the widget offers WhatsApp.
-  const callModel = async (model) => {
+  const callModel = async (model, options = {}) => {
+    // Not every model in the family accepts the same generationConfig: an older
+    // lite model rejects thinkingConfig with 400 INVALID_ARGUMENT, so the retry
+    // drops it instead of failing the visitor.
+    const body = options.plainConfig
+      ? { ...payload, generationConfig: { temperature: 0.4, maxOutputTokens: MAX_OUTPUT_TOKENS } }
+      : payload;
     const response = await fetch(`${API_BASE}/${model}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
       cache: 'no-store',
       signal: AbortSignal.timeout(15000),
     });
@@ -167,32 +173,55 @@ export async function POST(request) {
     return json ? { ok: true, data: json } : { ok: false, status: 0, detail: 'unreadable response' };
   };
 
+  // Each request costs at most three upstream calls: the primary model, one
+  // retry of it on a 5xx or a timeout, then the fallback model. A 429 is not
+  // retried on the same model, because that is what turns a busy moment into a
+  // burst of quota errors: it moves straight to the fallback.
   const deadline = Date.now() + 30000;
   let data = null;
   let lastError = null;
+  let sawQuota = false;
   for (const model of MODELS) {
     if (Date.now() > deadline) break;
     for (let attempt = 0; attempt < 2; attempt += 1) {
+      if (Date.now() > deadline) break;
       try {
         const result = await callModel(model);
         if (result.ok) {
           data = result.data;
           break;
         }
+        if (result.status === 400 && attempt === 0) {
+          const retryPlain = await callModel(model, { plainConfig: true });
+          if (retryPlain.ok) {
+            data = retryPlain.data;
+            break;
+          }
+        }
         lastError = `${model} ${result.status} ${result.detail}`;
-        // 429 and 5xx are worth one more try; anything else is not.
-        if (![429, 500, 502, 503, 504].includes(result.status)) break;
+        if (result.status === 429) {
+          sawQuota = true;
+          break;
+        }
+        if (![500, 502, 503, 504].includes(result.status)) break;
       } catch (error) {
         lastError = `${model} threw ${error?.message}`;
+        sawQuota = sawQuota || /quota|429/i.test(String(error?.message));
       }
-      await new Promise((resolve) => setTimeout(resolve, 700));
+      await new Promise((resolve) => setTimeout(resolve, 600));
     }
     if (data) break;
   }
 
   if (!data) {
     console.error('[chat] every model failed:', lastError);
-    return NextResponse.json({ reply: texts.error, handoff: true, code: 'upstream_error' }, { status: 502 });
+    // A quota or capacity refusal is not a fault in our code: say the assistant
+    // is busy, keep the WhatsApp hand-off, and let the widget retry once.
+    const busy = sawQuota || /\b(429|503)\b/.test(String(lastError));
+    return NextResponse.json(
+      { reply: busy ? texts.busy : texts.error, handoff: true, code: busy ? 'busy' : 'upstream_error' },
+      { status: busy ? 503 : 502 }
+    );
   }
 
   const reply = (data?.candidates?.[0]?.content?.parts || [])

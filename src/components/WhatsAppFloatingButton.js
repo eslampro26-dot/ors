@@ -63,7 +63,9 @@ export default function WhatsAppFloatingButton() {
       className="hide-print"
       style={{
         position: 'fixed',
-        bottom: '30px',
+        // The chat widget sets --orluxus-float-lift while the app-install card is
+        // on screen, so both buttons clear it instead of covering its close button.
+        bottom: 'calc(30px + var(--orluxus-float-lift, 0px))',
         right: '30px',
         zIndex: 99999,
         display: 'flex',

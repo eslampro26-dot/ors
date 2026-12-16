@@ -40,6 +40,30 @@ export default function AiChatWidget() {
     setMounted(true);
   }, []);
 
+  // The app-install card is fixed at the bottom of the screen (zIndex 45). While
+  // it is shown, lift both floating buttons above it so they never cover its
+  // close button, and drop back when it is dismissed.
+  useEffect(() => {
+    if (!mounted) return undefined;
+    const measure = () => {
+      const banner = document.querySelector('aside[aria-label]');
+      const rect = banner ? banner.getBoundingClientRect() : null;
+      const shown = rect && rect.height > 40 && rect.bottom > window.innerHeight - 320;
+      document.documentElement.style.setProperty(
+        '--orluxus-float-lift',
+        shown ? `${Math.round(rect.height + 16)}px` : '0px'
+      );
+    };
+    measure();
+    const interval = setInterval(measure, 1200);
+    window.addEventListener('resize', measure);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('resize', measure);
+      document.documentElement.style.setProperty('--orluxus-float-lift', '0px');
+    };
+  }, [mounted]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (event) => {
@@ -53,8 +77,20 @@ export default function AiChatWidget() {
     if (open && inputRef.current) inputRef.current.focus();
   }, [open]);
 
+  // Keep the newest bubble in view: the reply arrives after the first paint, so
+  // scroll on the next frame and once more after the text has reflowed.
   useEffect(() => {
-    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+    const toEnd = () => {
+      const el = listRef.current;
+      if (el) el.scrollTop = el.scrollHeight;
+    };
+    toEnd();
+    const frame = requestAnimationFrame(toEnd);
+    const timer = setTimeout(toEnd, 250);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   }, [messages, sending, notice]);
 
   // The admin panel and the agent dashboard never show visitor widgets.
@@ -75,13 +111,24 @@ export default function AiChatWidget() {
     setNotice('');
     setSending(true);
 
-    try {
+    const ask = async () => {
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ locale, messages: next }),
       });
       const data = await response.json().catch(() => ({}));
+      return { response, data };
+    };
+
+    try {
+      let { response, data } = await ask();
+      // One quiet retry when the assistant is busy or the model hiccups, so a
+      // momentary 503 does not become an error bubble in the conversation.
+      if (!response.ok && (response.status >= 500 || response.status === 429)) {
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        ({ response, data } = await ask());
+      }
       const reply = typeof data.reply === 'string' && data.reply.trim() ? data.reply : texts.error;
       setMessages((prev) => [...prev, { role: 'assistant', content: reply }]);
       setHandoff(Boolean(data.handoff));
@@ -123,12 +170,14 @@ export default function AiChatWidget() {
             position: 'fixed',
             // Sits above the two floating buttons so neither is covered while
             // the panel is open.
-            bottom: '178px',
+            bottom: 'calc(178px + var(--orluxus-float-lift, 0px))',
             right: isRtl ? 'auto' : '30px',
             left: isRtl ? '30px' : 'auto',
             width: '380px',
             maxWidth: 'calc(100vw - 32px)',
-            maxHeight: 'min(70vh, 560px)',
+            // Never taller than the space above the floating buttons, so the
+            // header and the newest reply both stay on screen.
+            maxHeight: 'min(70vh, 560px, calc(100vh - 194px - var(--orluxus-float-lift, 0px)))',
             display: 'flex',
             flexDirection: 'column',
             background: 'linear-gradient(180deg, #14110B 0%, #0D0B07 100%)',
@@ -177,6 +226,7 @@ export default function AiChatWidget() {
               flex: 1,
               minHeight: '180px',
               overflowY: 'auto',
+              overflowAnchor: 'none',
               padding: '14px',
               display: 'flex',
               flexDirection: 'column',
@@ -273,7 +323,7 @@ export default function AiChatWidget() {
         className="hide-print"
         style={{
           position: 'fixed',
-          bottom: '104px',
+          bottom: 'calc(104px + var(--orluxus-float-lift, 0px))',
           right: '30px',
           zIndex: 99999,
         }}
