@@ -106,19 +106,40 @@ export function descriptionBlocks(raw, options = {}) {
   const text = clean(raw).trim();
   if (!text) return [];
   let blocks;
-  if (/\n/.test(text)) {
+  // On the prose page the day markers are the strongest structure in the text,
+  // even when the record also carries line breaks: "Tag 1 - ..." belongs in a
+  // heading, not inline in the paragraph above it.
+  const dayBlocks = prose ? blocksFromDayMarkers(text) : null;
+  if (dayBlocks) {
+    blocks = dayBlocks;
+  } else if (/\n/.test(text)) {
     blocks = blocksFromLines(text);
   } else {
     blocks = blocksFromDayMarkers(text);
     if (!blocks) blocks = blocksFromSentences(text);
   }
   const prepared = blocks.map((block) => {
-    let { heading, body } = block;
-    const lines = body.split('\n').map((l) => l.trim()).filter(Boolean);
+    let { heading } = block;
+    let body = block.body;
     // In prose mode a leading label line is the block's heading, not body text.
-    if (prose && !heading && lines.length > 1 && LABEL_LINE.test(lines[0])) {
-      heading = lines.shift().replace(/:\s*$/, '');
+    if (prose && !heading) {
+      const label = body.match(/^([^\n]{2,72}:)\n/);
+      if (label) {
+        heading = label[1].replace(/:\s*$/, '');
+        body = body.slice(label[0].length);
+      }
     }
+    // A day marker's own title line belongs in the heading with it:
+    // "Tag 1" + "Die Pyramiden von Gizeh und Sakkara".
+    if (prose && heading) {
+      const title = body.match(/^([^\n]{1,90})\n/);
+      if (title && !/[.!?…]$/.test(title[1].trim())) {
+        const text = title[1].trim().replace(/^[–—\-:\s]+/, '');
+        if (text) heading = `${heading} – ${text}`;
+        body = body.slice(title[0].length);
+      }
+    }
+    const lines = body.split('\n').map((l) => l.trim()).filter(Boolean);
     // Numbered runs only count as a list on the prose page; the package page
     // keeps exactly the rendering it had (dashes and dots).
     const itemRe = prose ? ITEM : BULLET;
@@ -137,7 +158,14 @@ export function descriptionBlocks(raw, options = {}) {
     }
     const joined = lines.join(' ');
     if (!prose) return { heading, body: joined };
-    const paragraphs = splitProseParagraphs(joined);
+    // Blank lines the admin typed stay paragraph breaks; a single long paragraph
+    // inside one of those chunks is split at its own sentence boundaries.
+    const paragraphs = [];
+    for (const chunk of body.split(/\n\s*\n/)) {
+      const one = chunk.split('\n').map((l) => l.trim()).filter(Boolean).join(' ');
+      if (one) paragraphs.push(...splitProseParagraphs(one));
+    }
+    if (!paragraphs.length && joined) paragraphs.push(joined);
     return { heading, body: '', paragraphs, list: [] };
   });
   if (!prose) return prepared;

@@ -268,7 +268,7 @@ export default async function PackageDetailPage({ params, searchParams }) {
                 {name}
               </h1>
               {description ? (
-                <DescriptionBlocks text={description} />
+                <DescriptionBlocks text={description} prose />
               ) : null}
             </div>
           </div>
