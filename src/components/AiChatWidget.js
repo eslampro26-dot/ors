@@ -7,6 +7,12 @@ import { useSettings } from '@/hooks/useSettings';
 import { chatTexts } from '@/lib/chatTexts';
 
 const DEFAULT_WHATSAPP = '201038820019';
+
+// The model sometimes wraps words in ** or starts lines with "* ". The panel
+// shows plain text, so strip that rather than printing asterisks at a visitor.
+const plain = (text) => String(text)
+  .replace(/\*\*(.+?)\*\*/g, '$1')
+  .replace(/^\s*[*\-]\s+/gm, '• ');
 const MAX_USER_MESSAGES = 12;
 
 export default function AiChatWidget() {
@@ -93,8 +99,11 @@ export default function AiChatWidget() {
     maxWidth: '86%',
     padding: '10px 13px',
     borderRadius: role === 'user' ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
-    background: role === 'user' ? 'var(--gold-500, #C59B27)' : 'rgba(255,255,255,0.07)',
-    color: role === 'user' ? '#12100A' : 'var(--text-primary, #F5F1E6)',
+    // The panel is dark, so the assistant text is a fixed light tone rather than
+    // the page's --text-primary (which is dark on this light theme and made the
+    // replies unreadable). #F5F1E6 on #1D1A12 is about 13:1.
+    background: role === 'user' ? 'var(--gold-500, #C59B27)' : 'rgba(255,255,255,0.10)',
+    color: role === 'user' ? '#12100A' : '#F5F1E6',
     fontSize: '14px',
     lineHeight: 1.55,
     whiteSpace: 'pre-wrap',
@@ -176,7 +185,7 @@ export default function AiChatWidget() {
           >
             <div style={bubble('assistant')}>{texts.greeting}</div>
             {messages.map((message, index) => (
-              <div key={index} style={bubble(message.role)}>{message.content}</div>
+              <div key={index} style={bubble(message.role)}>{message.role === 'assistant' ? plain(message.content) : message.content}</div>
             ))}
             {sending && (
               <div style={{ ...bubble('assistant'), opacity: 0.7 }}>…</div>
@@ -230,7 +239,7 @@ export default function AiChatWidget() {
                 background: 'rgba(255,255,255,0.06)',
                 border: '1px solid rgba(212,175,55,0.3)',
                 borderRadius: '10px',
-                color: 'var(--text-primary, #F5F1E6)',
+                color: '#F5F1E6',
                 padding: '10px 12px',
                 fontSize: '14px',
                 outline: 'none',
