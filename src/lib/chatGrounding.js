@@ -1,3 +1,5 @@
+import { tripPath } from './trip-url.js';
+
 // Grounding for the site's AI chat: the only facts the assistant is allowed to
 // answer from. Built from the same public data the pages render (trips,
 // packages, public settings) plus the About/policy summaries, and kept small on
@@ -136,4 +138,81 @@ export function buildGrounding({ locale, trips = [], packages = [], settings = {
   lines.push('WHAT IS NOT HERE: availability for a specific date, live discounts, promo codes, payment or refund cases, customer or booking data, and the full text of the cancellation and terms contracts. Those are handled by the team on WhatsApp, or by the trip page itself.');
 
   return { text: lines.join('\n'), localeName: LOCALE_NAME[locale] || 'English' };
+}
+
+// ── Anti-fabrication guard ────────────────────────────────────────────────
+// The assistant must never state a price that is not in the catalogue. This
+// pulls every money figure out of a reply and checks it against the grounding
+// text it was given, so an invented number can be caught before it is shown.
+const MONEY = /(?:€\s*(\d[\d.,]*))|(?:(\d[\d.,]*)\s*(?:€|EUR|euro|euros|يورو|جنيه|EGP|USD|\$))/gi;
+
+function normaliseNumber(raw) {
+  const cleaned = String(raw || '').replace(/[\s.,](?=\d{3}\b)/g, '').replace(/,/g, '.');
+  const value = Number(cleaned);
+  return Number.isFinite(value) ? String(value) : cleaned;
+}
+
+export function moneyFigures(text) {
+  const found = new Set();
+  const source = String(text || '');
+  let match;
+  MONEY.lastIndex = 0;
+  while ((match = MONEY.exec(source)) !== null) {
+    const raw = match[1] || match[2];
+    if (raw) found.add(normaliseNumber(raw));
+  }
+  return [...found];
+}
+
+// Returns the figures the reply states that the grounding never contained.
+export function inventedPrices(reply, grounding) {
+  const allowed = new Set(moneyFigures(grounding));
+  const allowedPlain = new Set((String(grounding || '').match(/\d[\d.,]*/g) || []).map(normaliseNumber));
+  return moneyFigures(reply).filter((figure) => !allowed.has(figure) && !allowedPlain.has(figure));
+}
+
+// ── Where to send the visitor next ────────────────────────────────────────
+// Built from the catalogue itself, not from the model: a link the assistant
+// offers always exists on the site.
+export function suggestLinks({ question = '', trips = [], packages = [] } = {}) {
+  const words = String(question || '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter((word) => word.length > 3);
+
+  const scored = [];
+  for (const trip of trips || []) {
+    if (!trip || trip.deleted) continue;
+    const city = String(trip.slug || trip.citySlug || '');
+    const category = String(trip.category || trip.catId || '');
+    const title = String(trip.titleEn || trip.title || '');
+    if (!city || !category || !title) continue;
+    const haystack = `${title} ${city} ${category}`.toLowerCase();
+    const score = words.reduce((total, word) => (haystack.includes(word) ? total + 1 : total), 0);
+    if (score > 0) {
+      scored.push({ label: title.trim(), href: tripPath(trip), score });
+    }
+  }
+
+  for (const pkg of packages || []) {
+    if (!pkg || pkg.deleted || pkg.seededFromTrip) continue;
+    const id = String(pkg.pkgId || pkg.id || '');
+    if (!id) continue;
+    const label = String(pkg.titleEn || pkg.title || id).trim();
+    const haystack = `${label} ${id}`.toLowerCase();
+    const score = words.reduce((total, word) => (haystack.includes(word) ? total + 1 : total), 0);
+    if (score > 0) scored.push({ label, href: `/packages/${id}`, score });
+  }
+
+  const seen = new Set();
+  return scored
+    .sort((a, b) => b.score - a.score)
+    .filter((item) => {
+      if (seen.has(item.href)) return false;
+      seen.add(item.href);
+      return true;
+    })
+    .slice(0, 2)
+    .map(({ label, href }) => ({ label, href }));
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGrounding } from '../src/lib/chatGrounding.js';
+import { buildGrounding, inventedPrices, suggestLinks } from '../src/lib/chatGrounding.js';
 
 const trip = {
   id: 'custom_1',
@@ -64,4 +64,36 @@ test('grounding never carries internal or secret fields', () => {
 test('grounding says plainly what it does not cover', () => {
   assert.match(text, /WHAT IS NOT HERE/);
   assert.match(text, /availability for a specific date/);
+});
+
+// ── Anti-fabrication and page links ──────────────────────────────────────
+test('a price the catalogue does not contain is caught', () => {
+  const grounding = 'Trip: Dolphin Experience. Price 46 EUR. Child 23 EUR.';
+  assert.deepEqual(inventedPrices('The price is 46 EUR and the child is 23 EUR.', grounding), []);
+  assert.deepEqual(inventedPrices('The price is 99 EUR.', grounding), ['99']);
+  assert.deepEqual(inventedPrices('VIP is €120, child 23 EUR.', grounding), ['120']);
+});
+
+test('a reply with no figures passes the guard', () => {
+  assert.deepEqual(inventedPrices('The trip page shows the current price.', 'Price 46 EUR.'), []);
+});
+
+test('links come from the catalogue and point at real pages', () => {
+  const links = suggestLinks({
+    question: 'how much is the dolphin snorkeling trip in hurghada',
+    trips: [{ id: 'custom_1', slug: 'hurghada', category: 'sea-trips', titleEn: 'Dolphin Experience & Snorkeling' }],
+    packages: [],
+  });
+  assert.equal(links.length, 1);
+  assert.equal(links[0].label, 'Dolphin Experience & Snorkeling');
+  assert.equal(links[0].href, '/city/hurghada/sea-trips/dolphin-experience-snorkeling-ustom1');
+});
+
+test('an unrelated question gets no invented links', () => {
+  const links = suggestLinks({
+    question: 'do you accept visa',
+    trips: [{ id: 'x1', slug: 'hurghada', category: 'sea-trips', titleEn: 'Dolphin Experience' }],
+    packages: [],
+  });
+  assert.deepEqual(links, []);
 });

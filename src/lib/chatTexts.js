@@ -17,6 +17,7 @@ export const CHAT_TEXTS = {
     busy: 'المساعد مشغول جداً الآن. حاول بعد لحظة، أو تواصل معنا على واتساب.',
     error: 'حدث خطأ من جانبنا. حاول مرة أخرى، أو تواصل معنا على واتساب.',
     disclaimer: 'الإجابات من محتوى هذا الموقع فقط.',
+    noFigure: 'لا أحب أن أذكر رقماً لا أستطيع التأكد منه. صفحة الرحلة تعرض السعر بالتفصيل، وفريقنا على واتساب يؤكده لك.',
   },
   en: {
     title: 'ORLUXUS Assistant',
@@ -32,6 +33,7 @@ export const CHAT_TEXTS = {
     busy: 'The assistant is very busy right now. Please try again in a moment, or reach us on WhatsApp.',
     error: 'Something went wrong on our side. Please try again, or reach us on WhatsApp.',
     disclaimer: 'Answers come from this site only.',
+    noFigure: 'I would rather not quote a figure I cannot verify. The trip page shows the exact price, and our team on WhatsApp can confirm it for your date.',
   },
   fr: {
     title: 'Assistant ORLUXUS',
@@ -155,6 +157,8 @@ export const CHAT_TEXTS = {
   },
 };
 
+// A locale that has not been given a newer key yet falls back to English for
+// that key instead of rendering an empty label.
 export function chatTexts(locale) {
-  return CHAT_TEXTS[locale] || CHAT_TEXTS.en;
+  return { ...CHAT_TEXTS.en, ...(CHAT_TEXTS[locale] || {}) };
 }
