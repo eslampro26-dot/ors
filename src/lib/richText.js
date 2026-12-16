@@ -10,7 +10,7 @@
 
 import { descriptionBlocks } from './descriptionBlocks';
 
-const BLOCK_TAGS = new Set(['p', 'h2', 'h3', 'h4', 'ul', 'ol', 'blockquote']);
+const BLOCK_TAGS = new Set(['p', 'h2', 'h3', 'h4', 'ul', 'ol', 'blockquote', 'hr']);
 const INLINE_TAGS = new Set(['strong', 'em', 'a', 'br']);
 // Tags whose content is never kept, not even as text.
 const DROP_WITH_CONTENT = new Set(['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template', 'noscript']);
@@ -133,6 +133,7 @@ function parseHtml(html) {
     }
 
     if (tag === 'br') { push({ tag: 'br', children: [] }); continue; }
+    if (tag === 'hr') { push({ tag: 'hr', children: [] }); continue; }
     if (!BLOCK_TAGS.has(tag) && !INLINE_TAGS.has(tag)) continue; // unknown: keep the text inside it
 
     const attrs = parseAttributes(attrSource);
@@ -170,6 +171,7 @@ function normalizeBlocks(nodes) {
       continue;
     }
     flushInline();
+    if (node.tag === 'hr') { out.push({ tag: 'hr', attrs: {}, children: [] }); continue; }
     if (node.tag === 'ul' || node.tag === 'ol') {
       const items = [];
       for (const child of node.children || []) {
@@ -230,6 +232,7 @@ function treeToHtml(nodes) {
   return (nodes || []).map((node) => {
     if (node.text !== undefined) return escapeText(node.text);
     if (node.tag === 'br') return '<br>';
+    if (node.tag === 'hr') return '<hr>';
     const attrs = node.attrs || {};
     let open = `<${node.tag}`;
     if (node.tag === 'a') {
@@ -248,6 +251,7 @@ function blocksFromPlainText(text) {
   const blocks = descriptionBlocks(text, { prose: true });
   const tree = [];
   for (const block of blocks) {
+    if (block.rule) { tree.push({ tag: 'hr', attrs: {}, children: [] }); continue; }
     if (block.heading) tree.push({ tag: 'h3', attrs: {}, children: [{ text: block.heading }] });
     for (const paragraph of block.paragraphs || []) {
       if (paragraph.trim()) tree.push({ tag: 'p', attrs: {}, children: [{ text: paragraph }] });
@@ -264,6 +268,35 @@ function blocksFromPlainText(text) {
   return tree;
 }
 
+const blockText = (node) => (node.children || []).map((c) => (c.text !== undefined ? c.text : blockText(c))).join('');
+
+// Markup written in the editor can carry a label as a plain paragraph
+// ("Was Sie mitbringen sollten:" over a list). It becomes the same heading the
+// plain-text path produces, so both formats read alike.
+function promoteLabels(blocks) {
+  const out = [];
+  for (let i = 0; i < blocks.length; i += 1) {
+    const block = blocks[i];
+    const next = blocks[i + 1];
+    if (block.tag !== 'p') { out.push(block); continue; }
+    const text = blockText(block).trim();
+    const short = text.length > 0 && text.length <= 80 && !/[.…]$/.test(text);
+    const endsWithColon = /:$/.test(text);
+    const introducesList = Boolean(next) && (next.tag === 'ul' || next.tag === 'ol');
+    if (!short || !(endsWithColon || introducesList)) { out.push(block); continue; }
+    // Drop the trailing colon from the heading's last text node.
+    const children = block.children.map((node) => ({ ...node }));
+    for (let j = children.length - 1; j >= 0; j -= 1) {
+      if (children[j].text !== undefined) {
+        children[j] = { text: children[j].text.replace(/\s*:\s*$/, '') };
+        break;
+      }
+    }
+    out.push({ tag: 'h3', attrs: {}, children });
+  }
+  return out;
+}
+
 export function looksLikeHtml(value) {
   return HTML_HINT.test(String(value || ''));
 }
@@ -274,7 +307,7 @@ export function contentToBlocks(content) {
   if (!raw.trim()) return [];
   // A value that carries markup is read as markup, even when that leaves no
   // blocks: falling back to plain text would print the tags themselves.
-  if (looksLikeHtml(raw)) return normalizeBlocks(parseHtml(raw));
+  if (looksLikeHtml(raw)) return promoteLabels(normalizeBlocks(parseHtml(raw)));
   return blocksFromPlainText(raw);
 }
 

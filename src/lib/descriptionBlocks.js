@@ -24,6 +24,22 @@ const LABEL_LINE = /^[^.!?…]{2,72}:$/;
 // above a list would otherwise swallow that list's first item.
 const DAY_HEADING = /^(?:(?:Day|Tag|Jour|Día|Dia|Giorno|Gün|День|اليوم)\s*\d+|第\s*\d+\s*天|\d+\s*日目)\s*$/i;
 
+// A line the admin typed as a section label: short, no sentence punctuation of
+// its own, closed with a colon ("Im Lieferumfang enthalten:", "Leistungen:").
+const SECTION_LABEL = /^[^.!?…]{2,72}:$/;
+
+// A short standalone line that introduces what comes next even without a colon
+// ("Was ist im Lieferumfang enthalten?" over a list, "Was nicht enthalten ist").
+// It must not be a sentence: no full stop, and short enough to read as a label.
+const LEAD_IN = /^[^.!?…]{2,72}[?:]?$/;
+
+// A label sitting at the end of a paragraph, where the admin typed it inline:
+// "... Basar. Im Lieferumfang enthalten: - Alle Transfers ...".
+const INLINE_LABEL = /(^|[.!?…]\s+)([^.!?…:\n]{2,72}:)\s*(?=\n|[-•*]\s|\d+[.)]\s|$)/;
+
+// A line of only dashes or underscores is a divider the admin typed, not words.
+const RULE_LINE = /^\s*[-_–—]{3,}\s*$/;
+
 const clean = (value) => String(value == null ? '' : value).replace(/\r\n?/g, '\n');
 
 function blocksFromLines(text) {
@@ -116,13 +132,51 @@ export function descriptionBlocks(raw, options = {}) {
   // heading, not inline in the paragraph above it.
   const dayBlocks = prose ? blocksFromDayMarkers(text) : null;
   if (dayBlocks) {
-    blocks = dayBlocks;
+    // The last day's chunk runs to the end of the text, so the sections after
+    // the itinerary (what is included, what is not) live inside it. Split every
+    // day body on the blank lines the admin typed, so those sections come back
+    // out as their own blocks instead of trailing the last day.
+    blocks = dayBlocks.flatMap((block) => {
+      if (!block.body) return [block];
+      const chunks = block.body.split(/\n\s*\n/).map((c) => c.trim()).filter(Boolean);
+      if (chunks.length <= 1) return [block];
+      let heading = block.heading;
+      let first = chunks[0];
+      // "Tag 6 – Luxors antike Wunder …" on the marker's own line: the title
+      // belongs in the heading, not in a paragraph of its own.
+      if (heading && DAY_HEADING.test(heading) && chunks.length > 1
+        && first.length <= 90 && !/[.!?…]$/.test(first)) {
+        heading = `${heading} – ${first.replace(/^[–—\-:\s]+/, '')}`;
+        first = '';
+      }
+      return [
+        ...(first ? [{ heading, body: first }] : [{ heading, body: '' }]),
+        ...chunks.slice(1).map((c) => ({ heading: '', body: c })),
+      ];
+    });
   } else if (/\n/.test(text)) {
     blocks = blocksFromLines(text);
   } else {
     blocks = blocksFromDayMarkers(text);
     if (!blocks) blocks = blocksFromSentences(text);
   }
+  // A paragraph that carries an inline label is split there: the text before it
+  // stays a paragraph, the label becomes a heading and the rest goes under it.
+  if (prose) {
+    blocks = blocks.flatMap((block) => {
+      if (block.heading || !block.body) return [block];
+      const match = block.body.match(INLINE_LABEL);
+      if (!match) return [block];
+      const before = block.body.slice(0, match.index + match[1].length).trim();
+      const label = match[2].trim();
+      const rest = block.body.slice(match.index + match[0].length).trim();
+      const out = [];
+      if (before) out.push({ heading: '', body: before });
+      out.push({ heading: label.replace(/\s*:$/, ''), body: rest });
+      return out;
+    });
+  }
+
   const prepared = blocks.map((block) => {
     let { heading } = block;
     let body = block.body;
@@ -145,6 +199,14 @@ export function descriptionBlocks(raw, options = {}) {
       }
     }
     const lines = body.split('\n').map((l) => l.trim()).filter(Boolean);
+    // A block that is just a short label line is that section's heading, whether
+    // or not a list follows it.
+    if (prose && !heading && lines.length === 1 && SECTION_LABEL.test(lines[0])) {
+      return { heading: lines[0].replace(/\s*:$/, ''), body: '', paragraphs: [], list: [] };
+    }
+    if (prose && !heading && lines.length && lines.every((l) => RULE_LINE.test(l))) {
+      return { heading: '', body: '', rule: true, paragraphs: [], list: [] };
+    }
     // Numbered runs only count as a list on the prose page; the package page
     // keeps exactly the rendering it had (dashes and dots).
     const itemRe = prose ? ITEM : BULLET;
@@ -156,7 +218,7 @@ export function descriptionBlocks(raw, options = {}) {
       const intro = lines.filter((l) => !itemRe.test(l)).join(' ');
       // On the prose page a short line that introduces a list ("Im Lieferumfang
       // enthalten") reads as that list's heading rather than a paragraph.
-      if (prose && !heading && intro && intro.length <= 64 && !/[.!?…]$/.test(intro)) {
+      if (prose && !heading && intro && intro.length <= 72 && LEAD_IN.test(intro) && !/[.…]$/.test(intro)) {
         return { heading: intro.replace(/:\s*$/, ''), body: '', list: items.map((l) => l.replace(itemRe, '')) };
       }
       return { heading, body: intro, list: items.map((l) => l.replace(itemRe, '')) };
@@ -184,8 +246,9 @@ export function descriptionBlocks(raw, options = {}) {
       && !prev.heading
       && !(prev.list || []).length
       && (prev.paragraphs || []).length === 1
-      && prev.paragraphs[0].length <= 64
-      && !/[.!?…]$/.test(prev.paragraphs[0]);
+      && prev.paragraphs[0].length <= 72
+      && LEAD_IN.test(prev.paragraphs[0])
+      && !/[.…]$/.test(prev.paragraphs[0]);
     const blockIsBareList = (block.list || []).length > 0
       && !block.heading
       && !block.body

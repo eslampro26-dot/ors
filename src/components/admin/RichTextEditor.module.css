@@ -1,0 +1,56 @@
+/* The editor shows the same shapes the page renders, so what the admin sees is
+   what the visitor gets. */
+.editor :global(p) {
+  margin: 0 0 0.65rem;
+}
+
+.editor :global(p:last-child) {
+  margin-bottom: 0;
+}
+
+.editor :global(h2),
+.editor :global(h3),
+.editor :global(h4) {
+  font-family: var(--font-title);
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #ffffff;
+  margin: 1rem 0 0.4rem;
+}
+
+.editor :global(h2:first-child),
+.editor :global(h3:first-child),
+.editor :global(h4:first-child) {
+  margin-top: 0;
+}
+
+.editor :global(ul),
+.editor :global(ol) {
+  margin: 0.3rem 0 0.65rem;
+  padding-left: 1.3rem;
+}
+
+.editor :global(ul) {
+  list-style: disc;
+}
+
+.editor :global(ol) {
+  list-style: decimal;
+}
+
+.editor :global(li) {
+  margin-bottom: 0.3rem;
+}
+
+.editor :global(a) {
+  color: var(--gold-400);
+  text-decoration: underline;
+}
+
+.editor :global(hr) {
+  border: 0;
+  height: 1px;
+  margin: 1rem 0;
+  background: rgba(201, 162, 39, 0.35);
+}

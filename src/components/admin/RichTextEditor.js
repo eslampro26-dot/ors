@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { contentToHtml, sanitizeHtml, plainTextToHtml } from '@/lib/richText';
+import styles from './RichTextEditor.module.css';
 
 /**
  * The description editor: headings, paragraphs, bulleted and numbered lists,
@@ -131,6 +132,7 @@ export default function RichTextEditor({
         <div
           ref={ref}
           id={name}
+          className={styles.editor}
           contentEditable
           suppressContentEditableWarning
           role="textbox"
