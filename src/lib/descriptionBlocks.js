@@ -19,6 +19,11 @@ const ITEM = /^\s*(?:[-•*]|\d+[.)]|\(\d+\))\s+/;
 // the admin typed ("Im Lieferumfang enthalten:", "Was Sie mitbringen sollten:").
 const LABEL_LINE = /^[^.!?…]{2,72}:$/;
 
+// A heading that is a day marker ("Tag 1", "День 2", "第 1 天") takes the short
+// title line under it into the heading. Any other heading does not: a label line
+// above a list would otherwise swallow that list's first item.
+const DAY_HEADING = /^(?:(?:Day|Tag|Jour|Día|Dia|Giorno|Gün|День|اليوم)\s*\d+|第\s*\d+\s*天|\d+\s*日目)\s*$/i;
+
 const clean = (value) => String(value == null ? '' : value).replace(/\r\n?/g, '\n');
 
 function blocksFromLines(text) {
@@ -131,7 +136,7 @@ export function descriptionBlocks(raw, options = {}) {
     }
     // A day marker's own title line belongs in the heading with it:
     // "Tag 1" + "Die Pyramiden von Gizeh und Sakkara".
-    if (prose && heading) {
+    if (prose && heading && DAY_HEADING.test(heading)) {
       const title = body.match(/^([^\n]{1,90})\n/);
       if (title && !/[.!?…]$/.test(title[1].trim())) {
         const text = title[1].trim().replace(/^[–—\-:\s]+/, '');

@@ -6,6 +6,7 @@ import { getTripsForAdmin as getTrips, getTripForAdmin, getPackageForAdmin, addT
 import { useSettings } from '@/hooks/useSettings';
 import { resolvedPackagePrice, packagePriceSource } from '@/lib/rooms';
 import TranslationPanel from './TranslationPanel';
+import RichTextEditor from '@/components/admin/RichTextEditor';
 import HotelPricingPanel from './HotelPricingPanel';
 import { validatePeriod, validatePromotion, validateStopSale } from '@/lib/hotelPricing';
 import { arabicPricingError } from './hotelPricingText';
@@ -1793,14 +1794,12 @@ export default function AdminServices() {
                 <>
                   <div className={styles.formGroup}>
                     <label>Detailed trip description in English (shown to customers, translated into the other languages when you save)</label>
-                    <textarea
+                    <RichTextEditor
                       name="tripDescriptionEn"
                       value={formData.tripDescriptionEn}
-                      onChange={handleInputChange}
-                      placeholder="Write a comprehensive description of the trip: what the program includes, main landmarks, features..."
-                      className={styles.input}
-                      rows="8"
-                      style={{ resize: 'vertical' }}
+                      onChange={(html) => setFormData(prev => ({ ...prev, tripDescriptionEn: html }))}
+                      placeholder="Write a comprehensive description of the trip: what the program includes, main landmarks, features... Or paste the text you already have."
+                      minHeight={220}
                     />
                   </div>
                   <TranslationPanel
@@ -2681,14 +2680,13 @@ export default function AdminServices() {
                   {/* Description */}
                   <div className={styles.formGroup}>
                     <label>Description in English (translated into the other languages when you save)</label>
-                    <textarea
+                    <RichTextEditor
                       name="descriptionEn"
                       value={formData.descriptionEn}
-                      onChange={handleInputChange}
+                      onChange={(html) => setFormData(prev => ({ ...prev, descriptionEn: html }))}
                       placeholder="Example: 5-star hotel accommodation + round-trip flights + airport transfer"
-                      className={styles.input}
-                      rows="6"
-                    ></textarea>
+                      minHeight={180}
+                    />
                   </div>
 
                   {modalType === 'package' && (
