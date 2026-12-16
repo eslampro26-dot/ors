@@ -44,6 +44,9 @@ const field = {
 };
 const smallLabel = { fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '3px' };
 const head = { color: 'var(--gold-400)', margin: '0 0 0.6rem', fontSize: '0.95rem', fontWeight: 800 };
+// A saved row lays its controls out in equal columns that never fall below a
+// readable width: when the window is narrow the columns wrap instead of squeezing
+// a rate into a 20px box.
 const rowStyle = {
   display: 'grid',
   gap: '6px',
@@ -341,7 +344,7 @@ export default function HotelPricingPanel({ formData, setFormData }) {
                   لا توجد فترات. كل ليلة تأخذ سعر الغرفة الافتراضي حتى تضيف فترة.
                 </p>
               ) : periods.map((period) => (
-                <div key={period.id} style={{ ...rowStyle, gridTemplateColumns: '1.1fr 1fr 1fr 0.8fr 0.8fr 0.8fr auto' }}>
+                <div key={period.id} style={{ ...rowStyle, gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))' }}>
                   <span style={{ fontWeight: 700 }}>{roomName(rooms.find((r) => String(r.id) === String(period.roomId)))}</span>
                   <input type="date" value={period.from || ''} onChange={(e) => setPeriod(period.id, { from: e.target.value })} style={field} />
                   <input type="date" value={period.to || ''} onChange={(e) => setPeriod(period.id, { to: e.target.value })} style={field} />
@@ -395,7 +398,7 @@ export default function HotelPricingPanel({ formData, setFormData }) {
           {stopSales.length === 0 ? (
             <p style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)', margin: 0 }}>لا يوجد إيقاف بيع. كل التواريخ معروضة للحجز.</p>
           ) : stopSales.map((sale) => (
-            <div key={sale.id} style={{ ...rowStyle, gridTemplateColumns: '1fr 1fr 1fr 1.2fr auto auto' }}>
+            <div key={sale.id} style={{ ...rowStyle, gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))' }}>
               <span style={{ fontWeight: 700 }}>{sale.scope === 'room' ? roomName(rooms.find((r) => String(r.id) === String(sale.roomId))) : 'الفندق كله'}</span>
               <input type="date" value={sale.from || ''} onChange={(e) => setSale(sale.id, { from: e.target.value })} style={field} />
               <input type="date" value={sale.to || ''} onChange={(e) => setSale(sale.id, { to: e.target.value })} style={field} />
@@ -490,7 +493,7 @@ export default function HotelPricingPanel({ formData, setFormData }) {
           {promotions.length === 0 ? (
             <p style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)', margin: 0 }}>لا توجد عروض. العميل يدفع سعر الفترة كما هو.</p>
           ) : promotions.map((promo) => (
-            <div key={promo.id} style={{ ...rowStyle, gridTemplateColumns: '1.3fr 0.8fr 0.7fr 1.2fr auto auto auto' }}>
+            <div key={promo.id} style={{ ...rowStyle, gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))' }}>
               <span style={{ fontWeight: 700 }}>
                 {promo.name || 'عرض'}
                 <span style={{ fontWeight: 400, color: 'var(--text-tertiary)' }}>

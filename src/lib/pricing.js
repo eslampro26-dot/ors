@@ -17,6 +17,7 @@
 // amount asked for at checkout cannot drift apart.
 
 import { roomRates } from './rooms.js';
+import { lowestNightlyPrice } from './hotelPricing.js';
 
 const positive = (value) => {
   const n = Number(value);
@@ -73,10 +74,17 @@ export function bookableOptions({ tiers, record } = {}) {
 
   if (!options.length && record) {
     // Priced by its room categories: each occupancy is its own nightly option.
+    //
+    // The number is the cheapest night that room can actually be sold at, priced
+    // by lib/hotelPricing: its pricing periods and its offers included. A card
+    // that advertised the stored single rate while the checkout charged a
+    // period's rate would be a promise the booking would not keep.
     for (const room of Array.isArray(record.hotelRooms) ? record.hotelRooms : []) {
       const seen = new Set();
       for (const [occupancy, field] of Object.entries(OCCUPANCY_FIELDS)) {
-        const price = positive(room?.[field]);
+        const stored = positive(room?.[field]);
+        if (!stored) continue;
+        const price = positive(lowestNightlyPrice({ record, roomId: room.id, occupancy })) || stored;
         if (!price || seen.has(price)) continue;
         seen.add(price);
         options.push({
