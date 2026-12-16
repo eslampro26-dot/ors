@@ -11,13 +11,22 @@ import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
-// Model choice: the flash tier is the right price/quality fit for a support
-// chat. gemini-3.8-flash was the first pick but it is intermittently
-// unavailable (503 / hangs), so the route tries the configured model first and
-// then falls back inside the same price family rather than failing the visitor.
-const MODELS = [
-  process.env.GEMINI_MODEL || 'gemini-3.6-flash',
-  process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite',
+// Model choice, measured against this key on 16 December 2026:
+//   gemini-3.8-flash and gemini-3.7-flash hang with no response.
+//   gemini-3.6-flash answers 429 quota exceeded on this key.
+//   gemini-3.5-flash-lite answers, but rejects thinkingConfig with 400
+//   INVALID_ARGUMENT, so it must be asked without it.
+// Each entry therefore carries its own config. The model that actually answers
+// is tried first: a support chat that replies beats a better model that refuses.
+const MODEL_CHAIN = [
+  {
+    name: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+    thinking: false,
+  },
+  {
+    name: process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.6-flash',
+    thinking: true,
+  },
 ];
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -137,28 +146,24 @@ export async function POST(request) {
     parts: [{ text: m.content }],
   }));
 
+  // generationConfig is built per model in callModel: the lite model rejects
+  // thinkingConfig, and without it the 350-token budget would be spent on
+  // internal reasoning, so the choice cannot be global.
   const payload = {
     systemInstruction: { parts: [{ text: systemInstruction({ grounding, localeName, settings }) }] },
     contents,
-    generationConfig: {
-      temperature: 0.4,
-      maxOutputTokens: MAX_OUTPUT_TOKENS,
-      // Without this the model spends the 350-token budget on internal
-      // reasoning and can return an empty answer.
-      thinkingConfig: { thinkingBudget: 0 },
-    },
   };
 
   // A visitor should never wait on a slow model: each attempt gets 15 seconds
   // and the whole call gives up after 30, then the widget offers WhatsApp.
   const callModel = async (model, options = {}) => {
-    // Not every model in the family accepts the same generationConfig: an older
-    // lite model rejects thinkingConfig with 400 INVALID_ARGUMENT, so the retry
+    // Not every model in the family accepts the same generationConfig: the lite
+    // model rejects thinkingConfig with 400 INVALID_ARGUMENT, so the retry
     // drops it instead of failing the visitor.
-    const body = options.plainConfig
-      ? { ...payload, generationConfig: { temperature: 0.4, maxOutputTokens: MAX_OUTPUT_TOKENS } }
-      : payload;
-    const response = await fetch(`${API_BASE}/${model}:generateContent`, {
+    const generationConfig = { temperature: 0.4, maxOutputTokens: MAX_OUTPUT_TOKENS };
+    if (model.thinking && !options.plainConfig) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    const body = { ...payload, generationConfig };
+    const response = await fetch(`${API_BASE}/${model.name}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify(body),
@@ -181,7 +186,7 @@ export async function POST(request) {
   let data = null;
   let lastError = null;
   let sawQuota = false;
-  for (const model of MODELS) {
+  for (const model of MODEL_CHAIN) {
     if (Date.now() > deadline) break;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       if (Date.now() > deadline) break;
@@ -198,14 +203,14 @@ export async function POST(request) {
             break;
           }
         }
-        lastError = `${model} ${result.status} ${result.detail}`;
+        lastError = `${model.name} ${result.status} ${result.detail}`;
         if (result.status === 429) {
           sawQuota = true;
           break;
         }
         if (![500, 502, 503, 504].includes(result.status)) break;
       } catch (error) {
-        lastError = `${model} threw ${error?.message}`;
+        lastError = `${model.name} threw ${error?.message}`;
         sawQuota = sawQuota || /quota|429/i.test(String(error?.message));
       }
       await new Promise((resolve) => setTimeout(resolve, 600));
