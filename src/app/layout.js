@@ -11,6 +11,7 @@ import { LanguageProvider } from "@/context/LanguageContext";
 import { CurrencyProvider } from "@/context/CurrencyContext";
 import { getServerCurrency } from "@/lib/serverRates";
 import WhatsAppFloatingButton from "@/components/WhatsAppFloatingButton";
+import AiChatWidget from "@/components/AiChatWidget";
 import GlobalBackground from "@/components/GlobalBackground";
 
 import InstallAppBanner from "@/components/InstallAppBanner";
@@ -124,6 +125,7 @@ export default async function RootLayout({ children, params }) {
               {children}
             </ErrorBoundary>
             <WhatsAppFloatingButton />
+            <AiChatWidget />
             <InstallAppBanner />
             <ToastProvider />
             <MainFooter />
