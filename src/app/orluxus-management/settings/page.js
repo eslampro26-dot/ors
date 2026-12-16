@@ -1868,32 +1868,24 @@ export default function AdminSettings() {
             
             <div style={{ padding: '0.8rem', background: 'rgba(255,255,255,0.01)', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.03)' }}>
               <span style={{ display: 'block', color: 'var(--gold-400)', fontSize: '0.85rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>Vision</span>
-              <label style={{ display: 'block', marginBottom: '0.2rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>In Arabic 🇸🇦</label>
-              <RichTextEditor name="vision" value={vision} onChange={setVision} minHeight={120} dir="rtl" />
               <label style={{ display: 'block', marginBottom: '0.2rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>In English 🇬🇧</label>
               <RichTextEditor name="visionEn" value={visionEn} onChange={setVisionEn} minHeight={120} />
             </div>
 
             <div style={{ padding: '0.8rem', background: 'rgba(255,255,255,0.01)', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.03)' }}>
               <span style={{ display: 'block', color: 'var(--gold-400)', fontSize: '0.85rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>Goals</span>
-              <label style={{ display: 'block', marginBottom: '0.2rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>In Arabic 🇸🇦</label>
-              <RichTextEditor name="goals" value={goals} onChange={setGoals} minHeight={120} dir="rtl" />
               <label style={{ display: 'block', marginBottom: '0.2rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>In English 🇬🇧</label>
               <RichTextEditor name="goalsEn" value={goalsEn} onChange={setGoalsEn} minHeight={120} />
             </div>
 
             <div style={{ padding: '0.8rem', background: 'rgba(255,255,255,0.01)', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.03)' }}>
               <span style={{ display: 'block', color: 'var(--gold-400)', fontSize: '0.85rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>Sustainability</span>
-              <label style={{ display: 'block', marginBottom: '0.2rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>In Arabic 🇸🇦</label>
-              <RichTextEditor name="sustainability" value={sustainability} onChange={setSustainability} minHeight={120} dir="rtl" />
               <label style={{ display: 'block', marginBottom: '0.2rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>In English 🇬🇧</label>
               <RichTextEditor name="sustainabilityEn" value={sustainabilityEn} onChange={setSustainabilityEn} minHeight={120} />
             </div>
 
             <div style={{ padding: '0.8rem', background: 'rgba(255,255,255,0.01)', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.03)' }}>
               <span style={{ display: 'block', color: 'var(--gold-400)', fontSize: '0.85rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>Staff</span>
-              <label style={{ display: 'block', marginBottom: '0.2rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>In Arabic 🇸🇦</label>
-              <RichTextEditor name="staff" value={staff} onChange={setStaff} minHeight={120} dir="rtl" />
               <label style={{ display: 'block', marginBottom: '0.2rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>In English 🇬🇧</label>
               <RichTextEditor name="staffEn" value={staffEn} onChange={setStaffEn} minHeight={120} />
             </div>
@@ -1905,24 +1897,18 @@ export default function AdminSettings() {
 
             <div style={{ padding: '0.8rem', background: 'rgba(255,255,255,0.01)', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.03)' }}>
               <span style={{ display: 'block', color: 'var(--gold-400)', fontSize: '0.85rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>Company Legal Status</span>
-              <label style={{ display: 'block', marginBottom: '0.2rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>In Arabic 🇸🇦</label>
-              <RichTextEditor name="legalCompany" value={legalCompany} onChange={setLegalCompany} minHeight={120} dir="rtl" />
               <label style={{ display: 'block', marginBottom: '0.2rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>In English 🇬🇧</label>
               <RichTextEditor name="legalCompanyEn" value={legalCompanyEn} onChange={setLegalCompanyEn} minHeight={120} />
             </div>
 
             <div style={{ padding: '0.8rem', background: 'rgba(255,255,255,0.01)', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.03)' }}>
               <span style={{ display: 'block', color: 'var(--gold-400)', fontSize: '0.85rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>Cancellation Policy</span>
-              <label style={{ display: 'block', marginBottom: '0.2rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>In Arabic 🇸🇦</label>
-              <RichTextEditor name="legalCancellation" value={legalCancellation} onChange={setLegalCancellation} minHeight={240} dir="rtl" />
               <label style={{ display: 'block', marginBottom: '0.2rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>In English 🇬🇧</label>
               <RichTextEditor name="legalCancellationEn" value={legalCancellationEn} onChange={setLegalCancellationEn} minHeight={240} />
             </div>
 
             <div style={{ padding: '0.8rem', background: 'rgba(255,255,255,0.01)', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.03)' }}>
               <span style={{ display: 'block', color: 'var(--gold-400)', fontSize: '0.85rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>Data Protection &amp; Privacy</span>
-              <label style={{ display: 'block', marginBottom: '0.2rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>In Arabic 🇸🇦</label>
-              <RichTextEditor name="dataProtection" value={dataProtection} onChange={setDataProtection} minHeight={120} dir="rtl" />
               <label style={{ display: 'block', marginBottom: '0.2rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>In English 🇬🇧</label>
               <RichTextEditor name="dataProtectionEn" value={dataProtectionEn} onChange={setDataProtectionEn} minHeight={120} />
             </div>
@@ -1931,11 +1917,6 @@ export default function AdminSettings() {
           {/* Column 3: Terms & Conditions */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <h4 style={{ color: 'var(--gold-400)', borderBottom: '1px dashed rgba(255,255,255,0.1)', paddingBottom: '0.3rem' }}>Terms &amp; Conditions (Invoice Footer)</h4>
-            
-            <div>
-              <label style={{ display: 'block', marginBottom: '0.3rem', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Terms in Arabic 🇸🇦</label>
-              <RichTextEditor name="termsAr" value={termsAr} onChange={setTermsAr} minHeight={240} dir="rtl" />
-            </div>
 
             <div>
               <label style={{ display: 'block', marginBottom: '0.3rem', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Terms in English 🇬🇧</label>
