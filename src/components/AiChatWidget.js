@@ -78,9 +78,24 @@ export default function AiChatWidget({ enabled = false }) {
     if (open && inputRef.current) inputRef.current.focus();
   }, [open]);
 
+  // While the panel is open the app-install card is hidden (see globals.css), so
+  // it cannot push the panel up the screen and squeeze the conversation into a
+  // strip at the top.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (open) root.setAttribute('data-chat-open', 'true');
+    else root.removeAttribute('data-chat-open');
+    return () => root.removeAttribute('data-chat-open');
+  }, [open]);
+
   // Keep the newest bubble in view: the reply arrives after the first paint, so
   // scroll on the next frame and once more after the text has reflowed.
   useEffect(() => {
+    if (messages.length === 0) {
+      const el = listRef.current;
+      if (el) el.scrollTop = 0;
+      return undefined;
+    }
     const toEnd = () => {
       const el = listRef.current;
       if (el) el.scrollTop = el.scrollHeight;
@@ -193,12 +208,12 @@ export default function AiChatWidget({ enabled = false }) {
             position: 'fixed',
             // Sits above the two floating buttons so neither is covered while
             // the panel is open, and stays small: it never takes half the page.
-            bottom: 'calc(178px + var(--orluxus-float-lift, 0px))',
+            bottom: 'calc(170px + var(--orluxus-float-lift, 0px))',
             right: isRtl ? 'auto' : '24px',
             left: isRtl ? '24px' : 'auto',
             width: '352px',
             maxWidth: 'calc(100vw - 28px)',
-            maxHeight: 'min(64vh, 520px, calc(100vh - 194px - var(--orluxus-float-lift, 0px)))',
+            maxHeight: 'min(62vh, 470px, calc(100vh - 190px - var(--orluxus-float-lift, 0px)))',
             display: 'flex',
             flexDirection: 'column',
             background: 'linear-gradient(180deg, #FFFFFF 0%, #FBF8F1 100%)',
@@ -252,7 +267,7 @@ export default function AiChatWidget({ enabled = false }) {
             </div>
             {/* The two lines that answer "can I trust this": who answers, and
                 where the answers come from. */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '6px', marginTop: '9px' }}>
+            <div data-chat-row="true" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '6px', marginTop: '9px' }}>
               <span style={{
                 display: 'inline-flex', alignItems: 'center', gap: '5px',
                 fontSize: '10.5px', color: 'rgba(27,26,23,0.66)',
@@ -291,14 +306,20 @@ export default function AiChatWidget({ enabled = false }) {
             {/* Shortcuts: they keep the visitor from facing an empty box, and
                 each one asks something the catalogue can answer. */}
             {userTurns === 0 && chips.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '2px' }}>
+              <div data-chat-row="true" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '6px', marginTop: '2px', paddingBottom: '4px' }}>
                 {chips.map((chip) => (
                   <button
                     key={chip}
                     type="button"
                     onClick={() => ask(chip)}
                     style={{
-                      padding: '6px 10px',
+                      // The site's global button rules make a bare button fill its
+                      // row; a shortcut must size to its own words so the four of
+                      // them sit together and never look cut off.
+                      flex: '0 0 auto',
+                      width: 'auto',
+                      whiteSpace: 'nowrap',
+                      padding: '6px 11px',
                       borderRadius: '999px',
                       border: '1px solid rgba(138,106,18,0.30)',
                       background: 'rgba(197,155,39,0.08)',
@@ -319,7 +340,7 @@ export default function AiChatWidget({ enabled = false }) {
                   {message.role === 'assistant' ? plain(message.content) : message.content}
                 </div>
                 {Array.isArray(message.links) && message.links.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '6px' }}>
+                  <div data-chat-row="true" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '6px' }}>
                     {message.links.map((link) => (
                       <a key={link.href} href={link.href} style={linkButton}>
                         {link.label}
@@ -411,6 +432,8 @@ export default function AiChatWidget({ enabled = false }) {
                 border: 'none',
                 borderRadius: '10px',
                 padding: '0 13px',
+                width: 'auto',
+                flex: '0 0 auto',
                 fontSize: '12.5px',
                 fontWeight: 700,
                 cursor: sending || limitReached || !draft.trim() ? 'not-allowed' : 'pointer',
