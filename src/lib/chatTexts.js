@@ -18,6 +18,11 @@ export const CHAT_TEXTS = {
     error: 'حدث خطأ من جانبنا. حاول مرة أخرى، أو تواصل معنا على واتساب.',
     disclaimer: 'الإجابات من محتوى هذا الموقع فقط.',
     noFigure: 'لا أحب أن أذكر رقماً لا أستطيع التأكد منه. صفحة الرحلة تعرض السعر بالتفصيل، وفريقنا على واتساب يؤكده لك.',
+    licensed: 'شركة سياحية مصرية مرخّصة',
+    catalogue: 'إجابات من كتالوجنا الخاص',
+    human: 'تحدّث مع شخص',
+    seePage: 'افتح الصفحة',
+    chips: ['أسعار الرحلات', 'باقات الفنادق', 'سياسة الإلغاء', 'المواعيد المتاحة'],
   },
   en: {
     title: 'ORLUXUS Assistant',
@@ -34,6 +39,11 @@ export const CHAT_TEXTS = {
     error: 'Something went wrong on our side. Please try again, or reach us on WhatsApp.',
     disclaimer: 'Answers come from this site only.',
     noFigure: 'I would rather not quote a figure I cannot verify. The trip page shows the exact price, and our team on WhatsApp can confirm it for your date.',
+    licensed: 'Licensed Egyptian tour operator',
+    catalogue: 'Answers from our own catalogue',
+    human: 'Speak to a person',
+    seePage: 'Open the page',
+    chips: ['Trip prices', 'Hotel packages', 'Cancellation policy', 'Available dates'],
   },
   fr: {
     title: 'Assistant ORLUXUS',

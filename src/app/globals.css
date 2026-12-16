@@ -2160,3 +2160,19 @@ html[dir="rtl"] .luxury-experience-card:hover .explore-label-cta {
   opacity: 0.55;
 }
 .trip-hero-photo { position: relative; }
+
+/* Assistant panel motion: a quiet entrance and a thinking state, both dropped under reduced motion. */
+@keyframes orluxusChatIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes orluxusChatDot {
+  0%, 80%, 100% { opacity: 0.35; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes orluxusChatIn { from { opacity: 1; } to { opacity: 1; } }
+  @keyframes orluxusChatDot { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+}
