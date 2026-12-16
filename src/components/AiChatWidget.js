@@ -112,7 +112,9 @@ export default function AiChatWidget() {
           dir={isRtl ? 'rtl' : 'ltr'}
           style={{
             position: 'fixed',
-            bottom: '104px',
+            // Sits above the two floating buttons so neither is covered while
+            // the panel is open.
+            bottom: '178px',
             right: isRtl ? 'auto' : '30px',
             left: isRtl ? '30px' : 'auto',
             width: '380px',
