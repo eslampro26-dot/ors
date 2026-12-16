@@ -5,7 +5,7 @@ import { cities, getCategoryName, getTripTiers, translateDuration } from '@/lib/
 import { getTripsCached } from '@/lib/data-cache';
 import { findTripBySlug, tripPath } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
-import DescriptionBlocks from '@/components/DescriptionBlocks';
+import RichText from '@/components/RichText';
 import { cleanTitle, tripTierExcerpt } from '@/lib/text';
 import { fromPriceOf, unitPriceFor } from '@/lib/pricing';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
@@ -236,7 +236,7 @@ export default async function TripPage({ params, searchParams }) {
             {description && (
               <section style={{ marginBottom: '1.75rem' }}>
                 <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{isVenue ? t('aboutThisPlace') : t('aboutThisTrip')}</h2>
-                <DescriptionBlocks text={description} prose />
+                <RichText content={description} prose />
               </section>
             )}
 

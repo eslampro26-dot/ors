@@ -1,0 +1,210 @@
+/* Description typography: one column at a reading measure, day headings that
+   read as a sequence, section labels that look like labels, and lists in the
+   site's gold rather than the browser's default bullet. Colours and fonts come
+   from the existing palette; nothing here touches the rest of the page. */
+
+.root {
+  max-width: 66ch;
+  line-height: 1.85;
+  color: var(--text-secondary);
+}
+
+.section {
+  margin: 0 0 1.5rem;
+}
+
+.section:last-child {
+  margin-bottom: 0;
+}
+
+/* Day heading: a numbered badge, the day's title beside it, and a hairline
+   above every day after the first so the itinerary reads as a sequence. */
+.day {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  margin: 0 0 0.9rem;
+}
+
+.dayDivided {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border-light);
+}
+
+.badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.05rem;
+  height: 2.05rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--gold-600), var(--gold-400));
+  color: #1b1406;
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 10px rgba(201, 162, 39, 0.28);
+}
+
+.dayTitle {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+/* Section label ("Was ist im Lieferumfang enthalten?"): small, gold, with a
+   short rule under it, so it reads as a label and not as another sentence. */
+.heading {
+  margin: 1.7rem 0 0.85rem;
+  font-family: var(--font-title);
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--gold-700);
+}
+
+.root > .heading:first-child {
+  margin-top: 0;
+}
+
+.heading::after {
+  content: '';
+  display: block;
+  width: 40px;
+  height: 2px;
+  margin-top: 0.55rem;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--gold-500), transparent);
+}
+
+.paragraph {
+  margin: 0 0 0.95rem;
+}
+
+.list + .paragraph {
+  margin-top: 1.05rem;
+}
+
+.paragraph:last-child {
+  margin-bottom: 0;
+}
+
+.list {
+  margin: 0.15rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.list li {
+  position: relative;
+  padding-left: 1.35rem;
+}
+
+.list li::before {
+  content: '';
+  position: absolute;
+  left: 0.2rem;
+  top: 0.68em;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--gold-500);
+  box-shadow: 0 0 0 3px rgba(201, 162, 39, 0.12);
+}
+
+.numbered {
+  counter-reset: rt-item;
+}
+
+.numbered li {
+  counter-increment: rt-item;
+  display: flex;
+  gap: 0.6rem;
+  padding-left: 0;
+}
+
+.numbered li::before {
+  content: counter(rt-item);
+  position: static;
+  flex: 0 0 auto;
+  width: 1.3rem;
+  height: 1.3rem;
+  margin-top: 0.15em;
+  border-radius: 50%;
+  background: rgba(201, 162, 39, 0.14);
+  box-shadow: none;
+  color: var(--gold-700);
+  font-size: 0.7rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rule {
+  border: 0;
+  height: 1px;
+  margin: 1.8rem 0;
+  background: linear-gradient(90deg, var(--border-light), transparent);
+}
+
+.link {
+  color: var(--gold-700);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .root {
+    line-height: 1.78;
+  }
+
+  .day {
+    gap: 0.55rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .dayDivided {
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+  }
+
+  .badge {
+    min-width: 1.8rem;
+    height: 1.8rem;
+    font-size: 0.78rem;
+  }
+
+  .dayTitle {
+    font-size: 1.01rem;
+  }
+
+  .heading {
+    font-size: 0.86rem;
+    letter-spacing: 0.06em;
+  }
+
+  .paragraph {
+    margin-bottom: 0.85rem;
+  }
+
+  .rule {
+    margin: 1.4rem 0;
+  }
+}

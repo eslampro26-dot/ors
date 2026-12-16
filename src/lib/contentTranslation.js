@@ -26,6 +26,8 @@
 //     page falls back to English through localizedField) and the failure is
 //     recorded so the panel can show it and the record can be re-saved.
 
+import { looksLikeHtml, sanitizeHtml, htmlToText } from './richText';
+
 export const SOURCE_LOCALE = 'en';
 
 // Every language the site publishes apart from English. Arabic is deliberately
@@ -41,6 +43,12 @@ const RECORD_FIELDS = {
 
 // Room categories on a package carry their own name and description.
 const ROOM_FIELDS = ['name', 'description'];
+
+// Fields that may carry markup from the description editor.
+const RICH_FIELDS = {
+  trip: ['description', 'tripDescription', 'businessDesc', 'vipDesc'],
+  package: ['description'],
+};
 
 const PROVIDER = {
   primary: 'clients5',
@@ -191,7 +199,9 @@ const PROVIDERS = { clients5, gtx };
  * { ok: false, error } and decides what to store.
  */
 export async function translateText(text, locale, { from = SOURCE_LOCALE, providerOrder } = {}) {
-  const source = String(text || '');
+  // A description may now be stored as markup. Translate its words, never its
+  // tags: the translation is stored as plain text and the pages format it.
+  const source = looksLikeHtml(text) ? htmlToText(text) : String(text || '');
   if (!hasTranslatableText(source)) return { ok: true, text: source, skipped: true };
 
   const fromCode = GT_LANG[from] || from;
@@ -317,6 +327,14 @@ export async function enrichRecord({ kind, incoming, stored = {}, budgetMs = BUD
   const resetSet = new Set((Array.isArray(reset) ? reset : []).map((name) => String(name)));
 
   const doc = { ...source };
+
+  // A description can arrive as markup from the new editor. Rebuild it from the
+  // tags this site renders before it is stored or translated, so nothing else
+  // in the pipeline has to trust what the browser sent.
+  for (const base of RICH_FIELDS[kind] || []) {
+    if (typeof doc[base] === 'string' && looksLikeHtml(doc[base])) doc[base] = sanitizeHtml(doc[base]);
+  }
+
   const report = { translated: [], kept: [], edited: [], failed: [], pending: [], reset: [], locales: {} };
   const nextMeta = {
     version: 1,

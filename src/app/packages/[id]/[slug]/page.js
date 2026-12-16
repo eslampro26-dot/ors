@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import Navbar from '@/components/navigation/Navbar';
 import PackageMedia from './PackageMedia';
-import DescriptionBlocks from '@/components/DescriptionBlocks';
+import RichText from '@/components/RichText';
 import { internalPackages, getLocalizedPackage, translateDuration } from '@/lib/data';
 import { getPackagesCached, getTripsCached } from '@/lib/data-cache';
 import { tripPath, slugifyTitle } from '@/lib/trip-url';
@@ -268,7 +268,7 @@ export default async function PackageDetailPage({ params, searchParams }) {
                 {name}
               </h1>
               {description ? (
-                <DescriptionBlocks text={description} prose />
+                <RichText content={description} prose />
               ) : null}
             </div>
           </div>
