@@ -15,15 +15,9 @@ const plain = (text) => String(text)
   .replace(/^\s*[*\-]\s+/gm, '• ');
 const MAX_USER_MESSAGES = 12;
 
-// Preview only: a canned answer so the panel can be judged without the model.
-const DEMO_REPLY = {
-  content: 'The Dolphin Experience & Snorkeling trip in Hurghada is 46 EUR per adult in the Economy tier, from our catalogue. It runs about 7 hours and includes hotel pickup.\n\nThe trip page has the full details and current availability.',
-  links: [{ label: 'Dolphin Experience & Snorkeling', href: '/city/hurghada/sea-trips/dolphin-experience-snorkeling-00t0xi' }],
-};
-
-export default function AiChatWidget({ enabled = false, demo = false }) {
+export default function AiChatWidget({ enabled = false }) {
   const [mounted, setMounted] = useState(false);
-  const [open, setOpen] = useState(demo);
+  const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -109,7 +103,7 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
 
   // No key, no widget: with GEMINI_API_KEY absent the site renders exactly as it
   // did before this feature, with no chat button in the DOM at all.
-  if (!enabled && !demo) return null;
+  if (!enabled) return null;
 
   const ask = async (text) => {
     if (!text || sending || limitReached) return;
@@ -118,14 +112,6 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
     setDraft('');
     setNotice('');
     setSending(true);
-
-    if (demo) {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      setMessages((prev) => [...prev, { role: 'assistant', ...DEMO_REPLY }]);
-      setHandoff(true);
-      setSending(false);
-      return;
-    }
 
     const call = async () => {
       const response = await fetch('/api/chat', {
@@ -171,13 +157,13 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
     // The panel is dark, so the assistant text is a fixed light tone rather than
     // the page's --text-primary (which is dark on this light theme and made the
     // replies unreadable). #F5F1E6 on #1D1A12 is about 13:1.
-    background: role === 'user' ? 'rgba(201,162,39,0.92)' : 'rgba(255,255,255,0.055)',
-    color: role === 'user' ? '#12100A' : '#F3EEE2',
+    background: role === 'user' ? 'rgba(201,162,39,0.92)' : '#F5F0E4',
+    color: role === 'user' ? '#12100A' : '#23201A',
     fontSize: '13.5px',
     lineHeight: 1.6,
     whiteSpace: 'pre-wrap',
     wordBreak: 'break-word',
-    border: role === 'user' ? 'none' : '1px solid rgba(212,175,55,0.18)',
+    border: role === 'user' ? 'none' : '1px solid rgba(27,26,23,0.07)',
   });
 
   const linkButton = {
@@ -187,9 +173,9 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
     marginTop: '8px',
     padding: '7px 11px',
     borderRadius: '999px',
-    border: '1px solid rgba(212,175,55,0.45)',
-    background: 'rgba(212,175,55,0.10)',
-    color: '#E7CE84',
+    border: '1px solid rgba(138,106,18,0.35)',
+    background: 'rgba(197,155,39,0.10)',
+    color: '#6B5210',
     fontSize: '12px',
     fontWeight: 600,
     textDecoration: 'none',
@@ -215,10 +201,10 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
             maxHeight: 'min(64vh, 520px, calc(100vh - 194px - var(--orluxus-float-lift, 0px)))',
             display: 'flex',
             flexDirection: 'column',
-            background: 'linear-gradient(180deg, #14110B 0%, #0C0A06 100%)',
-            border: '1px solid rgba(212,175,55,0.28)',
+            background: 'linear-gradient(180deg, #FFFFFF 0%, #FBF8F1 100%)',
+            border: '1px solid rgba(27,26,23,0.10)',
             borderRadius: '16px',
-            boxShadow: '0 14px 40px rgba(0,0,0,0.5)',
+            boxShadow: '0 18px 45px rgba(27,26,23,0.16), 0 2px 8px rgba(27,26,23,0.06)',
             overflow: 'hidden',
             zIndex: 100000,
             animation: 'orluxusChatIn 180ms ease-out',
@@ -227,8 +213,8 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
           <div
             style={{
               padding: '13px 15px 11px',
-              borderBottom: '1px solid rgba(212,175,55,0.16)',
-              background: 'linear-gradient(180deg, rgba(212,175,55,0.10), rgba(212,175,55,0.02))',
+              borderBottom: '1px solid rgba(27,26,23,0.08)',
+              background: 'linear-gradient(180deg, rgba(197,155,39,0.12), rgba(197,155,39,0.03))',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
@@ -236,19 +222,19 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
                 aria-hidden="true"
                 style={{
                   width: '30px', height: '30px', borderRadius: '50%',
-                  border: '1px solid rgba(212,175,55,0.45)',
-                  background: 'radial-gradient(circle at 30% 30%, rgba(212,175,55,0.35), rgba(212,175,55,0.05))',
+                  border: '1px solid rgba(138,106,18,0.35)',
+                  background: 'radial-gradient(circle at 30% 30%, rgba(197,155,39,0.28), rgba(197,155,39,0.04))',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  color: '#E7CE84', fontSize: '12px', fontWeight: 700, flex: '0 0 auto',
+                  color: '#7A5C0F', fontSize: '12px', fontWeight: 700, flex: '0 0 auto',
                 }}
               >
                 OR
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ color: '#F0DFA8', fontSize: '14.5px', fontWeight: 700, letterSpacing: '0.2px' }}>
+                <div style={{ color: '#1B1A17', fontSize: '14.5px', fontWeight: 700, letterSpacing: '0.2px' }}>
                   {texts.title}
                 </div>
-                <div style={{ color: 'rgba(243,238,226,0.62)', fontSize: '11.5px', marginTop: '2px', lineHeight: 1.4 }}>
+                <div style={{ color: 'rgba(27,26,23,0.58)', fontSize: '11.5px', marginTop: '2px', lineHeight: 1.4 }}>
                   {texts.subtitle}
                 </div>
               </div>
@@ -257,7 +243,7 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
                 onClick={() => setOpen(false)}
                 aria-label={texts.close}
                 style={{
-                  background: 'transparent', border: 'none', color: 'rgba(243,238,226,0.7)',
+                  background: 'transparent', border: 'none', color: 'rgba(27,26,23,0.45)',
                   cursor: 'pointer', fontSize: '18px', lineHeight: 1, padding: '2px 4px', flex: '0 0 auto',
                 }}
               >
@@ -269,8 +255,8 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '6px', marginTop: '9px' }}>
               <span style={{
                 display: 'inline-flex', alignItems: 'center', gap: '5px',
-                fontSize: '10.5px', color: 'rgba(243,238,226,0.72)',
-                border: '1px solid rgba(212,175,55,0.22)', borderRadius: '999px', padding: '3px 8px',
+                fontSize: '10.5px', color: 'rgba(27,26,23,0.66)',
+                border: '1px solid rgba(138,106,18,0.22)', borderRadius: '999px', padding: '3px 8px',
               }}>
                 <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <path d="M12 3l7 3v5c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6l7-3z" />
@@ -279,8 +265,8 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
                 {texts.licensed}
               </span>
               <span style={{
-                fontSize: '10.5px', color: 'rgba(243,238,226,0.72)',
-                border: '1px solid rgba(212,175,55,0.22)', borderRadius: '999px', padding: '3px 8px',
+                fontSize: '10.5px', color: 'rgba(27,26,23,0.66)',
+                border: '1px solid rgba(138,106,18,0.22)', borderRadius: '999px', padding: '3px 8px',
               }}>
                 {texts.catalogue}
               </span>
@@ -314,9 +300,9 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
                     style={{
                       padding: '6px 10px',
                       borderRadius: '999px',
-                      border: '1px solid rgba(212,175,55,0.35)',
-                      background: 'rgba(212,175,55,0.08)',
-                      color: '#E7CE84',
+                      border: '1px solid rgba(138,106,18,0.30)',
+                      background: 'rgba(197,155,39,0.08)',
+                      color: '#6B5210',
                       fontSize: '11.5px',
                       cursor: 'pointer',
                     }}
@@ -333,7 +319,7 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
                   {message.role === 'assistant' ? plain(message.content) : message.content}
                 </div>
                 {Array.isArray(message.links) && message.links.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '6px' }}>
                     {message.links.map((link) => (
                       <a key={link.href} href={link.href} style={linkButton}>
                         {link.label}
@@ -352,7 +338,7 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
                     key={dot}
                     style={{
                       width: '5px', height: '5px', borderRadius: '50%',
-                      background: 'rgba(231,206,132,0.75)',
+                      background: 'rgba(138,106,18,0.55)',
                       animation: 'orluxusChatDot 1.1s infinite ease-in-out',
                       animationDelay: `${dot * 0.15}s`,
                     }}
@@ -361,7 +347,7 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
               </div>
             )}
             {notice && (
-              <div style={{ ...bubble('assistant'), borderColor: 'rgba(212,175,55,0.4)' }}>{notice}</div>
+              <div style={{ ...bubble('assistant'), borderColor: 'rgba(138,106,18,0.35)' }}>{notice}</div>
             )}
           </div>
 
@@ -374,9 +360,9 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
                 margin: '0 13px 8px',
                 padding: '9px 12px',
                 borderRadius: '10px',
-                border: '1px solid rgba(37,211,102,0.45)',
-                background: 'rgba(37,211,102,0.12)',
-                color: '#9FE7B8',
+                border: '1px solid rgba(14,122,61,0.28)',
+                background: '#EAF7EE',
+                color: '#0E6B39',
                 fontWeight: 600,
                 fontSize: '12.5px',
                 textAlign: 'center',
@@ -393,7 +379,7 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
               display: 'flex',
               gap: '7px',
               padding: '10px 13px 11px',
-              borderTop: '1px solid rgba(212,175,55,0.14)',
+              borderTop: '1px solid rgba(27,26,23,0.07)',
             }}
           >
             <input
@@ -407,10 +393,10 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
               style={{
                 flex: 1,
                 minWidth: 0,
-                background: 'rgba(255,255,255,0.05)',
-                border: '1px solid rgba(212,175,55,0.25)',
+                background: '#FFFFFF',
+                border: '1px solid rgba(27,26,23,0.16)',
                 borderRadius: '10px',
-                color: '#F3EEE2',
+                color: '#1B1A17',
                 padding: '9px 11px',
                 fontSize: '13px',
                 outline: 'none',
@@ -439,11 +425,11 @@ export default function AiChatWidget({ enabled = false, demo = false }) {
             display: 'flex',
             justifyContent: 'space-between',
             gap: '8px',
-            color: 'rgba(243,238,226,0.42)',
+            color: 'rgba(27,26,23,0.42)',
             fontSize: '10.5px',
           }}>
             <span>{texts.disclaimer}</span>
-            <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'rgba(231,206,132,0.8)', textDecoration: 'none', whiteSpace: 'nowrap' }}>
+            <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#8A6A12', textDecoration: 'none', whiteSpace: 'nowrap' }}>
               {texts.human}
             </a>
           </div>
