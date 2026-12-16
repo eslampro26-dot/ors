@@ -40,6 +40,10 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function RootLayout({ children, params }) {
+  // The chat only exists when the key is configured on the server. Read per
+  // request so a new environment variable takes effect on the next deploy
+  // without any code change.
+  const chatEnabled = Boolean(process.env.GEMINI_API_KEY);
   const headersList = await headers();
   const nonce = headersList.get('x-nonce') || undefined;
   // The same cookie the server components read, so the client components (the
@@ -125,7 +129,7 @@ export default async function RootLayout({ children, params }) {
               {children}
             </ErrorBoundary>
             <WhatsAppFloatingButton />
-            <AiChatWidget />
+            <AiChatWidget enabled={chatEnabled} />
             <InstallAppBanner />
             <ToastProvider />
             <MainFooter />

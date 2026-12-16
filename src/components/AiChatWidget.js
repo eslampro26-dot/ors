@@ -15,7 +15,7 @@ const plain = (text) => String(text)
   .replace(/^\s*[*\-]\s+/gm, '• ');
 const MAX_USER_MESSAGES = 12;
 
-export default function AiChatWidget() {
+export default function AiChatWidget({ enabled = false }) {
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([]);
@@ -99,6 +99,12 @@ export default function AiChatWidget() {
   }
 
   if (!mounted) return null;
+
+  // No key, no widget: with GEMINI_API_KEY absent the site renders exactly as it
+  // did before this feature, with no chat button in the DOM at all. The layout
+  // reads the variable on the server and passes it down, so the button appears
+  // by itself the moment the variable exists, with no code change.
+  if (!enabled) return null;
 
   const send = async (event) => {
     event.preventDefault();
