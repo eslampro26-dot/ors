@@ -439,7 +439,7 @@ export default function ReviewsPage() {
                   {/* Review Text */}
                   <div>
                     <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
-                      📝 Your Review &amp; Feedback
+                      📝 {t('reviews.reviewLabel')}
                     </label>
                     <textarea
                       placeholder={t('reviews.textPlaceholder')}

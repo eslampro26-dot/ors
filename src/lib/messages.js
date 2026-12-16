@@ -99,6 +99,7 @@ export const messages = {
       errConn: 'Connection error. Please try again.',
       successModeration: 'Thank you! Your review has been submitted and will appear after moderation.',
       backHome: 'Back to Home',
+      reviewLabel: 'Your Review & Feedback',
 },
     common: {
       bookNow: 'Book Now',
@@ -449,6 +450,7 @@ export const messages = {
       errConn: 'Verbindungsfehler. Bitte versuchen Sie es erneut.',
       successModeration: 'Vielen Dank! Ihre Bewertung wurde gesendet und erscheint nach der Prüfung.',
       backHome: 'Zurück zur Startseite',
+      reviewLabel: 'Ihre Bewertung & Ihr Feedback',
 },
     common: {
       bookNow: 'Jetzt buchen',
@@ -799,6 +801,7 @@ export const messages = {
       errConn: 'Erreur de connexion. Veuillez réessayer.',
       successModeration: 'Merci ! Votre avis a bien été envoyé et apparaîtra après modération.',
       backHome: 'Retour à l\'accueil',
+      reviewLabel: 'Votre avis et vos commentaires',
 },
     common: {
       bookNow: 'Réserver',
@@ -1149,6 +1152,7 @@ export const messages = {
       errConn: 'Error de conexión. Inténtalo de nuevo.',
       successModeration: '¡Gracias! Tu opinión se ha enviado y aparecerá después de la moderación.',
       backHome: 'Volver al inicio',
+      reviewLabel: 'Tu opinión y comentarios',
 },
     common: {
       bookNow: 'Reservar ahora',
@@ -1499,6 +1503,7 @@ export const messages = {
       errConn: 'Errore di connessione. Riprova.',
       successModeration: 'Grazie! La tua recensione è stata inviata e apparirà dopo la moderazione.',
       backHome: 'Torna alla home',
+      reviewLabel: 'La tua recensione e il tuo feedback',
 },
     common: {
       bookNow: 'Prenota ora',
@@ -1849,6 +1854,7 @@ export const messages = {
       errConn: 'Ошибка соединения. Попробуйте ещё раз.',
       successModeration: 'Спасибо! Ваш отзыв отправлен и появится после проверки.',
       backHome: 'На главную',
+      reviewLabel: 'Ваш отзыв и пожелания',
 },
     common: {
       bookNow: 'Забронировать',
@@ -2199,6 +2205,7 @@ export const messages = {
       errConn: 'Bağlantı hatası. Lütfen tekrar deneyin.',
       successModeration: 'Teşekkürler! Yorumunuz gönderildi ve onaydan sonra görünecek.',
       backHome: 'Ana sayfaya dön',
+      reviewLabel: 'Yorumunuz ve geri bildiriminiz',
 },
     common: {
       bookNow: 'Şimdi Rezervasyon Yap',
@@ -2549,6 +2556,7 @@ export const messages = {
       errConn: '连接错误，请重试。',
       successModeration: '谢谢！您的评价已提交，审核后将显示。',
       backHome: '返回首页',
+      reviewLabel: '您的评价与反馈',
 },
     common: {
       bookNow: '立即预订',
@@ -2899,6 +2907,7 @@ export const messages = {
       errConn: '接続エラーです。もう一度お試しください。',
       successModeration: 'ありがとうございます。レビューを送信しました。承認後に表示されます。',
       backHome: 'ホームに戻る',
+      reviewLabel: 'レビューとご感想',
 },
     common: {
       bookNow: '今すぐ予約',
