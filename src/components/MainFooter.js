@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import RichText from '@/components/RichText';
+import { looksLikeHtml } from '@/lib/richText';
 import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';
 import { useSettings, getPolicyText } from '@/hooks/useSettings';
@@ -282,7 +284,11 @@ export default function MainFooter() {
             </h3>
 
             <div className="lux-modal-body">
-              {modalConfig.content}
+              {looksLikeHtml(modalConfig.content) ? (
+                <RichText content={modalConfig.content} prose />
+              ) : (
+                <div style={{ whiteSpace: 'pre-wrap' }}>{modalConfig.content}</div>
+              )}
             </div>
           </div>
         </div>

@@ -123,7 +123,7 @@ export function splitProseParagraphs(body, maxChars = 380) {
  * heading. Without it the blocks are exactly what they always were.
  */
 export function descriptionBlocks(raw, options = {}) {
-  const { prose = false } = options;
+  const { prose = false, splitParagraphs = true } = options;
   const text = clean(raw).trim();
   if (!text) return [];
   let blocks;
@@ -172,7 +172,7 @@ export function descriptionBlocks(raw, options = {}) {
       const rest = block.body.slice(match.index + match[0].length).trim();
       const out = [];
       if (before) out.push({ heading: '', body: before });
-      out.push({ heading: label.replace(/\s*:$/, ''), body: rest });
+      out.push({ heading: label, body: rest });
       return out;
     });
   }
@@ -184,7 +184,7 @@ export function descriptionBlocks(raw, options = {}) {
     if (prose && !heading) {
       const label = body.match(/^([^\n]{2,72}:)\n/);
       if (label) {
-        heading = label[1].replace(/:\s*$/, '');
+        heading = label[1].trim();
         body = body.slice(label[0].length);
       }
     }
@@ -202,14 +202,15 @@ export function descriptionBlocks(raw, options = {}) {
     // A block that is just a short label line is that section's heading, whether
     // or not a list follows it.
     if (prose && !heading && lines.length === 1 && SECTION_LABEL.test(lines[0])) {
-      return { heading: lines[0].replace(/\s*:$/, ''), body: '', paragraphs: [], list: [] };
+      return { heading: lines[0], body: '', paragraphs: [], list: [] };
     }
     if (prose && !heading && lines.length && lines.every((l) => RULE_LINE.test(l))) {
       return { heading: '', body: '', rule: true, paragraphs: [], list: [] };
     }
-    // Numbered runs only count as a list on the prose page; the package page
-    // keeps exactly the rendering it had (dashes and dots).
-    const itemRe = prose ? ITEM : BULLET;
+    // Only dash and bullet runs become a list. A numbered run ("1. …") stays
+    // text on purpose: in a contract the clause number is part of the words, and
+    // turning it into a list marker would lose it.
+    const itemRe = BULLET;
     const items = lines.filter((l) => itemRe.test(l));
     if (items.length && items.length === lines.length) {
       return { heading, body: '', list: items.map((l) => l.replace(itemRe, '')) };
@@ -219,7 +220,7 @@ export function descriptionBlocks(raw, options = {}) {
       // On the prose page a short line that introduces a list ("Im Lieferumfang
       // enthalten") reads as that list's heading rather than a paragraph.
       if (prose && !heading && intro && intro.length <= 72 && LEAD_IN.test(intro) && !/[.…]$/.test(intro)) {
-        return { heading: intro.replace(/:\s*$/, ''), body: '', list: items.map((l) => l.replace(itemRe, '')) };
+        return { heading: intro, body: '', list: items.map((l) => l.replace(itemRe, '')) };
       }
       return { heading, body: intro, list: items.map((l) => l.replace(itemRe, '')) };
     }
@@ -230,7 +231,10 @@ export function descriptionBlocks(raw, options = {}) {
     const paragraphs = [];
     for (const chunk of body.split(/\n\s*\n/)) {
       const one = chunk.split('\n').map((l) => l.trim()).filter(Boolean).join(' ');
-      if (one) paragraphs.push(...splitProseParagraphs(one));
+      // `splitParagraphs: false` keeps each chunk whole: the editor's own
+      // conversion must not touch a character, and a sentence split can move
+      // spaces inside abbreviations in a contract.
+      if (one) paragraphs.push(...(splitParagraphs ? splitProseParagraphs(one) : [one]));
     }
     if (!paragraphs.length && joined) paragraphs.push(joined);
     return { heading, body: '', paragraphs, list: [] };
@@ -255,7 +259,7 @@ export function descriptionBlocks(raw, options = {}) {
       && !(block.paragraphs || []).length;
     if (prevIsLabel && blockIsBareList) {
       merged[merged.length - 1] = {
-        heading: prev.paragraphs[0].replace(/:\s*$/, ''),
+        heading: prev.paragraphs[0],
         body: '',
         paragraphs: [],
         list: block.list,
