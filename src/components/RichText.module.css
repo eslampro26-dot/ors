@@ -66,8 +66,7 @@
   font-family: var(--font-title);
   font-size: 0.92rem;
   font-weight: 800;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   color: var(--gold-700);
 }
 
