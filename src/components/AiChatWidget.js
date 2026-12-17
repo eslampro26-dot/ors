@@ -109,6 +109,11 @@ export default function AiChatWidget({ enabled = false }) {
     };
   }, [messages, sending, notice]);
 
+  // A send empties the draft: drop the composer back to one line with it.
+  useEffect(() => {
+    if (!draft && inputRef.current) inputRef.current.style.height = 'auto';
+  }, [draft]);
+
   // The admin panel and the agent dashboard never show visitor widgets.
   if (pathname && (pathname.startsWith('/orluxus-management') || pathname.startsWith('/agent'))) {
     return null;
@@ -162,6 +167,25 @@ export default function AiChatWidget({ enabled = false }) {
   const send = (event) => {
     event.preventDefault();
     ask(draft.trim());
+  };
+
+  // Enter sends and Shift+Enter starts a new line. An input method editor that
+  // is still composing owns the Enter key (Arabic, Japanese, Chinese, Korean):
+  // the key that confirms a candidate must never send the message, or the word
+  // the visitor was still choosing is cut off and the draft is lost.
+  const onComposerKeyDown = (event) => {
+    if (event.nativeEvent?.isComposing || event.keyCode === 229) return;
+    if (event.key !== 'Enter' || event.shiftKey) return;
+    event.preventDefault();
+    ask(draft.trim());
+  };
+
+  // The composer grows with the text up to about four lines and then scrolls, so
+  // a Shift+Enter newline never pushes the Send button out of the panel.
+  const growComposer = (element) => {
+    if (!element) return;
+    element.style.height = 'auto';
+    element.style.height = `${Math.min(element.scrollHeight, 96)}px`;
   };
 
   const bubble = (role) => ({
@@ -403,14 +427,19 @@ export default function AiChatWidget({ enabled = false }) {
               borderTop: '1px solid rgba(27,26,23,0.07)',
             }}
           >
-            <input
+            <textarea
               ref={inputRef}
               value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                growComposer(event.target);
+              }}
+              onKeyDown={onComposerKeyDown}
               placeholder={limitReached ? texts.limitSession : texts.placeholder}
               aria-label={texts.placeholder}
               disabled={sending || limitReached}
               maxLength={600}
+              rows={1}
               style={{
                 flex: 1,
                 minWidth: 0,
@@ -420,6 +449,11 @@ export default function AiChatWidget({ enabled = false }) {
                 color: '#1B1A17',
                 padding: '9px 11px',
                 fontSize: '13px',
+                lineHeight: 1.5,
+                fontFamily: 'inherit',
+                resize: 'none',
+                overflowY: 'auto',
+                maxHeight: '96px',
                 outline: 'none',
               }}
             />
