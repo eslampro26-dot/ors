@@ -1,5 +1,5 @@
 import { cities } from '@/lib/data';
-import { getTripsCached } from '@/lib/data-cache';
+import { getTripsCached, withFallback } from '@/lib/data-cache';
 import { notFound } from 'next/navigation';
 import CategoryPageClient from './CategoryPageClient';
 
@@ -27,7 +27,10 @@ export default async function CategoryPage({ params }) {
     // read per request. Same filter the old getTrips(slug, category) applied:
     // live, not deleted, same city, same category (two categories for the
     // merged restaurants & cafes section).
-    const allTrips = await getTripsCached();
+    // Snapshot fallback, like the trip page: a failed catalogue read must not
+    // leave the category page with no server-rendered trips.
+    const catalogue = await withFallback('trips', () => getTripsCached());
+    const allTrips = Array.isArray(catalogue?.data) ? catalogue.data : [];
     const wanted = mergedFrom || [String(category).toLowerCase()];
     const cleanSlug = String(slug).toLowerCase();
     const trips = (allTrips || []).filter(t =>

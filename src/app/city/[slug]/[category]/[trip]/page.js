@@ -2,7 +2,7 @@ import NaturalImage from '@/components/NaturalImage';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cities, getCategoryName, getTripTiers, translateDuration } from '@/lib/data';
-import { getTripsCached } from '@/lib/data-cache';
+import { getTripsCached, withFallback } from '@/lib/data-cache';
 import { findTripBySlug, tripPath } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
 import RichText from '@/components/RichText';
@@ -22,7 +22,13 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 async function loadTrip(slug, category, tripSlugParam) {
   let trips = [];
   try {
-    trips = await getTripsCached();
+    // The same fallback the home page and the sitemap use: when the catalogue
+    // read fails (Firestore quota, a cold instance) the deployment snapshot is
+    // served, so a real trip page keeps answering instead of 404ing for a
+    // visitor. A bare read here turned every trip page into a 404 in exactly
+    // the outage the snapshot exists for.
+    const catalogue = await withFallback('trips', () => getTripsCached());
+    trips = Array.isArray(catalogue?.data) ? catalogue.data : [];
   } catch (err) {
     console.warn('[trip page] catalogue unavailable:', err?.message || err);
     return { trips: [], trip: null };
