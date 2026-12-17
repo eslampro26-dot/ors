@@ -110,3 +110,74 @@ export async function checkRateLimit(ipOrKey, actionType, maxAttempts, windowMs)
 
   return memoryCheck(key, maxAttempts, windowMs);
 }
+
+/**
+ * Read the current window without counting anything.
+ * Used where only failures should count: the caller peeks first, refuses the
+ * request when the window is already full, and records a hit only on failure.
+ * Returns { blocked, retryAfter?, remaining? }.
+ */
+export async function peekRateLimit(ipOrKey, actionType, maxAttempts, windowMs) {
+  const key = `${ipOrKey}_${actionType}`;
+  const now = Date.now();
+
+  if (useUpstash) {
+    const windowKey = `${key}:${Math.floor(now / windowMs)}`;
+    const value = await redisCmd('GET', windowKey);
+    if (value !== null) {
+      const count = Number(value) || 0;
+      if (count >= maxAttempts) return { blocked: true, retryAfter: Math.ceil(windowMs / 1000) };
+      return { blocked: false, remaining: maxAttempts - count };
+    }
+    return { blocked: false, remaining: maxAttempts };
+  }
+
+  const adminDb = getAdminDb();
+  if (adminDb) {
+    try {
+      const ref = adminDb.collection('rate_limits').doc(key.replace(/[^a-zA-Z0-9_-]/g, '_'));
+      const snap = await ref.get();
+      const record = snap.exists ? snap.data() : null;
+      if (record && now <= record.resetAt) {
+        if (record.count >= maxAttempts) {
+          return { blocked: true, retryAfter: Math.ceil((record.resetAt - now) / 1000) };
+        }
+        return { blocked: false, remaining: maxAttempts - record.count };
+      }
+      return { blocked: false, remaining: maxAttempts };
+    } catch {
+      // fall through to the in-memory window
+    }
+  }
+
+  const record = localAttempts.get(key);
+  if (record && now <= record.resetAt) {
+    if (record.count >= maxAttempts) {
+      return { blocked: true, retryAfter: Math.ceil((record.resetAt - now) / 1000) };
+    }
+    return { blocked: false, remaining: maxAttempts - record.count };
+  }
+  return { blocked: false, remaining: maxAttempts };
+}
+
+/**
+ * Forget the current window. Called after a successful sign-in so the failures
+ * that came before it do not count against the next attempt.
+ */
+export async function clearRateLimit(ipOrKey, actionType, windowMs = 15 * 60 * 1000) {
+  const key = `${ipOrKey}_${actionType}`;
+  localAttempts.delete(key);
+
+  if (useUpstash) {
+    await redisCmd('DEL', `${key}:${Math.floor(Date.now() / windowMs)}`);
+  }
+
+  const adminDb = getAdminDb();
+  if (adminDb) {
+    try {
+      await adminDb.collection('rate_limits').doc(key.replace(/[^a-zA-Z0-9_-]/g, '_')).delete();
+    } catch {
+      // best effort: the window expires on its own
+    }
+  }
+}

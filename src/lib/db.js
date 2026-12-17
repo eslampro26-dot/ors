@@ -38,6 +38,8 @@ export {
   updatePackage,
   deletePackage,
   updateAgent,
+  updateAgentDetailed,
+  resetAgentPassword,
   deleteAgent,
   deleteBooking,
   clearAllData,
