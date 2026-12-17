@@ -2217,6 +2217,19 @@ html[data-chat-open="true"] aside[aria-label] {
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
+  /* Card descriptions are spans in the package cards: same three-line clamp,
+     and they must wrap inside the card instead of running past its edge. */
+  .card-grid .glass-card > div > span:not([style*="margin-top"]) {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .card-grid .glass-card,
+  .card-grid .glass-card * {
+    min-width: 0;
+  }
   .card-grid .luxury-experience-card,
   .card-grid .glass-card {
     border-radius: 14px !important;
