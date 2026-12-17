@@ -2219,7 +2219,7 @@ html[data-chat-open="true"] aside[aria-label] {
   }
   /* Card descriptions are spans in the package cards: same three-line clamp,
      and they must wrap inside the card instead of running past its edge. */
-  .card-grid > * span {
+  .card-grid .glass-card span {
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
@@ -2239,6 +2239,22 @@ html[data-chat-open="true"] aside[aria-label] {
   .card-grid .glass-card {
     border-radius: 14px !important;
   }
+  /* Destination card meta: the stars sit on their own line above the label, and
+     the label wraps only between words, never mid-word. */
+  .card-grid .luxury-experience-card > div:nth-child(2) > div:first-child {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 2px !important;
+  }
+  .card-grid .luxury-experience-card > div:nth-child(2) > div:first-child span {
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+    white-space: normal !important;
+    font-size: 9px !important;
+    letter-spacing: 0.4px !important;
+    line-height: 1.3 !important;
+  }
+
   /* The "Luxury Destination" pill is sized for a full-width card and spilled
      onto the next card. */
   .card-grid .luxury-experience-card > div:first-child [style*="999px"] {
