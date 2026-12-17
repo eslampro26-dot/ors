@@ -176,7 +176,7 @@ export default async function PackagePage({ params }) {
       </header>
 
       {!isEmpty && <section className="container">
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 'var(--space-lg)' }}>
+        <div className="card-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 'var(--space-lg)' }}>
           {items.map((item) => {
             const source = item.pkg;
             const price = priceOf(source);
