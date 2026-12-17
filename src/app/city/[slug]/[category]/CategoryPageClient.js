@@ -484,7 +484,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
 
                     {/* Tier Switcher Buttons (rendered ONLY if multiple tiers are enabled) */}
                     {tiers.length > 1 && (
-                      <div style={{
+                      <div data-card-chips="trip" style={{
                         display: 'flex',
                         background: 'var(--bg-tertiary)',
                         padding: '4px',
@@ -589,6 +589,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                           transition: 'all 0.2s ease',
                           letterSpacing: '0.3px'
                         }}
+                        data-card-secondary="trip"
                         onMouseEnter={e => e.currentTarget.style.background = 'rgba(201,162,39,0.18)'}
                         onMouseLeave={e => e.currentTarget.style.background = 'rgba(201,162,39,0.08)'}
                       >
@@ -605,6 +606,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                     {trip.locationUrl && (
                       <button
                         data-prevent-nav="true"
+                        data-card-location="trip"
                         type="button"
                         onClick={() => openTripDetailsModal(trip, activeTier)}
                         className="btn btn-secondary"

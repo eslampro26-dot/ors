@@ -2192,7 +2192,7 @@ html[data-chat-open="true"] aside[aria-label] {
    the type inside a card steps down while body copy elsewhere keeps its size.
    Tap targets stay at least 40px, and nothing here applies above 620px. */
 @media (max-width: 620px) {
-  .card-grid:not(.card-grid--trips) {
+  .card-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 12px !important;
   }
@@ -2269,5 +2269,43 @@ html[data-chat-open="true"] aside[aria-label] {
   }
   .card-grid .luxury-experience-card > div:first-child [style*="999px"]:not([style*="right"]) {
     right: 8px !important;
+  }
+}
+
+
+/* Trip card in a half-width column: the card keeps the image, the title, the
+   price, the duration and one full-width Book Now. The tier switcher, the
+   View Details button and the map button do not fit at 162px, and the whole
+   card already opens the trip, so they are dropped on a phone only. */
+@media (max-width: 620px) {
+  .card-grid [data-card-chips],
+  .card-grid [data-card-secondary],
+  .card-grid [data-card-location] {
+    display: none !important;
+  }
+  .card-grid .glass-card .btn,
+  .card-grid .glass-card .btn-primary {
+    padding: 10px 8px !important;
+    font-size: 0.8rem !important;
+    min-height: 40px;
+    line-height: 1.2;
+  }
+  .card-grid .glass-card > div > div[style*="margin-top: auto"] {
+    margin-bottom: 0.5rem !important;
+  }
+}
+
+/* The Book Now pill in a half-width card: full width, text centred and allowed
+   to wrap instead of running outside the pill. */
+@media (max-width: 620px) {
+  .card-grid .glass-card .btn,
+  .card-grid .glass-card .btn-primary {
+    width: 100% !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+    text-align: center;
+    justify-content: center !important;
+    align-items: center;
+    display: flex !important;
   }
 }
