@@ -1,5 +1,5 @@
 import { cities, internalPackages } from '@/lib/data';
-import { getTripsCached, getPackagesCached } from '@/lib/data-cache';
+import { getTripsCached, getPackagesCached, withFallback } from '@/lib/data-cache';
 import { tripPath } from '@/lib/trip-url';
 import { BLOG_ARTICLES } from '@/lib/blog-articles';
 import { cityArticles } from '@/lib/cityArticles';
@@ -52,9 +52,16 @@ export default async function sitemap() {
 
   // 2. Live catalogue, from the data cache. A failure here must not take the
   // sitemap down: fall back to the static routes.
+  // The sitemap used to call the cached read directly. When that read fails
+  // (Firestore quota, a cold instance), it caught the error and listed the
+  // static routes only, so every trip page silently vanished from the sitemap
+  // while the pages themselves kept serving from the deployment snapshot. It
+  // now goes through the same fallback the pages use, so the sitemap advertises
+  // exactly the catalogue the site can render.
   let trips = [];
   try {
-    trips = await getTripsCached();
+    const result = await withFallback('trips', () => getTripsCached());
+    trips = Array.isArray(result?.data) ? result.data : [];
   } catch (err) {
     console.warn('[sitemap] trips unavailable, listing static routes only:', err?.message);
   }
@@ -67,7 +74,9 @@ export default async function sitemap() {
     const category = trip.category || trip.catId || '';
     if (slug && category) {
       availableCats.add(`${slug}|${category}`);
-      tripEntries.push({ slug, category, updatedAt: trip.updatedAt });
+      // Real timestamps only: the document's own updated/created time, or none
+      // at all. An invented date is what caused the earlier crawl storm.
+      tripEntries.push({ slug, category, updatedAt: trip.updatedAt || trip.createdAt || null });
     }
   });
 
@@ -96,7 +105,8 @@ export default async function sitemap() {
   // 5. Advertise only package types with a genuine package in the listing.
   let packageDocs = [];
   try {
-    packageDocs = await getPackagesCached();
+    const result = await withFallback('packages', () => getPackagesCached());
+    packageDocs = Array.isArray(result?.data) ? result.data : [];
   } catch (err) {
     console.warn('[sitemap] packages unavailable:', err?.message);
   }
@@ -110,18 +120,11 @@ export default async function sitemap() {
     if (pkg.id && packageIdsWithItems.has(String(pkg.id))) addPage(`/packages/${pkg.id}`, 0.9);
   });
 
-  // 6. Live trips and category pages that actually have offers
-  trips.forEach((t) => {
-    if (!t || t.deleted) return;
-    const slug = t.slug || t.citySlug;
-    const category = t.category || t.catId;
-    if (slug && category) addPage(`/city/${slug}/${category}`, 0.8, t.updatedAt);
-  });
-
   // 6. One URL per live trip category, so a category with offers is reachable
-  // even when the city config does not list it as a tab.
+  // even when the city config does not list it as a tab. The real content
+  // timestamp of the newest trip in that category is the category's last change.
   tripEntries.forEach((t) => {
-    addPage(`/city/${t.slug}/${t.category}`, 0.8, t.updatedAt ? new Date(t.updatedAt) : null, 'weekly');
+    addPage(`/city/${t.slug}/${t.category}`, 0.8, t.updatedAt, 'weekly');
   });
 
   // 7. One URL per live trip. Deleted tombstones never reach the sitemap.
@@ -129,7 +132,7 @@ export default async function sitemap() {
     if (!t || t.deleted) return;
     if (!t.slug && !t.citySlug) return;
     if (!t.category && !t.catId) return;
-    addPage(tripPath(t), 0.7);
+    addPage(tripPath(t), 0.7, t.updatedAt || t.createdAt || null);
   });
 
   // 8. Blog articles
