@@ -2219,12 +2219,17 @@ html[data-chat-open="true"] aside[aria-label] {
   }
   /* Card descriptions are spans in the package cards: same three-line clamp,
      and they must wrap inside the card instead of running past its edge. */
-  .card-grid .glass-card > div > span:not([style*="margin-top"]) {
+  .card-grid > * span {
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
     overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  /* Nothing inside a half-width card may paint outside it. */
+  .card-grid > * {
+    overflow: hidden;
   }
   .card-grid .glass-card,
   .card-grid .glass-card * {
