@@ -641,7 +641,7 @@ export default function Home() {
           </div>
 
           {/* Grid layout for destinations */}
-          <div style={{ 
+          <div className="card-grid" style={{ 
             display: 'grid', 
             gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', 
             gap: '2rem',

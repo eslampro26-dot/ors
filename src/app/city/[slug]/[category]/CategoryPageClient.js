@@ -299,7 +299,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
         </div>
 
         {isLoading && trips.length === 0 ? (
-          <div style={{
+          <div className="card-grid card-grid--trips" style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
             gap: 'var(--space-xl)'
@@ -316,7 +316,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
             ))}
           </div>
         ) : trips.length > 0 ? (
-          <div style={{
+          <div className="card-grid card-grid--trips" style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
             gap: 'var(--space-xl)'
@@ -343,7 +343,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                   }}
                 >
                   {/* Full-width Trip Card Banner Image */}
-                  <div style={{
+                  <div data-card-media="trip" style={{
                     position: 'relative',
                     width: '100%',
                     height: '260px',
@@ -458,7 +458,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                   <div style={{ padding: 'var(--space-lg)', display: 'flex', flexDirection: 'column', flex: 1, textAlign: locale === 'ar' ? 'right' : 'left' }}>
                     
                     {/* Header: Title and Pricing */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem', gap: '0.5rem', flexDirection: locale === 'ar' ? 'row-reverse' : 'row' }}>
+                    <div data-card-head="trip" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem', gap: '0.5rem', flexDirection: locale === 'ar' ? 'row-reverse' : 'row' }}>
                       <div style={{ textAlign: locale === 'ar' ? 'right' : 'left' }}>
                         <h3 style={{ fontSize: '1.1rem', color: 'var(--text-primary)', fontWeight: '700', marginBottom: '4px' }}>
                           <TranslatedTextWithFallback trip={trip} locale={locale} />

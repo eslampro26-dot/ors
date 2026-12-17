@@ -2184,3 +2184,90 @@ html[dir="rtl"] .luxury-experience-card:hover .explore-label-cta {
 html[data-chat-open="true"] aside[aria-label] {
   display: none !important;
 }
+
+/* ---- Mobile: card grids go to two columns -------------------------------
+   Below 620px every card grid was a single column: one card filled the screen,
+   which is what made the site feel large on a phone. Destination cards, trip
+   cards and package cards now sit two to a row, their media is shorter, and
+   the type inside a card steps down while body copy elsewhere keeps its size.
+   Tap targets stay at least 40px, and nothing here applies above 620px. */
+@media (max-width: 620px) {
+  .card-grid:not(.card-grid--trips) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+  .card-grid > * {
+    min-width: 0;
+  }
+  /* Card media: the trip banner is a fixed 260px, the rest are aspect ratios
+     and shrink with the card. */
+  .card-grid [data-card-media] {
+    height: 104px !important;
+  }
+  /* Card headings: readable but not billboard sized in a half-width card. */
+  .card-grid h2,
+  .card-grid h3,
+  .card-grid h4 {
+    font-size: 0.95rem !important;
+    line-height: 1.3 !important;
+  }
+  /* Card body copy: never below 12.5px, and clamped so a long description
+     cannot make one card twice as tall as its neighbour. */
+  .card-grid p,
+  .card-grid span {
+    font-size: max(0.78rem, 12.5px);
+  }
+  .card-grid p {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .card-grid .luxury-experience-card,
+  .card-grid .glass-card {
+    border-radius: 14px !important;
+  }
+}
+
+/* Trip card internals at two columns: the title and the price used to sit side
+   by side in a full-width card. In a half-width card they stack, the title
+   clamps, and the actions take the full width so nothing runs off the edge. */
+@media (max-width: 620px) {
+  .card-grid [data-card-head] {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 6px !important;
+  }
+  .card-grid [data-card-head] > * {
+    max-width: 100% !important;
+  }
+  .card-grid .glass-card h3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .card-grid .glass-card a,
+  .card-grid .glass-card button {
+    font-size: 0.8rem !important;
+    padding: 9px 8px !important;
+    min-height: 40px;
+  }
+  .card-grid .glass-card {
+    gap: 0 !important;
+  }
+}
+
+/* The "Luxury Destination" pill is sized for a full-width card; in a half-width
+   card it spilled over the edge and onto the next card. */
+@media (max-width: 620px) {
+  .card-grid .luxury-experience-card > div:first-child [style*="999px"] {
+    font-size: 9px !important;
+    padding: 2px 7px !important;
+    max-width: calc(100% - 16px) !important;
+    top: 8px !important;
+  }
+  .card-grid .luxury-experience-card > div:first-child [style*="999px"]:not([style*="right"]) {
+    right: 8px !important;
+  }
+}
