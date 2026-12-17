@@ -193,24 +193,10 @@ function generateCsp(nonce) {
 export async function middleware(request) {
   const { pathname } = request.nextUrl;
 
-  // ─── 0. Malformed JSON guard ───
-  // Route handlers call request.json() inside try/catch blocks that return
-  // 500 on SyntaxError. Reject unparseable JSON bodies up front with a 400.
-  // Only applies to application/json payloads — multipart uploads etc. pass.
-  const contentType = request.headers.get('content-type') || '';
-  if (
-    ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method) &&
-    contentType.includes('application/json')
-  ) {
-    try {
-      await request.clone().json();
-    } catch {
-      return NextResponse.json(
-        { error: 'Invalid JSON body' },
-        { status: 400, headers: { 'Cache-Control': 'no-store', 'Vary': 'Cookie' } }
-      );
-    }
-  }
+  // NOTE: no malformed-JSON guard here. Reading the body in middleware
+  // (request.clone().json()) consumes the request stream on some runtimes,
+  // which left every POST API route with an empty body. Route handlers
+  // already parse their own body inside try/catch.
 
   // ─── 1. Admin Authentication Protection ───
   const adminCookie = request.cookies.get('admin_session')?.value;
