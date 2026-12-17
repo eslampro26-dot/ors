@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cities, getCategoryName, getTripTiers, translateDuration } from '@/lib/data';
 import { getTripsCached, withFallback } from '@/lib/data-cache';
-import { findTripBySlug, tripPath } from '@/lib/trip-url';
+import { findTripBySlug, tripPath, tripPageOutcome } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
 import RichText from '@/components/RichText';
 import { cleanTitle, tripTierExcerpt } from '@/lib/text';
@@ -21,6 +21,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
 
 async function loadTrip(slug, category, tripSlugParam) {
   let trips = [];
+  let stale = false;
   try {
     // The same fallback the home page and the sitemap use: when the catalogue
     // read fails (Firestore quota, a cold instance) the deployment snapshot is
@@ -29,14 +30,15 @@ async function loadTrip(slug, category, tripSlugParam) {
     // the outage the snapshot exists for.
     const catalogue = await withFallback('trips', () => getTripsCached());
     trips = Array.isArray(catalogue?.data) ? catalogue.data : [];
+    stale = Boolean(catalogue?.stale);
   } catch (err) {
     console.warn('[trip page] catalogue unavailable:', err?.message || err);
-    return { trips: [], trip: null };
+    return { trips: [], trip: null, stale: true };
   }
   const inCity = (trips || []).filter(
     (t) => String(t?.slug || t?.citySlug || '') === String(slug) && String(t?.category || t?.catId || '') === String(category)
   );
-  return { trips: inCity, trip: findTripBySlug(inCity, tripSlugParam) };
+  return { trips: inCity, trip: findTripBySlug(inCity, tripSlugParam), stale };
 }
 
 function absoluteImage(image) {
@@ -49,10 +51,20 @@ function absoluteImage(image) {
 export async function generateMetadata({ params }) {
   const { slug, category, trip: tripSlugParam } = await params;
   const city = cities.find((c) => c.slug === slug);
-  const { trip } = await loadTrip(slug, category, tripSlugParam);
+  const { trip, stale } = await loadTrip(slug, category, tripSlugParam);
+  const outcome = tripPageOutcome({ trip, stale });
   // 404 from here, not from the component: the status has to be decided before
   // the response starts streaming, or an unknown trip answers 200 with a soft 404.
-  if (!trip) notFound();
+  // A failed read is not a 404: the trip may exist, so it stays out of the index
+  // instead of being reported as permanently gone.
+  if (outcome === 'unavailable') {
+    return {
+      title: 'Trip temporarily unavailable | ORLUXUS',
+      description: 'This trip page could not be loaded just now. Please try again in a moment.',
+      robots: { index: false, follow: false },
+    };
+  }
+  if (outcome === 'missing') notFound();
 
   const locale = await getServerLocale();
   const cityName = cityNameFor(city, locale) || slug;
@@ -95,8 +107,36 @@ export default async function TripPage({ params, searchParams }) {
   const catInfo = city.categories?.find((c) => c.id === category);
   if (!catInfo) notFound();
 
-  const { trip, trips } = await loadTrip(slug, category, tripSlugParam);
-  if (!trip) notFound();
+  const { trip, trips, stale } = await loadTrip(slug, category, tripSlugParam);
+  const outcome = tripPageOutcome({ trip, stale });
+  if (outcome === 'missing') notFound();
+
+  if (outcome === 'unavailable') {
+    // The catalogue could not be read and the snapshot does not hold this trip.
+    // It may well exist, so say "not right now" rather than "gone".
+    const retryHref = `/city/${slug}/${category}/${tripSlugParam}`;
+    return (
+      <main style={{ minHeight: '70vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '64px 24px' }}>
+        <div style={{ maxWidth: '520px', textAlign: 'center' }}>
+          <p style={{ color: 'var(--gold-500, #C59B27)', letterSpacing: '2px', fontSize: '12px', textTransform: 'uppercase' }}>
+            ORLUXUS
+          </p>
+          <h1 style={{ fontSize: '26px', margin: '10px 0 12px' }}>This trip page is not loading right now</h1>
+          <p style={{ color: 'var(--text-secondary, #555)', lineHeight: 1.7, marginBottom: '22px' }}>
+            Something on our side is slow at the moment, so the details of this trip could not be shown.
+            The trip itself has not been removed. Try again in a moment, or ask us on WhatsApp and we will
+            send you the details straight away.
+          </p>
+          <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <a className="btn btn-primary" href={retryHref} style={{ padding: '0.8rem 1.6rem' }}>Try again</a>
+            <a className="btn btn-secondary" href="https://wa.me/201038820019" target="_blank" rel="noopener noreferrer" style={{ padding: '0.8rem 1.6rem' }}>
+              Ask on WhatsApp
+            </a>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   // The visitor's language, read from the cookie the switcher writes: a server
   // component cannot see the client's language context.

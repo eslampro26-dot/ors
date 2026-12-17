@@ -35,3 +35,13 @@ export function findTripBySlug(trips, slug) {
 export function isLiveTrip(trip) {
   return Boolean(trip) && trip.deleted !== true;
 }
+
+// What a trip URL should answer. A catalogue read that failed cannot prove the
+// trip is gone, so it must never be reported as permanently missing: the page
+// says it is temporarily unavailable instead of answering 404 for something that
+// exists. Only a live read that does not contain the trip is a real 404.
+export function tripPageOutcome({ trip, stale = false } = {}) {
+  if (trip && trip.deleted !== true) return 'ok';
+  if (stale) return 'unavailable';
+  return 'missing';
+}
