@@ -29,10 +29,11 @@ const LIST_FIELDS = [
   'description', 'descriptionAr', 'descriptionEn',
   'price',
   'economyPrice', 'businessPrice', 'vipPrice',
-  'childPrice', 'infantPrice', 'additionalPersonPrice',
+  'childPrice', 'infantPrice', 'additionalPersonPrice', 'extraPersonTiers',
   'economyChildPrice', 'economyInfantPrice', 'economyAdditionalPersonPrice',
   'businessChildPrice', 'businessInfantPrice', 'businessAdditionalPersonPrice',
   'vipChildPrice', 'vipInfantPrice', 'vipAdditionalPersonPrice',
+  'economyExtraPersonPrices', 'businessExtraPersonPrices', 'vipExtraPersonPrices',
   'enableTiers', 'displayPrice',
   'image', 'images', 'duration', 'locationUrl', 'rating', 'reviews',
   'deleted'

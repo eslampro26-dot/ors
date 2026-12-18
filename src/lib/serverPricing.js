@@ -7,6 +7,7 @@ import { getTripById, getPackageById, getSettings } from '@/lib/db.admin';
 import { getTripTiers } from '@/lib/data';
 import { calculateEgpSettlement } from '@/lib/currency';
 import { unitPriceFor } from '@/lib/pricing';
+import { extraPersonPrices, personPricesFor } from '@/lib/personPricing';
 import { priceStay, todayIn } from '@/lib/hotelPricing';
 
 const toNum = (v) => {
@@ -312,28 +313,29 @@ export async function computeBookingQuote(input = {}) {
       if (configured > 0) appPrice = configured;
     }
 
-    const extraPersonTiers = Array.isArray(item.extraPersonTiers)
-      ? item.extraPersonTiers.map(toNum).filter(n => n >= 0)
-      : [];
+    // Every person in the party, each at the price their category gives that
+    // person: 1st at the category price, 2nd at the category's extra-person
+    // price, 3rd and beyond at the category's own list (falling back to the
+    // record's shared list, then to the 2nd person's price). lib/personPricing
+    // owns that order; this loop only turns the result into checkout lines.
+    const personPrices = personPricesFor({
+      travelers,
+      basePrice,
+      secondPersonPrice: appPrice,
+      extraPrices: extraPersonPrices({ tier: activeTier, record: item }),
+    });
 
-    for (let p = 2; p <= travelers; p++) {
-      let personRate;
-      if (p === 2) {
-        personRate = appPrice;
-      } else {
-        const tierIdx = p - 3;
-        personRate = extraPersonTiers[tierIdx] !== undefined
-          ? extraPersonTiers[tierIdx]
-          : (extraPersonTiers.length > 0 ? extraPersonTiers[extraPersonTiers.length - 1] : appPrice);
-      }
-      adultsExtraTotal += personRate;
+    for (const { person, rate } of personPrices) {
+      if (person === 1) continue; // the first person is the base line above
+      adultsExtraTotal += rate;
       lines.push({
         kind: 'person',
+        personNumber: person,
         label: unit?.label || 'Standard',
         unit: 'person',
         qty: 1,
-        unitPrice: round2(personRate),
-        total: round2(personRate),
+        unitPrice: round2(rate),
+        total: round2(rate),
       });
     }
   }

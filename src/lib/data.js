@@ -499,6 +499,12 @@ export function translateDuration(trip, locale = 'en') {
 
 // Generates 3 tiers for a given trip
 
+// Per-person price lists are stored as arrays of numbers; anything else in the
+// field is ignored rather than turned into a price.
+const cleanPriceList = (list) => (Array.isArray(list) ? list : [])
+  .map((value) => Number(value))
+  .filter((n) => Number.isFinite(n) && n >= 0);
+
 export function getTripTiers(trip) {
   const basePrice = Number(trip.price) || Number(trip.economyPrice) || 30;
   
@@ -517,6 +523,8 @@ export function getTripTiers(trip) {
       zh: "标准", ja: "標準"
     },
     price: hasCustomTiers ? (Number(trip.economyPrice) || basePrice) : basePrice,
+    // Persons 3, 4, 5... in this category, each at its own price.
+    extraPersonPrices: cleanPriceList(trip.economyExtraPersonPrices),
     childPrice: hasCustomTiers ? (Number(trip.economyChildPrice) || Number(trip.childPrice) || 0) : (Number(trip.childPrice) || 0),
     childPrice2: hasCustomTiers
       ? (trip.economyChildPrice2 !== null && trip.economyChildPrice2 !== undefined ? Number(trip.economyChildPrice2) : (trip.childPrice2 !== null && trip.childPrice2 !== undefined ? Number(trip.childPrice2) : null))
@@ -552,6 +560,7 @@ export function getTripTiers(trip) {
         zh: "公务舱", ja: "ビジネスクラス"
       },
       price: Number(trip.businessPrice),
+      extraPersonPrices: cleanPriceList(trip.businessExtraPersonPrices),
       childPrice: Number(trip.businessChildPrice) || Number(trip.childPrice) || 0,
       childPrice2: trip.businessChildPrice2 !== null && trip.businessChildPrice2 !== undefined ? Number(trip.businessChildPrice2) : (trip.childPrice2 !== null && trip.childPrice2 !== undefined ? Number(trip.childPrice2) : null),
       infantPrice: Number(trip.businessInfantPrice) || Number(trip.infantPrice) || 0,
@@ -580,6 +589,7 @@ export function getTripTiers(trip) {
         zh: "VIP 豪华舱", ja: "VIPクラス"
       },
       price: Number(trip.vipPrice),
+      extraPersonPrices: cleanPriceList(trip.vipExtraPersonPrices),
       childPrice: Number(trip.vipChildPrice) || Number(trip.childPrice) || 0,
       childPrice2: trip.vipChildPrice2 !== null && trip.vipChildPrice2 !== undefined ? Number(trip.vipChildPrice2) : (trip.childPrice2 !== null && trip.childPrice2 !== undefined ? Number(trip.childPrice2) : null),
       infantPrice: Number(trip.vipInfantPrice) || Number(trip.infantPrice) || 0,

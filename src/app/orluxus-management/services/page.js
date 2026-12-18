@@ -108,6 +108,15 @@ function withConfirmedRow(items, confirmed) {
   return next;
 }
 
+// Prices typed into a per-person list, as the numbers the record stores. A
+// blank row is a row the operator added and did not fill yet, so it is dropped
+// rather than saved as a free person.
+function cleanPriceInputs(list) {
+  return (Array.isArray(list) ? list : [])
+    .map((value) => parseFloat(value))
+    .filter((n) => !isNaN(n) && n >= 0);
+}
+
 function editedFormKeys(payload, currentForm, openedForm) {
   const same = (a, b) => String(a ?? '') === String(b ?? '');
   return Object.keys(payload)
@@ -177,6 +186,10 @@ export default function AdminServices() {
     economyAdditionalPersonPrice: '',
     businessAdditionalPersonPrice: '',
     vipAdditionalPersonPrice: '',
+    // Persons 3, 4, 5... per category, each with its own price.
+    economyExtraPersonPrices: [],
+    businessExtraPersonPrices: [],
+    vipExtraPersonPrices: [],
     commissionTier1: '10',
     commissionTier2: '15',
     commissionTier3: '20',
@@ -550,6 +563,9 @@ export default function AdminServices() {
       economyAdditionalPersonPrice: String(item.economyAdditionalPersonPrice ?? ''),
       businessAdditionalPersonPrice: String(item.businessAdditionalPersonPrice ?? ''),
       vipAdditionalPersonPrice: String(item.vipAdditionalPersonPrice ?? ''),
+      economyExtraPersonPrices: Array.isArray(item.economyExtraPersonPrices) ? item.economyExtraPersonPrices.map(String) : [],
+      businessExtraPersonPrices: Array.isArray(item.businessExtraPersonPrices) ? item.businessExtraPersonPrices.map(String) : [],
+      vipExtraPersonPrices: Array.isArray(item.vipExtraPersonPrices) ? item.vipExtraPersonPrices.map(String) : [],
       economyDesc: item.economyDesc || '',
       businessDesc: item.businessDesc || '',
       vipDesc: item.vipDesc || '',
@@ -644,6 +660,9 @@ export default function AdminServices() {
       economyAdditionalPersonPrice: String(trip.economyAdditionalPersonPrice || trip.additionalPersonPrice || ''),
       businessAdditionalPersonPrice: String(trip.businessAdditionalPersonPrice || ''),
       vipAdditionalPersonPrice: String(trip.vipAdditionalPersonPrice || ''),
+      economyExtraPersonPrices: Array.isArray(trip.economyExtraPersonPrices) ? trip.economyExtraPersonPrices.map(String) : [],
+      businessExtraPersonPrices: Array.isArray(trip.businessExtraPersonPrices) ? trip.businessExtraPersonPrices.map(String) : [],
+      vipExtraPersonPrices: Array.isArray(trip.vipExtraPersonPrices) ? trip.vipExtraPersonPrices.map(String) : [],
       commissionTier1: String(trip.commissionTier1 ?? '10'),
       commissionTier2: String(trip.commissionTier2 ?? '15'),
       commissionTier3: String(trip.commissionTier3 ?? '20'),
@@ -739,6 +758,9 @@ export default function AdminServices() {
         vipInfantPrice: useTierPrices ? (parseFloat(vipInfantPrice) || 0) : 0,
         additionalPersonPrice: parseFloat(additionalPersonPrice) || 0,
         extraPersonTiers: (formData.extraPersonTiers || []).map(v => parseFloat(v)).filter(v => !isNaN(v) && v >= 0),
+        economyExtraPersonPrices: cleanPriceInputs(formData.economyExtraPersonPrices),
+        businessExtraPersonPrices: cleanPriceInputs(formData.businessExtraPersonPrices),
+        vipExtraPersonPrices: cleanPriceInputs(formData.vipExtraPersonPrices),
         commissionTier1: parseFloat(formData.commissionTier1) || 0,
         commissionTier2: parseFloat(formData.commissionTier2) || 0,
         commissionTier3: parseFloat(formData.commissionTier3) || 0,
@@ -979,6 +1001,9 @@ export default function AdminServices() {
           vipInfantPrice: pkgHadTiers ? (parseFloat(vipInfantPrice) || 0) : 0,
           additionalPersonPrice: parseFloat(additionalPersonPrice) || 0,
         extraPersonTiers: (formData.extraPersonTiers || []).map(v => parseFloat(v)).filter(v => !isNaN(v) && v >= 0),
+        economyExtraPersonPrices: cleanPriceInputs(formData.economyExtraPersonPrices),
+        businessExtraPersonPrices: cleanPriceInputs(formData.businessExtraPersonPrices),
+        vipExtraPersonPrices: cleanPriceInputs(formData.vipExtraPersonPrices),
         commissionTier1: parseFloat(formData.commissionTier1) || 0,
         commissionTier2: parseFloat(formData.commissionTier2) || 0,
         commissionTier3: parseFloat(formData.commissionTier3) || 0,
@@ -1905,7 +1930,7 @@ export default function AdminServices() {
                 <div className={styles.formGroup} style={{ margin: 0 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
                     <label style={{ fontSize: '0.82rem', color: 'var(--gold-400)', margin: 0 }}>
-                      Extra Person (€) <span style={{ color: 'var(--text-tertiary)', fontSize: '0.75rem' }}>2nd adult</span>
+                      Extra Person (€) <span style={{ color: 'var(--text-tertiary)', fontSize: '0.75rem' }}>2nd adult · used when categories are off, or a category has no prices of its own</span>
                     </label>
                     <button
                       type="button"
@@ -2128,42 +2153,119 @@ export default function AdminServices() {
                   )}
 
                   {useTierPrices && (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.8rem', marginTop: '0.8rem' }}>
-                      <div className={styles.formGroup} style={{ margin: 0 }}>
-                        <label style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>👤 Economy Extra Person (€)</label>
-                        <input
-                          type="number"
-                          name="economyAdditionalPersonPrice"
-                          value={formData.economyAdditionalPersonPrice || ''}
-                          onChange={handleInputChange}
-                          placeholder="Example: 30"
-                          className={styles.input}
-                          min="0"
-                        />
-                      </div>
-                      <div className={styles.formGroup} style={{ margin: 0 }}>
-                        <label style={{ color: 'var(--gold-400)', fontSize: '0.85rem' }}>👤 Business Extra Person (€)</label>
-                        <input
-                          type="number"
-                          name="businessAdditionalPersonPrice"
-                          value={formData.businessAdditionalPersonPrice || ''}
-                          onChange={handleInputChange}
-                          placeholder="Example: 50"
-                          className={styles.input}
-                          min="0"
-                        />
-                      </div>
-                      <div className={styles.formGroup} style={{ margin: 0 }}>
-                        <label style={{ color: 'var(--coral-400)', fontSize: '0.85rem' }}>👤 VIP Extra Person (€)</label>
-                        <input
-                          type="number"
-                          name="vipAdditionalPersonPrice"
-                          value={formData.vipAdditionalPersonPrice || ''}
-                          onChange={handleInputChange}
-                          placeholder="Example: 80"
-                          className={styles.input}
-                          min="0"
-                        />
+                    <div style={{ marginTop: '0.9rem' }}>
+                      <h4 style={{ margin: '0 0 0.35rem 0', color: 'var(--text-primary)', fontSize: '0.95rem' }}>👥 People &amp; prices in each category</h4>
+                      <p style={{ margin: '0 0 0.7rem 0', fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
+                        Every category takes any number of people, each at its own price: 1st person, 2nd person, 3rd person and so on.
+                        Add a person to set their price. The price of the last person you add is what everyone after them pays, so a
+                        group of ten always has a price.
+                      </p>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.8rem' }}>
+                        {[
+                          { label: 'Economy', color: 'var(--text-secondary)', priceField: 'economyPrice', secondField: 'economyAdditionalPersonPrice', listField: 'economyExtraPersonPrices' },
+                          { label: 'Business', color: 'var(--gold-400)', priceField: 'businessPrice', secondField: 'businessAdditionalPersonPrice', listField: 'businessExtraPersonPrices' },
+                          { label: 'VIP', color: 'var(--coral-400)', priceField: 'vipPrice', secondField: 'vipAdditionalPersonPrice', listField: 'vipExtraPersonPrices' },
+                        ].map((category) => {
+                          const extraPrices = formData[category.listField] || [];
+                          const personLabel = (n) => `${n}${n === 3 ? 'rd' : 'th'}`;
+                          return (
+                            <div key={category.listField} style={{ padding: '0.7rem 0.8rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'rgba(255,255,255,0.02)' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginBottom: '0.5rem' }}>
+                                <label style={{ color: category.color, fontSize: '0.85rem', margin: 0, fontWeight: '700' }}>{category.label}</label>
+                                <button
+                                  type="button"
+                                  onClick={() => setFormData(prev => ({
+                                    ...prev,
+                                    [category.listField]: [...(prev[category.listField] || []), ''],
+                                  }))}
+                                  title={`Add a person to ${category.label}`}
+                                  style={{
+                                    padding: '2px 8px',
+                                    borderRadius: '6px',
+                                    background: 'rgba(16, 185, 129, 0.18)',
+                                    border: '1px solid #10b981',
+                                    color: '#10b981',
+                                    fontSize: '0.75rem',
+                                    fontWeight: '800',
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  ➕ Add person
+                                </button>
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <span style={{ fontSize: '0.74rem', color: 'var(--text-tertiary)', minWidth: '84px', flexShrink: 0 }}>1st person (€)</span>
+                                <input
+                                  type="number"
+                                  name={category.priceField}
+                                  value={formData[category.priceField] || ''}
+                                  onChange={handleInputChange}
+                                  placeholder="Example: 45"
+                                  className={styles.input}
+                                  style={{ padding: '0.35rem 0.55rem', fontSize: '0.82rem', flex: '1 1 auto', minWidth: 0, width: '100%' }}
+                                  min="1"
+                                />
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px' }}>
+                                <span style={{ fontSize: '0.74rem', color: 'var(--text-tertiary)', minWidth: '84px', flexShrink: 0 }}>2nd person (€)</span>
+                                <input
+                                  type="number"
+                                  name={category.secondField}
+                                  value={formData[category.secondField] || ''}
+                                  onChange={handleInputChange}
+                                  placeholder="Example: 30"
+                                  className={styles.input}
+                                  style={{ padding: '0.35rem 0.55rem', fontSize: '0.82rem', flex: '1 1 auto', minWidth: 0, width: '100%' }}
+                                  min="0"
+                                />
+                              </div>
+                              {extraPrices.map((value, index) => (
+                                <div key={index} style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px' }}>
+                                  <span style={{ fontSize: '0.74rem', color: 'var(--text-tertiary)', minWidth: '84px', flexShrink: 0 }}>{personLabel(index + 3)} person (€)</span>
+                                  <input
+                                    type="number"
+                                    value={value}
+                                    onChange={(e) => {
+                                      const next = e.target.value;
+                                      setFormData(prev => {
+                                        const list = [...(prev[category.listField] || [])];
+                                        list[index] = next;
+                                        return { ...prev, [category.listField]: list };
+                                      });
+                                    }}
+                                    placeholder={`Example: ${Math.max(5, 45 - (index + 1) * 5)}`}
+                                    className={styles.input}
+                                    style={{ padding: '0.35rem 0.55rem', fontSize: '0.82rem', flex: '1 1 auto', minWidth: 0, width: '100%' }}
+                                    min="0"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => setFormData(prev => ({
+                                      ...prev,
+                                      [category.listField]: (prev[category.listField] || []).filter((_, i) => i !== index),
+                                    }))}
+                                    style={{
+                                      padding: '4px 8px',
+                                      borderRadius: '6px',
+                                      background: 'rgba(239, 68, 68, 0.15)',
+                                      border: '1px solid rgba(239, 68, 68, 0.4)',
+                                      color: '#f87171',
+                                      fontSize: '0.74rem',
+                                      cursor: 'pointer',
+                                    }}
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                              ))}
+                              {extraPrices.length === 0 && (
+                                <p style={{ margin: '6px 0 0', fontSize: '0.7rem', color: 'var(--text-tertiary)' }}>
+                                  From the 3rd person everyone pays the 2nd person&apos;s price until you add a price for them.
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   )}

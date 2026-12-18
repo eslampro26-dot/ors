@@ -1667,6 +1667,10 @@ function CheckoutContent() {
     const infantsParam = Number(rec.infants) || 0;
     const basePriceParam = Number(rec.adultPrice) || 0;
     const additionalPersonPriceParam = Number(rec.additionalPersonPrice) || Number(rec.adultPrice) || 0;
+    // What the server actually charged, line by line, as it stored it with the
+    // booking. Each person can carry its own price, so the invoice reads these
+    // lines instead of rebuilding an average.
+    const priceBreakdownParam = rec.priceBreakdown && typeof rec.priceBreakdown === 'object' ? rec.priceBreakdown : null;
     const childPriceParam = Number(rec.childPrice) || 0;
     const infantPriceParam = Number(rec.infantPrice) || 0;
 
@@ -1926,21 +1930,43 @@ function CheckoutContent() {
                 {(() => {
                   const childrenRowTotal = (childPriceParam > 0 ? childPriceParam : 0) * childrenParam;
                   const infantsRowTotal = (infantPriceParam > 0 ? infantPriceParam : 0) * infantsParam;
-                  
-                  const calculatedAdultsTotal = basePriceParam > 0 
-                    ? (basePriceParam + additionalPersonPriceParam * Math.max(travelersParam - 1, 0))
-                    : (travelersParam > 0 ? (originalParam - childrenRowTotal - infantsRowTotal) : originalParam);
+
+                  // The booking's own price lines, when the record carries them.
+                  // One line per person at the price that person was charged, so
+                  // a party priced 300 / 250 / 200 reads as those three numbers.
+                  const storedLines = Array.isArray(priceBreakdownParam?.lines) ? priceBreakdownParam.lines : [];
+                  const adultLines = storedLines.filter((line) => line.kind === 'base' || line.kind === 'person');
+                  const adultsFromLines = adultLines.reduce((sum, line) => sum + (Number(line.total) || 0), 0);
+                  const extrasFromLines = storedLines
+                    .filter((line) => line.kind === 'extra')
+                    .reduce((sum, line) => sum + (Number(line.total) || 0), 0);
+
+                  const calculatedAdultsTotal = adultsFromLines > 0
+                    ? adultsFromLines
+                    : (basePriceParam > 0
+                      ? (basePriceParam + additionalPersonPriceParam * Math.max(travelersParam - 1, 0))
+                      : (travelersParam > 0 ? (originalParam - childrenRowTotal - infantsRowTotal) : originalParam));
 
                   // If extras exist, extrasCost is whatever remains in originalParam
-                  const extrasCost = extrasParam 
-                    ? Math.max(0, originalParam - (basePriceParam > 0 ? calculatedAdultsTotal : (calculatedAdultsTotal > 0 ? calculatedAdultsTotal : 0)) - childrenRowTotal - infantsRowTotal)
-                    : 0;
+                  const extrasCost = storedLines.length
+                    ? extrasFromLines
+                    : (extrasParam
+                      ? Math.max(0, originalParam - (basePriceParam > 0 ? calculatedAdultsTotal : (calculatedAdultsTotal > 0 ? calculatedAdultsTotal : 0)) - childrenRowTotal - infantsRowTotal)
+                      : 0);
 
-                  const finalAdultsTotal = extrasCost > 0 && basePriceParam <= 0 
+                  const finalAdultsTotal = extrasCost > 0 && basePriceParam <= 0
                     ? Math.max(0, calculatedAdultsTotal - extrasCost)
                     : calculatedAdultsTotal;
 
                   const perAdultRate = travelersParam > 0 ? (finalAdultsTotal / travelersParam) : finalAdultsTotal;
+
+                  // The rate column: the person-by-person ladder when the record
+                  // has it ("€300 + €250 + €200"), otherwise the old shorthand.
+                  const adultRateLabel = adultLines.length > 1
+                    ? adultLines.map((line) => toAccount(Number(line.unitPrice) || 0)).join(' + ')
+                    : (basePriceParam > 0
+                      ? (travelersParam === 1 ? toAccount(basePriceParam) : `${toAccount(basePriceParam)} + ${toAccount(additionalPersonPriceParam)}×${travelersParam-1}`)
+                      : toAccount(perAdultRate));
 
                   return (
                     <>
@@ -1949,7 +1975,7 @@ function CheckoutContent() {
                           {titleParam || 'Egypt Travel Package'} {locale === 'ar' ? '(كبار)' : '(Adults)'} × {travelersParam}
                         </td>
                         <td style={{ padding: '0.9rem 1rem', textAlign: 'center', fontFamily: 'var(--font-en)' }}>{travelersParam}</td>
-                        <td style={{ padding: '0.9rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)' }}>{basePriceParam > 0 ? (travelersParam === 1 ? toAccount(basePriceParam) : `${toAccount(basePriceParam)} + ${toAccount(additionalPersonPriceParam)}×${travelersParam-1}`) : toAccount(perAdultRate)}</td>
+                        <td style={{ padding: '0.9rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)' }}>{adultRateLabel}</td>
                         <td style={{ padding: '0.9rem 1rem', textAlign: 'right', fontFamily: 'var(--font-en)', fontWeight: 'bold' }}>
                           {toAccount(finalAdultsTotal)}
                         </td>

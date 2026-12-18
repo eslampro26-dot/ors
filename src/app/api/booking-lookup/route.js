@@ -124,6 +124,9 @@ export async function GET(request) {
       receiptBankName: found.receiptBankName || found.bankName || '',
       bankName: found.bankName || found.receiptBankName || '',
       additionalPersonPrice: Number(found.additionalPersonPrice) || 0,
+      // The lines the booking was charged on, so the invoice can show each
+      // person's own price instead of an average.
+      priceBreakdown: found.priceBreakdown && typeof found.priceBreakdown === 'object' ? found.priceBreakdown : null,
       specialRequests: found.specialRequests || found.comments || '',
       createdAt: found.createdAt || '',
       electronicSignature: found.electronicSignature || {
