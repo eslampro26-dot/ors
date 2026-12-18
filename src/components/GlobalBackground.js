@@ -1,11 +1,12 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import Image from 'next/image';
 
-const BG_IMAGES = [
-  'https://images.unsplash.com/photo-1539650116574-8efeb43e2750?auto=format&fit=crop&w=1920&q=85',
-];
+// Served from our own domain as a pre-compressed WebP. The photo used to come
+// from images.unsplash.com through the Next.js image optimizer, which meant a
+// 626 KB download plus a serverless invocation before the hero could paint -
+// and an external host that is slow or unreachable on some Egyptian networks.
+const BG_IMAGES = ['/hero_bg.webp'];
 
 export default function GlobalBackground() {
   const [currentImg, setCurrentImg] = useState(BG_IMAGES[0]);
@@ -52,29 +53,29 @@ export default function GlobalBackground() {
 
   return (
     <div className="global-bg-container">
-      {/* Current Hero Image using next/image with priority={true} & quality={85} for ultra-fast LCP */}
+      {/* Hero photo: a plain <img> served from our own domain, preloaded in the head */}
       <div className="global-bg-slide active">
-        <Image
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
           src={currentImg}
           alt="ORLUXUS Hero Experience"
-          fill
-          priority={true}
-          quality={85}
+          fetchPriority="high"
+          decoding="async"
+          srcSet="/hero_bg-960.webp 960w, /hero_bg.webp 1400w"
           sizes="100vw"
-          style={{ objectFit: 'cover', objectPosition: 'center' }}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }}
         />
       </div>
 
       {/* Next image for smooth cross-fade */}
       {nextImg && (
         <div className={`global-bg-slide${showNext ? ' active' : ''}`}>
-          <Image
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
             src={nextImg}
             alt="ORLUXUS Luxury Destination"
-            fill
-            quality={85}
-            sizes="100vw"
-            style={{ objectFit: 'cover', objectPosition: 'center' }}
+            decoding="async"
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }}
           />
         </div>
       )}

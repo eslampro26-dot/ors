@@ -46,7 +46,7 @@ function priceOf(item) {
 function imageOf(item) {
   const raw = item.image || (Array.isArray(item.images) ? item.images[0] : '') || '';
   // Legacy documents still hold base64 images; those never reach the page.
-  if (typeof raw !== 'string' || !raw || raw.startsWith('data:')) return '/egypt_bg.jpg';
+  if (typeof raw !== 'string' || !raw || raw.startsWith('data:')) return '/egypt_bg.webp';
   return raw;
 }
 

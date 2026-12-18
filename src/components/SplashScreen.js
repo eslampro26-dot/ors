@@ -5,19 +5,19 @@ import { useState, useEffect } from 'react';
 const INTRO_SLIDES = [
   {
     // Pyramids of Giza - verified Egyptian landmark
-    url: '/egypt_bg.jpg',
+    url: '/egypt_bg.webp',
     title: 'THE PYRAMIDS OF GIZA',
     subtitle: 'TIMELESS HERITAGE'
   },
   {
     // Hurghada / Red Sea Beach - verified Egyptian resort coast
-    url: '/egypt_bg.jpg',
+    url: '/egypt_bg.webp',
     title: 'THE RED SEA COAST',
     subtitle: 'CRYSTAL CLEAR WATERS'
   },
   {
     // Luxor Temple at night - verified Egyptian ancient temple
-    url: '/egypt_bg.jpg',
+    url: '/egypt_bg.webp',
     title: 'LUXOR & NILE VALLEY',
     subtitle: 'WHERE HISTORY LIVES'
   }
@@ -40,7 +40,23 @@ export default function SplashScreen() {
     }
 
     if (!hasViewed || forceSplash) {
-      setVisible(true);
+      // Only show the splash once its photo is decoded, so a slow connection
+      // never gets a bare dark panel. If the photo is not ready quickly we skip
+      // the intro and let the real page paint instead.
+      const img = new window.Image();
+      let started = false;
+      const start = () => {
+        if (started) return;
+        started = true;
+        setVisible(true);
+      };
+      img.onload = start;
+      img.onerror = start;
+      img.src = '/egypt_bg.webp';
+      if (img.decode) {
+        img.decode().then(start).catch(start);
+      }
+      const bail = setTimeout(start, 800);
 
       // Slide Transitions
       const slide1 = setTimeout(() => setActiveIndex(1), 1100);
@@ -60,6 +76,7 @@ export default function SplashScreen() {
       }, 3700);
 
       return () => {
+        clearTimeout(bail);
         clearTimeout(slide1);
         clearTimeout(slide2);
         clearTimeout(fadeTimer);

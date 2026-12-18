@@ -224,7 +224,7 @@ h1, h2, h3, h4, h5, h6, .section-title {
 .fluid-bg-image {
   position: absolute;
   inset: -5%;
-  background-image: url('/egypt_bg.jpg');
+  background-image: url('/egypt_bg.webp');
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;

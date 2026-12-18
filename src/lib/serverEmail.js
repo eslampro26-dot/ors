@@ -2,9 +2,12 @@ import nodemailer from 'nodemailer';
 import { getSettings } from '@/lib/db.admin';
 import { generateContract } from '@/lib/contractGenerator';
 
-// Default SMTP fallbacks
-const SMTP_HOST_DEFAULT = process.env.SMTP_HOST || 'smtp.gmail.com';
-const SMTP_PORT_DEFAULT = parseInt(process.env.SMTP_PORT || '587');
+// SMTP: server-only env vars win, then the admin settings document, then a
+// last-resort default. The old code made the env default always truthy
+// ('smtp.gmail.com'), so a host saved in settings was silently ignored and
+// every send went to the wrong server.
+const SMTP_HOST_DEFAULT = process.env.SMTP_HOST || '';
+const SMTP_PORT_DEFAULT = parseInt(process.env.SMTP_PORT || '0', 10);
 const SMTP_USER_DEFAULT = process.env.SMTP_USER || '';
 const SMTP_PASS_DEFAULT = process.env.SMTP_PASS || '';
 const COMPANY_EMAIL_DEFAULT = process.env.COMPANY_EMAIL || 'info@orluxus.com';
@@ -223,12 +226,26 @@ export async function sendBookingEmailServer(bookingData) {
 
     // SMTP credentials come from server-only env vars first; the settings
     // document is only a transition fallback until secrets are migrated.
-    const activeSmtpHost = SMTP_HOST_DEFAULT || settings?.smtpHost || '';
-    const activeSmtpPort = process.env.SMTP_PORT
-      ? parseInt(process.env.SMTP_PORT, 10)
-      : parseInt(settings?.smtpPort || SMTP_PORT_DEFAULT.toString(), 10);
-    const activeSmtpUser = SMTP_USER_DEFAULT || settings?.smtpUser || '';
-    const activeSmtpPass = SMTP_PASS_DEFAULT || settings?.smtpPass || '';
+    // Server-only SMTP document (never the public settings doc, which strips
+    // secrets on write). Env vars still win when they are set.
+    let serverSmtp = {};
+    try {
+      const { getAdminDb } = await import('@/lib/firebaseAdmin');
+      const db = getAdminDb();
+      if (db) {
+        const snap = await db.collection('serverConfig').doc('smtp').get();
+        serverSmtp = (snap.exists && snap.data()) || {};
+      }
+    } catch (e) {
+      console.warn('[serverEmail] serverConfig/smtp unreadable:', e?.message);
+    }
+
+    const activeSmtpHost = SMTP_HOST_DEFAULT || serverSmtp.host || settings?.smtpHost || '';
+    const activeSmtpPort = SMTP_PORT_DEFAULT
+      ? SMTP_PORT_DEFAULT
+      : parseInt(serverSmtp.port || settings?.smtpPort || '465', 10);
+    const activeSmtpUser = SMTP_USER_DEFAULT || serverSmtp.user || settings?.smtpUser || '';
+    const activeSmtpPass = SMTP_PASS_DEFAULT || serverSmtp.pass || settings?.smtpPass || '';
     const activeCompanyEmail = settings?.companyEmail || COMPANY_EMAIL_DEFAULT;
 
     const guestEmail = bookingData.email || bookingData.customerEmail;

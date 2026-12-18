@@ -747,7 +747,7 @@ export default function AdminServices() {
         businessAdditionalPersonPrice: useTierPrices ? (parseFloat(businessAdditionalPersonPrice) || 0) : 0,
         vipAdditionalPersonPrice: useTierPrices ? (parseFloat(vipAdditionalPersonPrice) || 0) : 0,
         duration,
-        image: image || '/egypt_bg.jpg',
+        image: image || '/egypt_bg.webp',
         images: images || [],
         videos: formData.videos || [],
         locationUrl: locationUrl || '',

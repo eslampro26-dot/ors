@@ -2,68 +2,30 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { bundledPolicyText } from '@/lib/policyTexts';
+import { getSettingsCached, invalidateSettingsCache } from '@/lib/settingsCache';
 
-// Module-level cache so we don't fetch on every component mount
-let _cache = null;
-let _promise = null;
+// The settings cache lives in a plain module so non-React callers (db.adapter)
+// can share the same single request.
+export { getSettingsCached, invalidateSettingsCache } from '@/lib/settingsCache';
 
-async function fetchSettings(retries = 2) {
-  if (_cache) return _cache;
-  if (_promise) return _promise;
-
-  _promise = (async () => {
-    for (let attempt = 0; attempt <= retries; attempt++) {
-      try {
-        const r = await fetch('/api/settings', { cache: 'no-store' });
-        if (r.ok) {
-          const data = await r.json();
-          _cache = data;
-          _promise = null;
-          return data;
-        }
-      } catch (e) {
-        if (attempt < retries) {
-          await new Promise(res => setTimeout(res, 500 * (attempt + 1)));
-        }
-      }
-    }
-    _promise = null;
-    return {};
-  })();
-
-  return _promise;
-}
-
-// Call this anywhere to invalidate cache (after admin saves)
-export function invalidateSettingsCache() {
-  _cache = null;
-}
-
-/**
- * Returns settings loaded from Firebase via /api/settings.
- * Falls back to empty object while loading.
- */
 export function useSettings() {
   const [settings, setSettings] = useState({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (_cache) {
-      setSettings(_cache);
-      setLoading(false);
-      return;
-    }
+    let alive = true;
     setLoading(true);
-    fetchSettings().then(data => {
+    getSettingsCached().then(data => {
+      if (!alive) return;
       setSettings(data || {});
       setLoading(false);
     });
+    return () => { alive = false; };
   }, []);
 
   const reload = useCallback(async () => {
-    _cache = null;
-    _promise = null;
-    const data = await fetchSettings();
+    invalidateSettingsCache();
+    const data = await getSettingsCached();
     setSettings(data);
   }, []);
 

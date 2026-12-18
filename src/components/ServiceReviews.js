@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { getSettingsCached } from '@/hooks/useSettings';
 
 /**
  * ServiceReviews Component
@@ -53,8 +54,7 @@ export default function ServiceReviews({ serviceId, locale }) {
 
   // ─── Fetch Google Review URL from admin settings ───
   useEffect(() => {
-    fetch('/api/settings')
-      .then(r => r.ok ? r.json() : null)
+    getSettingsCached()
       .then(data => {
         if (data?.googleReviewUrl) setGoogleReviewUrl(data.googleReviewUrl);
       })

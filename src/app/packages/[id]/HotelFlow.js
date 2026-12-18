@@ -16,11 +16,11 @@ import { buildGoogleMapsEmbedUrl } from '@/lib/googleMaps';
 import { priceStay } from '@/lib/hotelPricing';
 
 const packageBackgrounds = {
-  'relaxation': '/egypt_bg.jpg',
+  'relaxation': '/egypt_bg.webp',
   'cultural': '/tourism_bg_1781458159506.png',
-  'relaxation-cultural': '/egypt_bg.jpg',
+  'relaxation-cultural': '/egypt_bg.webp',
   'nile-cruise': '/tourism_bg_1781458159506.png',
-  'beach': '/egypt_bg.jpg',
+  'beach': '/egypt_bg.webp',
   'entertainment-pkg': '/tourism_bg_1781458159506.png'
 };
 
@@ -191,7 +191,7 @@ export default function HotelFlow({ id }) {
         paddingTop: 'var(--nav-height)',
         paddingBottom: '2rem',
         textAlign: 'center',
-        backgroundImage: `linear-gradient(rgba(10, 14, 23, 0.65), rgba(10, 14, 23, 0.75)), url(${packageBackgrounds[pkg.id] || '/egypt_bg.jpg'})`,
+        backgroundImage: `linear-gradient(rgba(10, 14, 23, 0.65), rgba(10, 14, 23, 0.75)), url(${packageBackgrounds[pkg.id] || '/egypt_bg.webp'})`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         backgroundAttachment: 'fixed',
@@ -474,7 +474,7 @@ export default function HotelFlow({ id }) {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                     <div style={{ position: 'relative', width: '100%', height: '240px', borderRadius: '12px', overflow: 'hidden' }}>
                       <img
-                        src={item.image || (item.images && item.images[0]) || '/egypt_bg.jpg'}
+                        src={item.image || (item.images && item.images[0]) || '/egypt_bg.webp'}
                         alt={item.titleEn || item.titleAr || 'Hotel'}
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />

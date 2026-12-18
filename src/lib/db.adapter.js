@@ -7,6 +7,7 @@
  */
 
 import { reportDataFailure, reportDataSuccess } from './dataStatus';
+import { getSettingsCached } from '@/lib/settingsCache';
 
 import {
   getTrips as fbGetTrips,
@@ -126,7 +127,7 @@ const ls = {
   },
   addTrip: (slug, category, tripData) => {
     const existing = lsGet(`trips_${slug}_${category}`, []);
-    const newTrip = { id: `custom-trip-${Date.now()}`, currency: 'EUR', rating: 5.0, reviews: 1, image: tripData.image || '/egypt_bg.jpg', ...tripData };
+    const newTrip = { id: `custom-trip-${Date.now()}`, currency: 'EUR', rating: 5.0, reviews: 1, image: tripData.image || '/egypt_bg.webp', ...tripData };
     lsSet(`trips_${slug}_${category}`, [...existing, newTrip]);
     return newTrip;
   },
@@ -591,7 +592,8 @@ export async function deleteReview(id) {
 // -- SOCIAL MEDIA --
 export async function getSocialMedia() {
   if (!isClient) return fbGetSocialMedia();
-  const settings = await apiCall('/api/settings');
+  // Shares the single cached /api/settings request with the rest of the page
+  const settings = await getSettingsCached();
   return settings || DEFAULT_SOCIAL;
 }
 

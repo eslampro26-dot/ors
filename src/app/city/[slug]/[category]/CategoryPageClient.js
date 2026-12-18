@@ -355,7 +355,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                     <div style={{
                       position: 'absolute',
                       inset: 0,
-                      backgroundImage: `url(${trip.image || '/egypt_bg.jpg'})`,
+                      backgroundImage: `url(${trip.image || '/egypt_bg.webp'})`,
                       backgroundSize: 'cover',
                       backgroundPosition: 'center center',
                       backgroundRepeat: 'no-repeat',
@@ -366,7 +366,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                     <div style={{
                       position: 'absolute',
                       inset: 0,
-                      backgroundImage: `url(${trip.image || '/egypt_bg.jpg'})`,
+                      backgroundImage: `url(${trip.image || '/egypt_bg.webp'})`,
                       backgroundSize: 'contain',
                       backgroundPosition: 'center center',
                       backgroundRepeat: 'no-repeat',
@@ -572,7 +572,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                             isOpen: true,
                             trip,
                             tier: activeTier,
-                            images: trip.images && trip.images.length > 0 ? trip.images : (trip.image ? [trip.image] : ['/egypt_bg.jpg']),
+                            images: trip.images && trip.images.length > 0 ? trip.images : (trip.image ? [trip.image] : ['/egypt_bg.webp']),
                             videos: trip.videos && trip.videos.length > 0 ? trip.videos : (trip.videoUrl ? [trip.videoUrl] : [])
                           });
                         }}

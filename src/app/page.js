@@ -12,7 +12,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { chrome } from '@/lib/chromeStrings';
 import { useCurrency } from '@/context/CurrencyContext';
 import { getMessages, messages } from '@/lib/messages';
-import { useSettings, getPolicyText } from '@/hooks/useSettings';
+import { useSettings, getPolicyText, getSettingsCached } from '@/hooks/useSettings';
 import TranslatedText from '@/components/TranslatedText';
 
 const CONTENT_FALLBACKS = {
@@ -138,16 +138,16 @@ export default function Home() {
         title: cityName,
         type: locale === 'ar' ? '🗺️ وجهة سياحية' : locale === 'de' ? '🗺️ Reiseziel' : locale === 'ru' ? '🗺️ Направление' : '🗺️ Destination',
         url: `/city/${c.slug}`,
-        image: c.heroImage || '/egypt_bg.jpg',
+        image: c.heroImage || '/egypt_bg.webp',
         price: null
       };
     });
 
     // 2. Search packages across languages
     const packageList = [
-      { id: 'pkg-relaxation', titleAr: 'فنادق ومنتجعات', titleEn: 'Hotels & Resorts', typeAr: '🏨 فنادق', typeEn: '🏨 Hotels', url: '/packages/relaxation', image: '/egypt_bg.jpg', price: 199 },
+      { id: 'pkg-relaxation', titleAr: 'فنادق ومنتجعات', titleEn: 'Hotels & Resorts', typeAr: '🏨 فنادق', typeEn: '🏨 Hotels', url: '/packages/relaxation', image: '/egypt_bg.webp', price: 199 },
       { id: 'pkg-cultural', titleAr: 'جولات سياحية ثقافية', titleEn: 'Cultural Packages', typeAr: '🏺 باكج سياحي', typeEn: '🏺 Package', url: '/packages/cultural', image: '/tourism_bg_1781458159506.png', price: 349 },
-      { id: 'pkg-nile', titleAr: 'باقات كروز النيل الفاخرة', titleEn: 'Nile Cruise Packages', typeAr: '🛳️ كروز النيل', typeEn: '🛳️ Nile Cruise', url: '/packages/nile-cruise', image: '/egypt_bg.jpg', price: 499 }
+      { id: 'pkg-nile', titleAr: 'باقات كروز النيل الفاخرة', titleEn: 'Nile Cruise Packages', typeAr: '🛳️ كروز النيل', typeEn: '🛳️ Nile Cruise', url: '/packages/nile-cruise', image: '/egypt_bg.webp', price: 499 }
     ];
 
     const packageMatches = packageList.filter(p => 
@@ -199,7 +199,7 @@ export default function Home() {
         title: tripTitle,
         type: locale === 'ar' ? '✈️ رحلة سياحية' : locale === 'de' ? '✈️ Ausflug' : locale === 'ru' ? '✈️ Экскурсия' : '✈️ Excursion',
         url: `/checkout?tripId=${t.id}&price=${t.price || 50}&titleAr=${encodeURIComponent(t.titleAr || '')}&titleEn=${encodeURIComponent(t.titleEn || '')}`,
-        image: t.image || (Array.isArray(t.images) && t.images[0]) || '/egypt_bg.jpg',
+        image: t.image || (Array.isArray(t.images) && t.images[0]) || '/egypt_bg.webp',
         price: t.price
       };
     });
@@ -217,14 +217,14 @@ export default function Home() {
     };
 
     const PACKAGE_IMAGES = {
-      relaxation: '/egypt_bg.jpg',
+      relaxation: '/egypt_bg.webp',
       cultural: '/tourism_bg_1781458159506.png',
-      'relaxation-cultural': '/egypt_bg.jpg',
+      'relaxation-cultural': '/egypt_bg.webp',
       'nile-cruise': '/tourism_bg_1781458159506.png',
-      beach: '/egypt_bg.jpg',
+      beach: '/egypt_bg.webp',
       'entertainment-pkg': '/tourism_bg_1781458159506.png',
     };
-    const FALLBACK_IMG = '/egypt_bg.jpg';
+    const FALLBACK_IMG = '/egypt_bg.webp';
 
     // --- Destinations row ---
     const cityItems = (cities || []).map(c => {
@@ -372,8 +372,7 @@ export default function Home() {
 
         try {
           // Load public settings projection for emergency phone and destinations
-          const settingsRes = await fetch('/api/settings', { cache: 'no-store' });
-          const settings = settingsRes.ok ? await settingsRes.json() : {};
+          const settings = await getSettingsCached();
           if (settings?.emergencyPhone) {
             setEmergencyPhone(settings.emergencyPhone);
           }

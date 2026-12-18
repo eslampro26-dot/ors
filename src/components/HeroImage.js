@@ -8,7 +8,7 @@ import Image from 'next/image';
  * - fill + sizes="100vw" for responsive AVIF/WebP srcset generation
  */
 export default function HeroImage({
-  src = 'https://images.unsplash.com/photo-1539650116574-8efeb43e2750?auto=format&fit=crop&w=1920&q=85',
+  src = '/hero_bg.webp',
   alt = 'ORLUXUS Exclusive Luxury Experience',
   priority = true,
   quality = 85,

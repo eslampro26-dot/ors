@@ -260,7 +260,14 @@ export async function middleware(request) {
   }
 
   // ─── 2. Nonce Generation & Strict Security Headers ───
-  const nonce = btoa(crypto.randomUUID()).replace(/=/g, '');
+  // The nonce must be identical for every response of a given deployment.
+  // Netlify stores rendered HTML in its durable cache, and the CSP header is
+  // rebuilt on each request; a per-request nonce therefore never matches the
+  // nonce baked into a cached body, the browser blocks every inline script and
+  // React never hydrates - the visitor sits on the loading fallback forever.
+  // CSP_NONCE is a random value set per deployment; the fallback keeps the
+  // per-request behaviour for local development.
+  const nonce = process.env.CSP_NONCE || btoa(crypto.randomUUID()).replace(/=/g, '');
   const cspHeader = generateCsp(nonce);
 
   const requestHeaders = new Headers(request.headers);
@@ -295,9 +302,33 @@ export async function middleware(request) {
       pathname === '/api/reviews' ||
       pathname === '/api/events' ||
       pathname === '/api/exchange-rates');
-  if (pathname.startsWith('/api/') && !isPublicCatalogGet) {
+
+  // Image proxies are anonymous, identical for every visitor, and set their
+  // own immutable Cache-Control in the route handler. Letting the blanket
+  // no-store rule below overwrite it forced every photo to re-download on
+  // every page load (the single biggest cause of slow loads on mobile).
+  const isCacheableImageGet =
+    request.method === 'GET' &&
+    (pathname === '/api/media' || pathname === '/api/trip-image');
+
+  if (pathname.startsWith('/api/') && !isPublicCatalogGet && !isCacheableImageGet) {
     response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     response.headers.set('Vary', 'Cookie');
+  }
+
+  // HTML must never be served from a shared cache. The CSP above carries a
+  // nonce that is baked into the HTML at render time; Netlify's durable cache
+  // stores the body but the header is regenerated on every request, so a
+  // cached page arrives with a nonce that no longer matches its own inline
+  // scripts. The browser then blocks every one of them, React never hydrates,
+  // and the visitor is left on the loading fallback forever - a pale page with
+  // a spinner and no content. Keeping HTML out of the CDN cache keeps the
+  // header and the body from the same render.
+  const isStaticAsset = /\.(?:js|mjs|css|png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|otf|map|json|txt|xml|webmanifest)$/i.test(pathname);
+  const isHtmlPage = !pathname.startsWith('/api/') && !pathname.startsWith('/_next/') && !isStaticAsset;
+  if (isHtmlPage) {
+    response.headers.set('Cache-Control', 'private, no-cache, no-store, max-age=0, must-revalidate');
+    response.headers.set('Netlify-CDN-Cache-Control', 'no-store');
   }
 
   return response;

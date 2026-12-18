@@ -74,7 +74,7 @@ export default function LegalPoliciesModal({
       <div 
         className="legal-modal-container glass-card"
         style={{
-          backgroundImage: `linear-gradient(180deg, rgba(253, 251, 247, 0.95) 0%, rgba(248, 246, 240, 0.98) 100%), url('/egypt_bg.jpg')`,
+          backgroundImage: `linear-gradient(180deg, rgba(253, 251, 247, 0.95) 0%, rgba(248, 246, 240, 0.98) 100%), url('/egypt_bg.webp')`,
           backgroundAttachment: 'scroll',
           backgroundSize: 'cover',
           backgroundPosition: 'center',

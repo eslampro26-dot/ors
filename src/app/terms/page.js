@@ -98,7 +98,7 @@ export default function TermsAndCancellationPage() {
       dir={isRtl ? 'rtl' : 'ltr'}
       style={{
         minHeight: '100vh',
-        backgroundImage: `linear-gradient(180deg, rgba(253, 251, 247, 0.93) 0%, rgba(248, 246, 240, 0.96) 100%), url('/egypt_bg.jpg')`,
+        backgroundImage: `linear-gradient(180deg, rgba(253, 251, 247, 0.93) 0%, rgba(248, 246, 240, 0.96) 100%), url('/egypt_bg.webp')`,
         backgroundAttachment: 'fixed',
         backgroundSize: 'cover',
         backgroundPosition: 'center',
