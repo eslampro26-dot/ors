@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
 import { addTrip, updateTrip, deleteTrip, readBackTripDoc, fieldsNotStored } from '@/lib/db.admin';
 import { isAdminRequest } from '@/lib/auth';
+import { PUBLIC_CATALOGUE_HEADERS } from '@/lib/apiHeaders';
 import { getTripsCached, getPackagesCached, withFallback, unavailableResponse, CACHE_TAGS } from '@/lib/data-cache';
 import { enrichRecord, summarizeReport } from '@/lib/contentTranslation';
 
@@ -123,12 +124,13 @@ export async function GET(request) {
   // Public path: one cached catalogue read, then filter in memory. This is the
   // difference between several whole-collection Firestore reads per page view
   // and at most one per five minutes.
-  // The data cache already collapses Firestore reads. Do not share responses
-  // at the CDN: all, detail and category requests have different bodies.
-  const publicHeaders = {
-    'Cache-Control': 'no-store',
-    'Netlify-CDN-Cache-Control': 'no-store',
-  };
+  // The data cache already collapses Firestore reads. Category lists are the
+  // same body for every visitor, so they are shared at the edge; a single trip
+  // by id is read by the checkout page, so it stays uncacheable - a guest must
+  // never see a price from a stored copy.
+  const publicHeaders = id
+    ? { 'Cache-Control': 'no-store', 'Netlify-CDN-Cache-Control': 'no-store' }
+    : { ...PUBLIC_CATALOGUE_HEADERS };
   try {
     const { data: trips, stale } = await withFallback('trips', getTripsCached);
     if (stale) publicHeaders['X-Data-Stale'] = '1';

@@ -3,6 +3,7 @@ import { revalidateTag } from 'next/cache';
 import { getPackages, addPackage, deletePackage, updatePackage, readBackPackageDoc, fieldsNotStored } from '@/lib/db.admin';
 import { isAdminRequest } from '@/lib/auth';
 import { getPackagesCached, withFallback, unavailableResponse, CACHE_TAGS } from '@/lib/data-cache';
+import { PUBLIC_CATALOGUE_HEADERS } from '@/lib/apiHeaders';
 import { enrichRecord, summarizeReport } from '@/lib/contentTranslation';
 
 export const dynamic = 'force-dynamic';
@@ -51,10 +52,10 @@ export async function GET(request) {
     return NextResponse.json({ error: 'Missing pkgId' }, { status: 400 });
   }
 
-  const publicHeaders = {
-    'Cache-Control': 'no-store',
-    'Netlify-CDN-Cache-Control': 'no-store',
-  };
+  // A package type list is the same body for every visitor, so it is shared at
+  // the edge instead of re-running a function per page view. Prices here are
+  // display only; the charge is computed server-side by /api/booking-quote.
+  const publicHeaders = { ...PUBLIC_CATALOGUE_HEADERS };
 
   try {
     const { data: packages, stale } = await withFallback('packages', getPackagesCached);
