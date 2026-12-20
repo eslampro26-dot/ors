@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { get } from '@vercel/blob';
+import { PUBLIC_IMMUTABLE_ASSET_HEADERS } from '@/lib/apiHeaders';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,9 +30,7 @@ export async function GET(request) {
     return new Response(result.stream, {
       headers: {
         'Content-Type': result.blob?.contentType || 'application/octet-stream',
-        'Cache-Control': 'no-store',
-        'Netlify-CDN-Cache-Control': 'no-store',
-        'X-Content-Type-Options': 'nosniff',
+        ...PUBLIC_IMMUTABLE_ASSET_HEADERS,
       },
     });
   } catch (e) {

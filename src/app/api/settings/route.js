@@ -5,6 +5,7 @@ import { getSettings, saveSettings, getSocialMedia, saveSocialMedia, clearAllDat
 import { getCookieFromRequest, verifyAdminToken } from '@/lib/auth';
 import { toPublicSettings, stripSecretSettings, sanitizePublicPaymentMethods } from '@/lib/settingsProjection';
 import { getSettingsCached, withFallback, unavailableResponse, CACHE_TAGS } from '@/lib/data-cache';
+import { PUBLIC_CATALOGUE_HEADERS } from '@/lib/apiHeaders';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,9 +38,9 @@ export async function GET(request) {
       ...toPublicSettings(data.settings),
       ...data.social,
     });
-    const headers = {
-      'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=300',
-    };
+    // One URL, one body for every visitor: shared at the edge instead of a
+    // function call per page view. The admin branch above stays uncached.
+    const headers = { ...PUBLIC_CATALOGUE_HEADERS };
     if (stale) headers['X-Data-Stale'] = '1';
     return NextResponse.json(publicSettings, { headers });
   } catch (e) {
