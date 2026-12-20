@@ -52,7 +52,8 @@ export async function GET(request) {
   }
 
   const publicHeaders = {
-    'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=300',
+    'Cache-Control': 'no-store',
+    'Netlify-CDN-Cache-Control': 'no-store',
   };
 
   try {

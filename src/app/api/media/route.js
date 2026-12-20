@@ -29,7 +29,8 @@ export async function GET(request) {
     return new Response(result.stream, {
       headers: {
         'Content-Type': result.blob?.contentType || 'application/octet-stream',
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Cache-Control': 'no-store',
+        'Netlify-CDN-Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
       },
     });
