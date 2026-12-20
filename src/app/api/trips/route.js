@@ -76,11 +76,6 @@ const slimTrip = (t) => {
   return out;
 };
 
-// Short-lived in-memory cache: the catalog changes rarely and this endpoint is
-// unauthenticated, so repeated hits should not re-read all of Firestore.
-let allTripsCache = { at: 0, data: null };
-const ALL_TRIPS_TTL_MS = 60 * 1000;
-
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const slug = searchParams.get('slug');
@@ -94,7 +89,7 @@ export async function GET(request) {
   // request. An admin save calls revalidateTag, so the panel still shows its own
   // edit immediately.
   if (isAdminRequest(request)) {
-    const noStore = { 'Cache-Control': 'no-store' };
+    const noStore = { 'Cache-Control': 'no-store', 'Netlify-CDN-Cache-Control': 'no-store' };
     try {
       if (id) {
         const [trips, packages] = await Promise.all([getTripsCached(), getPackagesCached()]);
@@ -128,8 +123,11 @@ export async function GET(request) {
   // Public path: one cached catalogue read, then filter in memory. This is the
   // difference between several whole-collection Firestore reads per page view
   // and at most one per five minutes.
+  // The data cache already collapses Firestore reads. Do not share responses
+  // at the CDN: all, detail and category requests have different bodies.
   const publicHeaders = {
-    'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=300',
+    'Cache-Control': 'no-store',
+    'Netlify-CDN-Cache-Control': 'no-store',
   };
   try {
     const { data: trips, stale } = await withFallback('trips', getTripsCached);

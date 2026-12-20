@@ -51,7 +51,8 @@ export async function GET(request) {
 
   return NextResponse.json(body, {
     headers: {
-      'Cache-Control': wantsMarket ? 'no-store' : 'public, max-age=0, s-maxage=60, stale-while-revalidate=300',
+      'Cache-Control': 'no-store',
+      'Netlify-CDN-Cache-Control': 'no-store',
       ...(wantsMarket ? { Vary: 'Cookie' } : {}),
     },
   });

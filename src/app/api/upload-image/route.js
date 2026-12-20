@@ -1,3 +1,4 @@
+import { currentCatalogueAssetUrl } from '@/lib/catalogue-asset';
 import { NextResponse } from 'next/server';
 import { put } from '@vercel/blob';
 import sharp from 'sharp';
@@ -86,7 +87,7 @@ export async function POST(request) {
     const url = isTripScope
       ? `/api/trip-image?path=${encodeURIComponent(pathname)}`
       : `/api/media?path=${encodeURIComponent(blob.pathname)}`;
-    return NextResponse.json({ url, path: blob.pathname });
+    return NextResponse.json({ url: currentCatalogueAssetUrl(url), path: blob.pathname });
   } catch (err) {
     console.error('Image upload error:', err);
     return NextResponse.json({ error: `Upload failed: ${err?.message || 'unknown error'}` }, { status: 500 });

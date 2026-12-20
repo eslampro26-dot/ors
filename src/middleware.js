@@ -309,7 +309,8 @@ export async function middleware(request) {
   // every page load (the single biggest cause of slow loads on mobile).
   const isCacheableImageGet =
     request.method === 'GET' &&
-    (pathname === '/api/media' || pathname === '/api/trip-image');
+    (pathname === '/api/media' || pathname === '/api/trip-image' ||
+      pathname.startsWith('/api/catalogue-asset/v2/'));
 
   if (pathname.startsWith('/api/') && !isPublicCatalogGet && !isCacheableImageGet) {
     response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
