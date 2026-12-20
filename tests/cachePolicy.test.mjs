@@ -75,6 +75,19 @@ test('the booking quote is answered with a no-store helper', () => {
   assert.match(read('src/lib/apiHeaders.js'), /NO_STORE_HEADERS = \{\s*'Cache-Control': 'no-store/);
 });
 
+test('an admin session never reads a shared catalogue copy', () => {
+  for (const [file, marker] of [
+    ['src/app/api/trips/route.js', 'isAdminRequest(request)'],
+    ['src/app/api/packages/route.js', 'isAdminRequest(request)'],
+    ['src/app/api/settings/route.js', 'isAdmin(request)'],
+  ]) {
+    const source = read(file);
+    assert.ok(source.includes(marker), `${file} should branch on the admin session`);
+    const branch = source.slice(source.indexOf(marker), source.indexOf(marker) + 900);
+    assert.match(branch, /no-store/, `${file}: the admin branch must answer no-store`);
+  }
+});
+
 test('the guest currency table is shared, the admin market feed is not', () => {
   const source = read('src/app/api/exchange-rates/route.js');
   assert.match(source, /wantsMarket\s*\n?\s*\?\s*\{ 'Cache-Control': 'no-store'/);
