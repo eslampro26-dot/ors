@@ -10,6 +10,7 @@ import { cleanTitle } from '@/lib/text';
 import { hasRealRoomRates, lowestRoomRate } from '@/lib/rooms';
 import { priceStay, lowestNightlyPrice, todayIn } from '@/lib/hotelPricing';
 import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
+import { currentCatalogueAssetUrls } from '@/lib/catalogue-asset';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
 import { getServerCurrency, getManagedRates } from '@/lib/serverRates';
 import { ratesOf } from '@/lib/rates';
@@ -83,10 +84,10 @@ async function loadItem(pkgId, slug) {
   const [pkgsRes, tripsRes] = await Promise.allSettled([getPackagesCached(), getTripsCached()]);
   const allPackages = pkgsRes.status === 'fulfilled' && Array.isArray(pkgsRes.value)
     ? pkgsRes.value
-    : (catalogueSnapshot.packages || []);
+    : (currentCatalogueAssetUrls(catalogueSnapshot.packages || []));
   const trips = tripsRes.status === 'fulfilled' && Array.isArray(tripsRes.value)
     ? tripsRes.value
-    : (catalogueSnapshot.trips || []);
+    : (currentCatalogueAssetUrls(catalogueSnapshot.trips || []));
   const byId = new Map();
   trips.forEach((t) => { if (t && t.id) byId.set(String(t.id), t); });
 

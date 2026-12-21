@@ -325,9 +325,13 @@ async function apiCall(url, method = 'GET', body = null) {
 export async function getTrips(slug, category) {
   if (!isClient) return fbGetTrips(slug, category);
 
-  const res = await apiCall(`/api/trips?slug=${slug}&category=${category}`);
+  const res = await apiCall(`/api/trips?slug=${encodeURIComponent(slug)}&category=${encodeURIComponent(category)}`);
   if (Array.isArray(res)) {
-    return res;
+    // Never let an intermediary's catalogue/list response mix another
+    // category or city into this page while it refreshes after hydration.
+    return res.filter(trip => trip && !trip.deleted &&
+      String(trip.slug || trip.citySlug || '').toLowerCase() === String(slug).toLowerCase() &&
+      String(trip.category || trip.catId || '').toLowerCase() === String(category).toLowerCase());
   }
 
   // Static sample fallback

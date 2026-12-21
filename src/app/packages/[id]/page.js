@@ -7,6 +7,7 @@ import { slugifyTitle } from '@/lib/trip-url';
 import { cleanTitle } from '@/lib/text';
 import { fromPriceOf } from '@/lib/pricing';
 import catalogueSnapshot from '@/lib/catalogue-snapshot.json';
+import { currentCatalogueAssetUrls } from '@/lib/catalogue-asset';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
 import { getServerCurrency, getManagedRates } from '@/lib/serverRates';
 import { ratesOf } from '@/lib/rates';
@@ -72,7 +73,7 @@ async function loadPackageItems(id) {
     packages = await getPackagesCached();
   } catch (error) {
     console.error('[packages] package read failed, using snapshot:', error?.message);
-    packages = catalogueSnapshot.packages || [];
+    packages = currentCatalogueAssetUrls(catalogueSnapshot.packages || []);
   }
   const items = new Map();
   for (const pkg of packages || []) {

@@ -22,6 +22,7 @@
 
 import { unstable_cache } from 'next/cache';
 import catalogueSnapshot from './catalogue-snapshot.json';
+import { currentCatalogueAssetUrls } from './catalogue-asset';
 import { getAdminDb } from './firebaseAdmin';
 import {
   getAllTripsOrThrow,
@@ -55,14 +56,14 @@ export const CACHE_TAGS = {
 const REVALIDATE_SECONDS = 3600;
 
 export const getTripsCached = unstable_cache(
-  async () => getAllTripsOrThrow(),
-  ['public:trips'],
+  async () => currentCatalogueAssetUrls(await getAllTripsOrThrow()),
+  ['public:trips:catalogue-asset-v2'],
   { tags: [CACHE_TAGS.trips], revalidate: REVALIDATE_SECONDS }
 );
 
 export const getPackagesCached = unstable_cache(
-  async () => getAllPackagesOrThrow(),
-  ['public:packages'],
+  async () => currentCatalogueAssetUrls(await getAllPackagesOrThrow()),
+  ['public:packages:catalogue-asset-v2'],
   { tags: [CACHE_TAGS.packages], revalidate: REVALIDATE_SECONDS }
 );
 
@@ -133,7 +134,8 @@ export function catalogueStaleInfo() {
 
 export async function withFallback(key, load) {
   try {
-    const data = await load();
+    const loaded = await load();
+    const data = key === 'trips' || key === 'packages' ? loaded : currentCatalogueAssetUrls(loaded);
     lastGood.set(key, { data, at: Date.now() });
     return { data, stale: false, ageMs: 0 };
   } catch (error) {
@@ -148,7 +150,7 @@ export async function withFallback(key, load) {
     }
     const snap = snapshotFor[key];
     if (snap) {
-      const data = snap();
+      const data = currentCatalogueAssetUrls(snap());
       const usable = Array.isArray(data) ? data.length > 0 || key === 'reviews' || key === 'events' : Boolean(data);
       if (usable) {
         console.warn(`[data-cache] ${key} refresh failed and no cached value; serving the deployment snapshot:`, error?.message);

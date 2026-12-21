@@ -3,6 +3,7 @@ import { getManagedRates } from '@/lib/serverRates';
 import { adminRateRows } from '@/lib/rates';
 import { getExchangeRates } from '@/lib/fx-rate';
 import { getCookieFromRequest, verifyAdminToken } from '@/lib/auth';
+import { PUBLIC_CATALOGUE_HEADERS } from '@/lib/apiHeaders';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,10 +50,12 @@ export async function GET(request) {
     }
   }
 
+  // The guest currency table is public and identical for every visitor, so it
+  // is shared at the edge. ?market=1 is the admin's own suggestion feed and is
+  // never stored.
   return NextResponse.json(body, {
-    headers: {
-      'Cache-Control': wantsMarket ? 'no-store' : 'public, max-age=0, s-maxage=60, stale-while-revalidate=300',
-      ...(wantsMarket ? { Vary: 'Cookie' } : {}),
-    },
+    headers: wantsMarket
+      ? { 'Cache-Control': 'no-store', 'Netlify-CDN-Cache-Control': 'no-store', Vary: 'Cookie' }
+      : { ...PUBLIC_CATALOGUE_HEADERS },
   });
 }
