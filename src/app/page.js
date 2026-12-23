@@ -10,6 +10,7 @@ import DiscoveryStrip from '@/components/DiscoveryStrip';
 import { getReviews, addReview, getSocialMedia } from '@/lib/db';
 import { useLanguage } from '@/context/LanguageContext';
 import { chrome } from '@/lib/chromeStrings';
+import { tripPath } from '@/lib/trip-url';
 import { useCurrency } from '@/context/CurrencyContext';
 import { getMessages, messages } from '@/lib/messages';
 import { useSettings, getPolicyText, getSettingsCached } from '@/hooks/useSettings';
@@ -193,12 +194,12 @@ export default function Home() {
       return valuesToSearch.some(val => val.toLowerCase().includes(q));
     }).map(t => {
       const tripTitle = t[`title${capLocale}`] || t.titles?.[locale] || (locale === 'ar' ? (t.titleAr || t.titleEn) : (t.titleEn || t.titleAr)) || t.title;
-      // Open checkout directly with tripId for instant access
+      // A search result opens the service's own page, inside its category.
       return {
         id: t.id,
         title: tripTitle,
         type: locale === 'ar' ? '✈️ رحلة سياحية' : locale === 'de' ? '✈️ Ausflug' : locale === 'ru' ? '✈️ Экскурсия' : '✈️ Excursion',
-        url: `/checkout?tripId=${t.id}&price=${t.price || 50}&titleAr=${encodeURIComponent(t.titleAr || '')}&titleEn=${encodeURIComponent(t.titleEn || '')}`,
+        url: tripPath(t),
         image: t.image || (Array.isArray(t.images) && t.images[0]) || '/egypt_bg.webp',
         price: t.price
       };
@@ -264,12 +265,12 @@ export default function Home() {
     });
     const tripCard = (t) => {
       const tripTitle = t[`title${capLocale}`] || t.titles?.[locale] || (locale === 'ar' ? (t.titleAr || t.titleEn) : (t.titleEn || t.titleAr)) || t.title;
-      // Open checkout directly with tripId for instant access
+      // A strip card opens the service's own page, inside its category.
       return {
         id: `trip-${t.id}`,
         title: tripTitle || '',
         type: stripType.trip,
-        url: `/checkout?tripId=${t.id}&price=${t.price || 50}&titleAr=${encodeURIComponent(t.titleAr || '')}&titleEn=${encodeURIComponent(t.titleEn || '')}`,
+        url: tripPath(t),
         image: t.image || (Array.isArray(t.images) && t.images[0]) || FALLBACK_IMG,
         price: t.price || null,
         meta: '',
