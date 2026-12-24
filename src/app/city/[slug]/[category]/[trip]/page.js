@@ -7,7 +7,7 @@ import { findTripBySlug, tripPath, tripPageOutcome } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
 import RichText from '@/components/RichText';
 import { cleanTitle, tripTierExcerpt } from '@/lib/text';
-import { fromPriceOf, unitPriceFor } from '@/lib/pricing';
+import { unitPriceFor } from '@/lib/pricing';
 import { storedPriceLadder, lowestPersonPrice } from '@/lib/personPricing';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
 import { getServerCurrency, getManagedRates } from '@/lib/serverRates';
@@ -161,14 +161,6 @@ export default async function TripPage({ params, searchParams }) {
   const tierUnit = isVenue ? null : unitPriceFor({ tiers, record: trip, optionId: tier?.id });
   // A venue has no price to show: the stored 1 is a placeholder.
   const price = isVenue ? 0 : (tierUnit?.price || 0);
-  // The page's own headline price is the cheapest price one person actually
-  // pays: the lowest rung of the stored per-person ladder, the same number a
-  // card for this trip shows. A tier price on its own is only the first
-  // person's price, which is why the line under the title used to disagree with
-  // the price block right below it.
-  const fromPrice = isVenue
-    ? null
-    : (lowestPersonPrice({ tiers, record: trip }) ?? fromPriceOf({ tiers, record: trip }));
   const duration = displayDuration(trip, locale);
   // Prices print in the currency the visitor picked with the switcher, at the
   // admin's rates. The catalogue is priced in EUR; this is display only, and the
@@ -293,7 +285,14 @@ export default async function TripPage({ params, searchParams }) {
         <p style={{ fontSize: '1.05rem', marginBottom: '1.5rem', opacity: 0.9 }}>
           {cityName} · {categoryName}
           {duration ? ` · ${duration}` : ''}
-          {fromPrice ? ` · ${t('fromPrice', { price: money(fromPrice) })} ${t('perPerson')}` : ''}
+          {/* The price under the title is the price the booking charges, person by
+              person. One flat "per person" number here was the first person's
+              price, and it disagreed with the price block right below it. */}
+          {isVenue
+            ? ''
+            : multiPerson
+              ? ` · ${priceLines.join(' · ')}`
+              : (price > 0 ? ` · ${money(price)} ${t('perPerson')}` : '')}
         </p>
 
         {images[0] && (
@@ -385,22 +384,8 @@ export default async function TripPage({ params, searchParams }) {
           {!isVenue && (
             <aside className="trip-rail" aria-label={t('priceAndWhatYouGet')}>
               <div className="trip-rail-card">
-                {/* "From" here means the cheapest category, so it is printed only
-                    when that is what the number is. When the cheapest rung sits
-                    deeper in the ladder (a second person cheaper than the first),
-                    the rows below the button state it instead of a headline that
-                    would not match them. */}
-                {fromPrice && tiers.some((choice) => Number(choice.price) === fromPrice) ? (
-                  <p style={{ margin: '0 0 0.15rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                    {t('fromPrice', { price: money(fromPrice) })}
-                  </p>
-                ) : null}
-                <p style={{ margin: '0 0 0.9rem', fontFamily: 'var(--font-title)', fontSize: '1.45rem', fontWeight: 800, color: 'var(--emerald-600)', lineHeight: 1.2 }}>
-                  {money(price)}
-                  <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}> {t('perPerson')}</span>
-                </p>
                 {tiers.length > 1 && (
-                  <nav aria-label="Price tiers" className="trip-rail-tiers">
+                  <nav aria-label="Price tiers" className="trip-rail-tiers" style={{ marginBottom: '0.9rem' }}>
                     {tiers.map(choice => {
                       const choiceUnit = unitPriceFor({ tiers, record: trip, optionId: choice.id });
                       return (
@@ -416,11 +401,27 @@ export default async function TripPage({ params, searchParams }) {
                     })}
                   </nav>
                 )}
+                {/* The panel states the price person by person, exactly as the
+                    price block does. One number labelled "per person" was the
+                    first person's price only, and it read as if every traveller
+                    paid it. */}
+                {multiPerson ? (
+                  <ul style={{ listStyle: 'none', margin: '0 0 1rem', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                    {personRows.map((row) => (
+                      <li key={row.person} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.75rem' }}>
+                        <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{personLabel(locale, row.person)}</span>
+                        <span style={{ fontFamily: 'var(--font-title)', fontSize: '1.25rem', fontWeight: 800, color: 'var(--emerald-600)' }}>{money(row.rate)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p style={{ margin: '0 0 0.9rem', fontFamily: 'var(--font-title)', fontSize: '1.45rem', fontWeight: 800, color: 'var(--emerald-600)', lineHeight: 1.2 }}>
+                    {money(price)}
+                    <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}> {t('perPerson')}</span>
+                  </p>
+                )}
                 <Link href={checkoutHref} className="btn btn-primary" style={{ display: 'block', textAlign: 'center' }}>{t('bookThisTrip')}</Link>
                 <ul style={{ listStyle: 'none', margin: '0.9rem 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
-                  {multiPerson && personRows.slice(1).map((row) => (
-                    <li key={row.person}>{personLabel(locale, row.person)}: {money(row.rate)}</li>
-                  ))}
                   {duration && <li>{t('duration')}: {duration}</li>}
                   {tier?.childPrice > 0 && <li>{t('childPrice', { price: money(tier.childPrice) })}</li>}
                   {tier?.infantPrice > 0 && <li>{t('infantPrice', { price: money(tier.infantPrice) })}</li>}
