@@ -19,7 +19,7 @@ import { buildGoogleMapsEmbedUrl } from '@/lib/googleMaps';
 import { tripPath } from '@/lib/trip-url';
 import { tripTierExcerpt } from '@/lib/text';
 import { fromPriceOf } from '@/lib/pricing';
-import { storedPriceLadder, lowestPersonPrice } from '@/lib/personPricing';
+import { storedPriceLadder } from '@/lib/personPricing';
 import { personLabel } from '@/lib/detailLabels';
 
 
@@ -327,10 +327,12 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
               const currentTierId = selectedTiers[trip.id] || 'economy';
               const tiers = getTripTiers(trip);
               const activeTier = tiers.find(t => t.id === currentTierId) || tiers[0];
-              // One number, and it is bookable: the cheapest price one person
-              // actually pays, from the stored per-person ladder. The stored
-              // showcase price is not shown here at all.
-              const fromPrice = lowestPersonPrice({ tiers, record: trip }) ?? fromPriceOf({ tiers, record: trip });
+              // One number, and it is bookable: the cheapest price this record
+              // sells at, which is the first person's price in its cheapest
+              // category. The per-person ladder itself is stated on the trip
+              // page, not on the card. The stored showcase price is not shown
+              // here at all.
+              const fromPrice = fromPriceOf({ tiers, record: trip });
               
               return (
                 <Link
@@ -468,7 +470,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                         </h3>
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        {!isVenue && (tiers.length > 1 || (fromPrice !== null && fromPrice !== Number(tiers[0]?.price))) && (
+                        {!isVenue && tiers.length > 1 && (
                           <span style={{ display: 'block', fontSize: '0.68rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '700' }}>
                             {t('common.from')}
                           </span>

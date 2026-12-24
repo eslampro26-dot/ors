@@ -7,8 +7,8 @@ import { findTripBySlug, tripPath, tripPageOutcome } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
 import RichText from '@/components/RichText';
 import { cleanTitle, tripTierExcerpt } from '@/lib/text';
-import { unitPriceFor } from '@/lib/pricing';
-import { storedPriceLadder, lowestPersonPrice } from '@/lib/personPricing';
+import { fromPriceOf, unitPriceFor } from '@/lib/pricing';
+import { storedPriceLadder } from '@/lib/personPricing';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
 import { getServerCurrency, getManagedRates } from '@/lib/serverRates';
 import { ratesOf } from '@/lib/rates';
@@ -74,9 +74,10 @@ export async function generateMetadata({ params }) {
   // placeholder, not a price, so it never appears in a title or description.
   const isVenue = VENUE_CATEGORIES.has(String(category || '').toLowerCase());
   const tiers = getTripTiers(trip);
-  // The "from" price in the title is the cheapest rung of the stored
-  // per-person ladder: the same number the page and its card carry.
-  const fromPrice = lowestPersonPrice({ tiers, record: trip });
+  // The "from" price in the title is the first person's price in the cheapest
+  // category: the same number the listing card carries. The per-person ladder
+  // is stated on the page itself.
+  const fromPrice = fromPriceOf({ tiers, record: trip });
   const canonical = `${SITE_URL}/city/${slug}/${category}/${tripSlugParam}`;
   const description = (trip.tripDescriptionEn || `Book ${title} in ${cityName} with ORLUXUS.`).slice(0, 158);
   const pageTitle = !isVenue && Number.isFinite(fromPrice) && fromPrice > 0
