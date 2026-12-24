@@ -146,3 +146,30 @@ export function storedPriceLadder({ tier, record } = {}) {
   }
   return rows;
 }
+
+/**
+ * The lowest price one person actually pays, across every category the record
+ * sells.
+ *
+ * This is the number a card or a page headline carries when it says "from":
+ * the cheapest rung of the stored per-person ladder, so the customer finds that
+ * same price inside. It is never the first person's price alone, which would
+ * claim the whole service costs what one traveller pays, and never a number the
+ * checkout would not charge.
+ *
+ * @param {Object} input
+ * @param {Array} [input.tiers]
+ * @param {Object} [input.record]
+ * @returns {number|null} null when the record sells nothing priced
+ */
+export function lowestPersonPrice({ tiers, record } = {}) {
+  const list = Array.isArray(tiers) && tiers.length ? tiers : [null];
+  let lowest = null;
+  for (const tier of list) {
+    for (const row of storedPriceLadder({ tier, record })) {
+      if (!(row.rate > 0)) continue;
+      if (lowest === null || row.rate < lowest) lowest = row.rate;
+    }
+  }
+  return lowest;
+}

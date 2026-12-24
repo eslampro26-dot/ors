@@ -10,8 +10,10 @@ import assert from 'node:assert/strict';
 import {
   cleanPriceList,
   extraPersonPrices,
+  lowestPersonPrice,
   personPriceFor,
   personPricesFor,
+  storedPriceLadder,
 } from '../src/lib/personPricing.js';
 
 const economy = (overrides = {}) => ({
@@ -86,4 +88,39 @@ test('a missing or junk list never becomes a price', () => {
   assert.deepEqual(cleanPriceList(undefined), []);
   assert.deepEqual(cleanPriceList(['', null, 'abc', -5, 40]), [40]);
   assert.deepEqual(extraPersonPrices({ tier: { extraPersonPrices: ['x'] }, record: {} }), []);
+});
+
+// The "from" price a card or a page headline carries: the cheapest rung of the
+// stored ladder, never the first person's price alone.
+test('the headline from-price is the cheapest rung of the ladder', () => {
+  // A private yacht stored at 710 for the first person and 20 for the second.
+  const record = { price: 710, additionalPersonPrice: 20 };
+  assert.deepEqual(storedPriceLadder({ tier: { id: 'economy', price: 710, additionalPersonPrice: 20 }, record }), [
+    { person: 1, rate: 710 },
+    { person: 2, rate: 20 },
+  ]);
+  assert.equal(lowestPersonPrice({ tiers: [{ id: 'economy', price: 710, additionalPersonPrice: 20 }], record }), 20);
+});
+
+test('the from-price is the cheapest across every category', () => {
+  const tiers = [
+    { id: 'economy', price: 525, additionalPersonPrice: 330, extraPersonPrices: [330] },
+    { id: 'business', price: 575, additionalPersonPrice: 400, extraPersonPrices: [] },
+  ];
+  assert.equal(lowestPersonPrice({ tiers, record: {} }), 330);
+});
+
+test('a one-price service keeps its own price as the from-price', () => {
+  const tiers = [{ id: 'economy', price: 26, additionalPersonPrice: 0, extraPersonPrices: [] }];
+  assert.equal(lowestPersonPrice({ tiers, record: { price: 26 } }), 26);
+});
+
+test('a stored zero is not a from-price', () => {
+  const tiers = [{ id: 'economy', price: 40, additionalPersonPrice: 0, extraPersonPrices: [0, 0] }];
+  assert.equal(lowestPersonPrice({ tiers, record: {} }), 40);
+});
+
+test('a record with no price has no from-price', () => {
+  assert.equal(lowestPersonPrice({ tiers: [{ id: 'economy', price: 0 }], record: {} }), null);
+  assert.equal(lowestPersonPrice({ tiers: [], record: {} }), null);
 });

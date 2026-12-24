@@ -8,7 +8,7 @@ import Navbar from '@/components/navigation/Navbar';
 import RichText from '@/components/RichText';
 import { cleanTitle, tripTierExcerpt } from '@/lib/text';
 import { fromPriceOf, unitPriceFor } from '@/lib/pricing';
-import { storedPriceLadder } from '@/lib/personPricing';
+import { storedPriceLadder, lowestPersonPrice } from '@/lib/personPricing';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
 import { getServerCurrency, getManagedRates } from '@/lib/serverRates';
 import { ratesOf } from '@/lib/rates';
@@ -74,8 +74,9 @@ export async function generateMetadata({ params }) {
   // placeholder, not a price, so it never appears in a title or description.
   const isVenue = VENUE_CATEGORIES.has(String(category || '').toLowerCase());
   const tiers = getTripTiers(trip);
-  const tierPrices = tiers.map((t) => Number(t.price) || 0).filter(Boolean);
-  const fromPrice = Math.min(...tierPrices);
+  // The "from" price in the title is the cheapest rung of the stored
+  // per-person ladder: the same number the page and its card carry.
+  const fromPrice = lowestPersonPrice({ tiers, record: trip });
   const canonical = `${SITE_URL}/city/${slug}/${category}/${tripSlugParam}`;
   const description = (trip.tripDescriptionEn || `Book ${title} in ${cityName} with ORLUXUS.`).slice(0, 158);
   const pageTitle = !isVenue && Number.isFinite(fromPrice) && fromPrice > 0
@@ -160,9 +161,14 @@ export default async function TripPage({ params, searchParams }) {
   const tierUnit = isVenue ? null : unitPriceFor({ tiers, record: trip, optionId: tier?.id });
   // A venue has no price to show: the stored 1 is a placeholder.
   const price = isVenue ? 0 : (tierUnit?.price || 0);
-  // The page's own headline price is the cheapest bookable price, the same number
-  // a card for this trip shows.
-  const fromPrice = isVenue ? null : fromPriceOf({ tiers, record: trip });
+  // The page's own headline price is the cheapest price one person actually
+  // pays: the lowest rung of the stored per-person ladder, the same number a
+  // card for this trip shows. A tier price on its own is only the first
+  // person's price, which is why the line under the title used to disagree with
+  // the price block right below it.
+  const fromPrice = isVenue
+    ? null
+    : (lowestPersonPrice({ tiers, record: trip }) ?? fromPriceOf({ tiers, record: trip }));
   const duration = displayDuration(trip, locale);
   // Prices print in the currency the visitor picked with the switcher, at the
   // admin's rates. The catalogue is priced in EUR; this is display only, and the
@@ -379,7 +385,12 @@ export default async function TripPage({ params, searchParams }) {
           {!isVenue && (
             <aside className="trip-rail" aria-label={t('priceAndWhatYouGet')}>
               <div className="trip-rail-card">
-                {fromPrice ? (
+                {/* "From" here means the cheapest category, so it is printed only
+                    when that is what the number is. When the cheapest rung sits
+                    deeper in the ladder (a second person cheaper than the first),
+                    the rows below the button state it instead of a headline that
+                    would not match them. */}
+                {fromPrice && tiers.some((choice) => Number(choice.price) === fromPrice) ? (
                   <p style={{ margin: '0 0 0.15rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                     {t('fromPrice', { price: money(fromPrice) })}
                   </p>
