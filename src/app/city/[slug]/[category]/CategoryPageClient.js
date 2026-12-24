@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import RichText from '@/components/RichText';
 import { looksLikeHtml } from '@/lib/richText';
-import { cities, getLocalizedCity, getCategoryName, getTripTiers, translateDuration } from '@/lib/data';
+import { cities, getLocalizedCity, getCategoryName, getTripTiers, displayDuration } from '@/lib/data';
 import { getTrips } from '@/lib/db';
 import Link from 'next/link';
 import Navbar from '@/components/navigation/Navbar';
@@ -19,6 +19,8 @@ import { buildGoogleMapsEmbedUrl } from '@/lib/googleMaps';
 import { tripPath } from '@/lib/trip-url';
 import { tripTierExcerpt } from '@/lib/text';
 import { fromPriceOf } from '@/lib/pricing';
+import { storedPriceLadder } from '@/lib/personPricing';
+import { personLabel } from '@/lib/detailLabels';
 
 
 // Restaurants and cafes are places, not products: their stored 1 is a
@@ -598,7 +600,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
 
                     {/* Stats */}
                     <div style={{ display: 'flex', gap: '1rem', color: 'var(--text-secondary)', fontSize: 'var(--font-size-sm)', marginBottom: '1.5rem', marginTop: 'auto', flexDirection: locale === 'ar' ? 'row-reverse' : 'row' }}>
-                      <span>⏱️ {translateDuration(trip, locale)}</span>
+                      <span>⏱️ {displayDuration(trip, locale)}</span>
                       <span>⭐ {trip.rating || '5.0'} ({trip.reviews || '1'})</span>
                     </div>
 
@@ -659,6 +661,9 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
         const allImages = modalConfig.images;
         const allVideos = modalConfig.videos;
         const mdTiers = getTripTiers(mdTrip, locale);
+        // The stored per-person prices of the category on screen: what the panel
+        // holds, in the order the operator entered them.
+        const mdLadder = isVenue ? [] : storedPriceLadder({ tier: mdTier, record: mdTrip });
         const mdActivePrice = mdTier?.price || mdTrip.price;
         const mdChargePrice = mdActivePrice;
         const capLocale = locale ? locale.charAt(0).toUpperCase() + locale.slice(1) : 'En';
@@ -817,8 +822,20 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                     </div>
                   )}
 
+                  {/* The stored per-person prices of this category, exactly as the
+                      operator entered them in the panel. */}
+                  {mdLadder.length > 1 && (
+                    <ul style={{ listStyle: 'none', margin: '0 0 0.9rem', padding: 0, display: 'flex', flexWrap: 'wrap', gap: '0.35rem 1.1rem', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+                      {mdLadder.map((row) => (
+                        <li key={row.person}>
+                          <span style={{ fontWeight: 600 }}>{personLabel(locale, row.person)}</span>: {format(row.rate)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
                   <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-                    <span>⏱️ {translateDuration(mdTrip, locale)}</span>
+                    {displayDuration(mdTrip, locale) ? <span>⏱️ {displayDuration(mdTrip, locale)}</span> : null}
                     <span>⭐ {mdTrip.rating || '5.0'} ({mdTrip.reviews || '1'} {lbl('reviews')})</span>
                     {isVenue ? null : (
                       <DualPrice

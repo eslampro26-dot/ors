@@ -115,3 +115,34 @@ export function priceLadder({ tier, record, people = 5 } = {}) {
     extraPrices: extraPersonPrices({ tier, record }),
   });
 }
+
+/**
+ * Only the person prices the operator actually stored, for a public page.
+ *
+ * priceLadder() fills a fixed number of rows by repeating the last price, which
+ * is right for a booking form but wrong on a page that must show the stored
+ * ladder and nothing else. This returns one row per stored price: the category
+ * price for the 1st person, the category's extra-person price for the 2nd when
+ * it is set, and then each price of the category's own list. Each rate comes
+ * from personPriceFor, so the page shows exactly what the checkout will charge.
+ *
+ * @param {Object} input
+ * @param {Object} [input.tier]
+ * @param {Object} [input.record]
+ * @returns {Array<{person: number, rate: number}>} empty when the category has no price
+ */
+export function storedPriceLadder({ tier, record } = {}) {
+  const basePrice = toNum(tier?.price ?? record?.price);
+  if (!(basePrice > 0)) return [];
+  const secondPersonPrice = toNum(tier?.additionalPersonPrice ?? record?.additionalPersonPrice);
+  const extraPrices = extraPersonPrices({ tier, record });
+  const count = 1 + (secondPersonPrice > 0 ? 1 : 0) + extraPrices.length;
+  const rows = [];
+  for (let person = 1; person <= count; person += 1) {
+    rows.push({
+      person,
+      rate: personPriceFor({ person, basePrice, secondPersonPrice, extraPrices }),
+    });
+  }
+  return rows;
+}

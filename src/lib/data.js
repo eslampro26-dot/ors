@@ -497,6 +497,27 @@ export function translateDuration(trip, locale = 'en') {
   return raw;
 }
 
+// Values that sit in a record's Duration field without being a duration. The
+// transfer services were seeded with "Service available", which is not a
+// duration the operator wrote, so the page must not print it as one.
+const DURATION_PLACEHOLDERS = new Set([
+  'service available', 'available', 'service', 'n/a', 'na', 'tbd',
+  'none', '-', '—', '–', 'null', 'undefined',
+]);
+
+/**
+ * The duration to print, or an empty string when the record has none.
+ *
+ * A stored placeholder is treated as empty: the operator's own duration is
+ * shown as written (translated), and nothing is shown in its place.
+ */
+export function displayDuration(trip, locale = 'en') {
+  const value = String(translateDuration(trip, locale) || '').trim();
+  if (!value) return '';
+  if (DURATION_PLACEHOLDERS.has(value.toLowerCase())) return '';
+  return value;
+}
+
 // Generates 3 tiers for a given trip
 
 // Per-person price lists are stored as arrays of numbers; anything else in the
@@ -506,7 +527,9 @@ const cleanPriceList = (list) => (Array.isArray(list) ? list : [])
   .filter((n) => Number.isFinite(n) && n >= 0);
 
 export function getTripTiers(trip) {
-  const basePrice = Number(trip.price) || Number(trip.economyPrice) || 30;
+  // No invented price: a record with no stored price has no price, so the page
+  // shows nothing instead of a made-up number (this used to fall back to 30).
+  const basePrice = Number(trip.price) || Number(trip.economyPrice) || 0;
   
   // Check if 3-tier pricing is explicitly enabled for this trip
   const hasBusiness = Number(trip.businessPrice) > 0;

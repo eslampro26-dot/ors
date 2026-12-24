@@ -13,6 +13,7 @@ const LABELS = {
     standardPrice: '{tier} price: {price} per person', offerPrice: 'Offer price: {price}',
     childPrice: 'Child price: {price}', infantPrice: 'Infant price: {price}',
     optionalExtras: 'Optional extras can be requested during checkout',
+    optionalExtrasTitle: 'Optional extras',
     meetingPoint: 'Meeting point', openMeetingPoint: 'Open the meeting point on the map',
     bookThisTrip: 'Book this trip', seeAll: 'See all {category} in {city}',
     questionsPeopleAsk: 'Questions people ask', moreIn: 'More {category} in {city}',
@@ -54,6 +55,7 @@ const LABELS = {
     standardPrice: '{tier}-Preis: {price} pro Person', offerPrice: 'Angebotspreis: {price}',
     childPrice: 'Kinderpreis: {price}', infantPrice: 'Kleinkindpreis: {price}',
     optionalExtras: 'Optionale Extras können an der Kasse gewählt werden',
+    optionalExtrasTitle: 'Optionale Extras',
     meetingPoint: 'Treffpunkt', openMeetingPoint: 'Treffpunkt auf der Karte öffnen',
     bookThisTrip: 'Diese Tour buchen', seeAll: 'Alle {category} in {city} ansehen',
     questionsPeopleAsk: 'Häufige Fragen', moreIn: 'Mehr {category} in {city}',
@@ -95,6 +97,7 @@ const LABELS = {
     standardPrice: 'Prix {tier} : {price} par personne', offerPrice: 'Prix de l’offre : {price}',
     childPrice: 'Prix enfant : {price}', infantPrice: 'Prix bébé : {price}',
     optionalExtras: 'Des extras optionnels sont proposés au paiement',
+    optionalExtrasTitle: 'Extras optionnels',
     meetingPoint: 'Point de rendez-vous', openMeetingPoint: 'Ouvrir le point de rendez-vous sur la carte',
     bookThisTrip: 'Réserver cette excursion', seeAll: 'Voir tous les {category} à {city}',
     questionsPeopleAsk: 'Questions fréquentes', moreIn: 'Plus de {category} à {city}',
@@ -136,6 +139,7 @@ const LABELS = {
     standardPrice: 'Precio {tier}: {price} por persona', offerPrice: 'Precio de oferta: {price}',
     childPrice: 'Precio infantil: {price}', infantPrice: 'Precio bebé: {price}',
     optionalExtras: 'Los extras opcionales se eligen al pagar',
+    optionalExtrasTitle: 'Extras opcionales',
     meetingPoint: 'Punto de encuentro', openMeetingPoint: 'Abrir el punto de encuentro en el mapa',
     bookThisTrip: 'Reservar esta excursión', seeAll: 'Ver todos los {category} en {city}',
     questionsPeopleAsk: 'Preguntas frecuentes', moreIn: 'Más {category} en {city}',
@@ -177,6 +181,7 @@ const LABELS = {
     standardPrice: 'Prezzo {tier}: {price} a persona', offerPrice: 'Prezzo offerta: {price}',
     childPrice: 'Prezzo bambino: {price}', infantPrice: 'Prezzo neonato: {price}',
     optionalExtras: 'Gli extra opzionali si scelgono al pagamento',
+    optionalExtrasTitle: 'Extra opzionali',
     meetingPoint: 'Punto di incontro', openMeetingPoint: 'Apri il punto di incontro sulla mappa',
     bookThisTrip: 'Prenota questa escursione', seeAll: 'Vedi tutti i {category} a {city}',
     questionsPeopleAsk: 'Domande frequenti', moreIn: 'Altri {category} a {city}',
@@ -218,6 +223,7 @@ const LABELS = {
     standardPrice: 'Цена {tier}: {price} с человека', offerPrice: 'Цена по акции: {price}',
     childPrice: 'Детская цена: {price}', infantPrice: 'Цена для младенцев: {price}',
     optionalExtras: 'Дополнительные услуги выбираются при оплате',
+    optionalExtrasTitle: 'Дополнительные услуги',
     meetingPoint: 'Место встречи', openMeetingPoint: 'Открыть место встречи на карте',
     bookThisTrip: 'Забронировать экскурсию', seeAll: 'Все {category} в {city}',
     questionsPeopleAsk: 'Частые вопросы', moreIn: 'Больше {category} в {city}',
@@ -259,6 +265,7 @@ const LABELS = {
     standardPrice: '{tier} fiyatı: kişi başı {price}', offerPrice: 'Teklif fiyatı: {price}',
     childPrice: 'Çocuk fiyatı: {price}', infantPrice: 'Bebek fiyatı: {price}',
     optionalExtras: 'İsteğe bağlı ekstralar ödeme sırasında seçilir',
+    optionalExtrasTitle: 'İsteğe bağlı ekstralar',
     meetingPoint: 'Buluşma noktası', openMeetingPoint: 'Buluşma noktasını haritada aç',
     bookThisTrip: 'Bu turu rezerve et', seeAll: '{city} içindeki tüm {category} turları',
     questionsPeopleAsk: 'Sık sorulan sorular', moreIn: '{city} içinde daha fazla {category}',
@@ -300,6 +307,7 @@ const LABELS = {
     standardPrice: '{tier}价格：每人 {price}', offerPrice: '优惠价：{price}',
     childPrice: '儿童价：{price}', infantPrice: '婴儿价：{price}',
     optionalExtras: '可选附加服务可在结账时选择',
+    optionalExtrasTitle: '可选附加项',
     meetingPoint: '集合地点', openMeetingPoint: '在地图上打开集合地点',
     bookThisTrip: '预订此行程', seeAll: '查看{city}的所有{category}',
     questionsPeopleAsk: '常见问题', moreIn: '{city}的更多{category}',
@@ -341,6 +349,7 @@ const LABELS = {
     standardPrice: '{tier}料金：お一人 {price}', offerPrice: '特別価格：{price}',
     childPrice: '子供料金：{price}', infantPrice: '幼児料金：{price}',
     optionalExtras: 'オプションはお支払い時に選択できます',
+    optionalExtrasTitle: 'オプション',
     meetingPoint: '集合場所', openMeetingPoint: '地図で集合場所を開く',
     bookThisTrip: 'このツアーを予約', seeAll: '{city}のすべての{category}',
     questionsPeopleAsk: 'よくある質問', moreIn: '{city}のその他の{category}',
@@ -387,6 +396,28 @@ export function detailLabel(locale, key, params = {}) {
 }
 
 export const DETAIL_LOCALES = Object.keys(LABELS);
+
+// "1st person", "2. Person", "第2人": the row label of one person in a stored
+// price ladder. Each language builds it from the number, so a category with any
+// number of stored person prices reads correctly.
+const PERSON_LABEL = {
+  en: (n) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'} person`,
+  de: (n) => `${n}. Person`,
+  fr: (n) => (n === 1 ? '1re personne' : `${n}e personne`),
+  es: (n) => `${n}.ª persona`,
+  it: (n) => `${n}ª persona`,
+  ru: (n) => `${n}-й человек`,
+  tr: (n) => `${n}. kişi`,
+  zh: (n) => `第${n}人`,
+  ja: (n) => `${n}人目`,
+};
+
+/** "2nd person" / "2. Person" in the visitor's language. */
+export function personLabel(locale, person) {
+  const n = Math.max(1, Math.floor(Number(person) || 1));
+  const build = PERSON_LABEL[String(locale || 'en').toLowerCase()] || PERSON_LABEL.en;
+  return build(n);
+}
 
 /**
  * Which plural form a count takes: 'one', 'few' or 'many'.

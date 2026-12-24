@@ -1,18 +1,19 @@
 import NaturalImage from '@/components/NaturalImage';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { cities, getCategoryName, getTripTiers, translateDuration } from '@/lib/data';
-import { getTripsCached, withFallback } from '@/lib/data-cache';
+import { cities, getCategoryName, getTripTiers, displayDuration } from '@/lib/data';
+import { getTripsCached, getSettingsCached, withFallback } from '@/lib/data-cache';
 import { findTripBySlug, tripPath, tripPageOutcome } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
 import RichText from '@/components/RichText';
 import { cleanTitle, tripTierExcerpt } from '@/lib/text';
 import { fromPriceOf, unitPriceFor } from '@/lib/pricing';
+import { storedPriceLadder } from '@/lib/personPricing';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
 import { getServerCurrency, getManagedRates } from '@/lib/serverRates';
 import { ratesOf } from '@/lib/rates';
 import { convertFromEur, formatMoney } from '@/lib/currency';
-import { detailLabel, cityNameFor, categoryInCityLabel } from '@/lib/detailLabels';
+import { detailLabel, cityNameFor, categoryInCityLabel, personLabel } from '@/lib/detailLabels';
 
 // Places, not products: no price, no offer, no booking handoff.
 const VENUE_CATEGORIES = new Set(['restaurants', 'cafes']);
@@ -162,7 +163,7 @@ export default async function TripPage({ params, searchParams }) {
   // The page's own headline price is the cheapest bookable price, the same number
   // a card for this trip shows.
   const fromPrice = isVenue ? null : fromPriceOf({ tiers, record: trip });
-  const duration = translateDuration(trip, locale) || trip.duration || '';
+  const duration = displayDuration(trip, locale);
   // Prices print in the currency the visitor picked with the switcher, at the
   // admin's rates. The catalogue is priced in EUR; this is display only, and the
   // checkout states the EGP amount the card is charged.
@@ -170,9 +171,38 @@ export default async function TripPage({ params, searchParams }) {
   const rateTable = await getManagedRates();
   const displayRates = ratesOf(rateTable);
   const money = (amountEur) => formatMoney(convertFromEur(amountEur, displayCurrency, displayRates), displayCurrency);
+  // The per-person prices the operator stored for this category: 1st person at
+  // the category price, the 2nd at the category's extra-person price, then each
+  // price of its own list. Same numbers the checkout charges, nothing filled in.
+  const personRows = isVenue ? [] : storedPriceLadder({ tier, record: trip });
+  const multiPerson = personRows.length > 1;
+  const priceLines = multiPerson
+    ? personRows.map((row) => `${personLabel(locale, row.person)}: ${money(row.rate)}`)
+    : [];
+  const priceSummary = priceLines.length
+    ? priceLines.join(' · ')
+    : (price > 0 ? `${money(price)} ${t('perPerson')}` : '');
   const description = localizedField(trip, 'tripDescription', locale) || trip.tripDescriptionEn || '';
   const meetingPoint = trip.locationUrl || '';
   const extras = Array.isArray(trip.specialRequests) ? trip.specialRequests : [];
+  // The extras the operator ticked for this service, named as the admin names
+  // them. An extra whose id no longer exists in the settings list is dropped
+  // rather than printed as a code.
+  let extraNames = [];
+  if (extras.length) {
+    try {
+      const { settings } = await getSettingsCached();
+      const catalogue = Array.isArray(settings?.specialRequestsList) ? settings.specialRequestsList : [];
+      extraNames = extras.map((entry) => {
+        const match = catalogue.find((req) => req && (req.id === entry || req.labelEn === entry || req.labelAr === entry));
+        if (!match) return typeof entry === 'string' && /\s/.test(entry) ? entry : null;
+        return locale === 'ar' ? (match.labelAr || match.labelEn) : (match.labelEn || match.labelAr);
+      }).filter(Boolean);
+    } catch (err) {
+      console.warn('[trip page] extras list unavailable:', err?.message || err);
+      extraNames = [];
+    }
+  }
   // Largest rendition first. `trip.image` is the 600px card variant; the gallery
   // entries are the full-size ones (up to 1600px). The hero used to open with the
   // card variant and was then stretched across the page, which is why the gallery
@@ -191,7 +221,7 @@ export default async function TripPage({ params, searchParams }) {
     faqs.push({ q: t('faqDurationQ', { title }), a: t('faqDurationA', { duration }) });
   }
   if (price > 0) {
-    faqs.push({ q: t('faqPriceQ', { title }), a: t('standardPrice', { tier: tierName, price: money(price) }) });
+    faqs.push({ q: t('faqPriceQ', { title }), a: priceSummary });
   }
   if (meetingPoint) {
     faqs.push({ q: t('faqMeetingQ', { title }), a: t('faqMeetingA') });
@@ -289,11 +319,18 @@ export default async function TripPage({ params, searchParams }) {
             <section style={{ marginBottom: '1.75rem' }}>
               <h2 style={{ fontSize: '1.4rem', marginBottom: '0.6rem' }}>{isVenue ? t('goodToKnow') : t('priceAndWhatYouGet')}</h2>
               <ul style={{ lineHeight: 1.9, paddingLeft: '1.2rem' }}>
-                {price > 0 && <li>{t('standardPrice', { tier: tierName, price: money(price) })}</li>}
+                {tiers.length > 1 && tierName ? (
+                  <li style={{ listStyle: 'none', marginLeft: '-1.2rem', fontWeight: 700 }}>{tierName}</li>
+                ) : null}
+                {multiPerson
+                  ? priceLines.map((line) => <li key={line}>{line}</li>)
+                  : (price > 0 ? <li>{`${money(price)} ${t('perPerson')}`}</li> : null)}
                 {duration && <li>{t('duration')}: {duration}</li>}
                 {tier?.childPrice > 0 && <li>{t('childPrice', { price: money(tier.childPrice) })}</li>}
                 {tier?.infantPrice > 0 && <li>{t('infantPrice', { price: money(tier.infantPrice) })}</li>}
-                {extras.length > 0 && <li>{t('optionalExtras')}</li>}
+                {extraNames.length > 0
+                  ? <li>{t('optionalExtrasTitle')}: {extraNames.join(' · ')}</li>
+                  : (extras.length > 0 ? <li>{t('optionalExtras')}</li> : null)}
               </ul>
             </section>
 
@@ -370,6 +407,9 @@ export default async function TripPage({ params, searchParams }) {
                 )}
                 <Link href={checkoutHref} className="btn btn-primary" style={{ display: 'block', textAlign: 'center' }}>{t('bookThisTrip')}</Link>
                 <ul style={{ listStyle: 'none', margin: '0.9rem 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+                  {multiPerson && personRows.slice(1).map((row) => (
+                    <li key={row.person}>{personLabel(locale, row.person)}: {money(row.rate)}</li>
+                  ))}
                   {duration && <li>{t('duration')}: {duration}</li>}
                   {tier?.childPrice > 0 && <li>{t('childPrice', { price: money(tier.childPrice) })}</li>}
                   {tier?.infantPrice > 0 && <li>{t('infantPrice', { price: money(tier.infantPrice) })}</li>}
