@@ -25,6 +25,19 @@ const categoryIcons = {
   'entertainment': '🎭',
 };
 
+// The weekdays a service can run on, in the order a week reads. 1 is Monday,
+// the same numbering the record stores, so the public page can name them in the
+// visitor's language.
+const WEEKDAY_OPTIONS = [
+  { value: 1, label: 'Monday' },
+  { value: 2, label: 'Tuesday' },
+  { value: 3, label: 'Wednesday' },
+  { value: 4, label: 'Thursday' },
+  { value: 5, label: 'Friday' },
+  { value: 6, label: 'Saturday' },
+  { value: 7, label: 'Sunday' },
+];
+
 // Fallback special requests
 const PRESET_SPECIAL_REQUESTS = [
   { id: 'veg_food', labelEn: 'Vegetarian Food', labelAr: 'Vegetarian Food' },
@@ -128,6 +141,9 @@ function editedFormKeys(payload, currentForm, openedForm) {
 export default function AdminServices() {
   const { settings } = useSettings();
   const specialRequestsOptions = settings?.specialRequestsList?.length > 0 ? settings.specialRequestsList : PRESET_SPECIAL_REQUESTS;
+  // The paid extras the checkout can charge for, from Settings. A service offers
+  // the ones ticked on it, and only those.
+  const paidAddonOptions = Array.isArray(settings?.checkoutAddons) ? settings.checkoutAddons : [];
   const [activeTab, setActiveTab] = useState('cities'); // 'cities' or 'packages'
   const [selectedCity, setSelectedCity] = useState(cities[0].id);
   const [selectedPkgType, setSelectedPkgType] = useState(internalPackages[0].id);
@@ -211,6 +227,10 @@ export default function AdminServices() {
     businessDesc: '',
     vipDesc: '',
     specialRequests: [],
+    // Which paid extras this service offers at checkout, and the weekdays it
+    // runs on. Both are the operator's choice per service; empty means none.
+    allowedAddons: [],
+    availableDays: [],
     // Service Specific Custom Cancellation Policy
     customCancellationPolicy: '',
     // Hotel Specific System Fields
@@ -569,7 +589,9 @@ export default function AdminServices() {
       economyDesc: item.economyDesc || '',
       businessDesc: item.businessDesc || '',
       vipDesc: item.vipDesc || '',
-      specialRequests: item.specialRequests || [],
+      specialRequests: Array.isArray(item.specialRequests) ? item.specialRequests : specialRequestsOptions.map((req) => req.id),
+      allowedAddons: Array.isArray(item.allowedAddons) ? item.allowedAddons : paidAddonOptions.map((addon) => addon.id),
+      availableDays: Array.isArray(item.availableDays) && item.availableDays.length ? item.availableDays : [1, 2, 3, 4, 5, 6, 7],
       duration: item.duration || '',
       description: item.description || '',
       descriptionEn: item.descriptionEn || item.description || '',
@@ -682,7 +704,12 @@ export default function AdminServices() {
       economyDesc: trip.economyDesc || '',
       businessDesc: trip.businessDesc || '',
       vipDesc: trip.vipDesc || '',
-      specialRequests: trip.specialRequests || [],
+      specialRequests: Array.isArray(trip.specialRequests) ? trip.specialRequests : specialRequestsOptions.map((req) => req.id),
+      // A record saved before these two fields existed has no choice stored, so
+      // the form opens showing what the site does today: every extra and every
+      // day. Saving then records the operator's own choice explicitly.
+      allowedAddons: Array.isArray(trip.allowedAddons) ? trip.allowedAddons : paidAddonOptions.map((addon) => addon.id),
+      availableDays: Array.isArray(trip.availableDays) && trip.availableDays.length ? trip.availableDays : [1, 2, 3, 4, 5, 6, 7],
       customCancellationPolicy: trip.customCancellationPolicy || '',
       hotelRating: trip.hotelRating || '5',
       hotelCity: trip.hotelCity || cityId || 'hurghada',
@@ -788,6 +815,8 @@ export default function AdminServices() {
         businessDesc: businessDesc || '',
         vipDesc: vipDesc || '',
         specialRequests: specialRequests || [],
+        allowedAddons: Array.isArray(formData.allowedAddons) ? formData.allowedAddons : [],
+        availableDays: Array.isArray(formData.availableDays) ? formData.availableDays : [],
         customCancellationPolicy: formData.customCancellationPolicy || '',
         // Languages the operator handed back to the translator; the server
         // translates them again on this save.
@@ -895,7 +924,7 @@ export default function AdminServices() {
 
         setModalOpen(false);
         setEditingTrip(null);
-        setFormData({ titleAr:'',titleEn:'',titleDe:'',titleFr:'',titleEs:'',titleIt:'',titleRu:'',titleTr:'',titleZh:'',titleJa:'',price:'',economyPrice:'',businessPrice:'',vipPrice:'',childPrice:'',economyChildPrice:'',businessChildPrice:'',vipChildPrice:'',infantPrice:'',economyInfantPrice:'',businessInfantPrice:'',vipInfantPrice:'',additionalPersonPrice:'',duration:'',category:'',city:'',description:'',descriptionEn:'',tripDescription:'',tripDescriptionEn:'',icon:'✈️',image:'',images:[],locationUrl:'',videoUrl:'', economyDesc:'', businessDesc:'', vipDesc:'', specialRequests:[] });
+        setFormData({ titleAr:'',titleEn:'',titleDe:'',titleFr:'',titleEs:'',titleIt:'',titleRu:'',titleTr:'',titleZh:'',titleJa:'',price:'',economyPrice:'',businessPrice:'',vipPrice:'',childPrice:'',economyChildPrice:'',businessChildPrice:'',vipChildPrice:'',infantPrice:'',economyInfantPrice:'',businessInfantPrice:'',vipInfantPrice:'',additionalPersonPrice:'',duration:'',category:'',city:'',description:'',descriptionEn:'',tripDescription:'',tripDescriptionEn:'',icon:'✈️',image:'',images:[],locationUrl:'',videoUrl:'', economyDesc:'', businessDesc:'', vipDesc:'', specialRequests:[], allowedAddons:[], availableDays:[1,2,3,4,5,6,7] });
         setUseTierPrices(false);
         await reloadCurrentCity();
         // The reload can still return the pre-save copy from the tagged cache, so
@@ -1026,6 +1055,9 @@ export default function AdminServices() {
           image: image || '',
           images: images || [],
           videos: formData.videos || [],
+          specialRequests: Array.isArray(formData.specialRequests) ? formData.specialRequests : [],
+          allowedAddons: Array.isArray(formData.allowedAddons) ? formData.allowedAddons : [],
+          availableDays: Array.isArray(formData.availableDays) ? formData.availableDays : [],
           // Hotel Specific Payload attributes
           isHotel: targetPkgId === 'relaxation',
           hotelRating: formData.hotelRating || '5',
@@ -1871,21 +1903,19 @@ export default function AdminServices() {
 
                 {/* Display "Starting From" Price (Showcase Only) */}
                 <div className={styles.formGroup}>
-                  <label style={{ color: 'var(--gold-400)' }}>🏷️ Display &quot;Starting From&quot; Price (€) <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>(kept for your records, no longer shown on the site: cards now show the cheapest price the record actually sells at)</span></label>
+                  <label style={{ color: 'var(--gold-400)' }}>🏷️ Your own offer note (€) <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>(for your records only - not shown on the site and never used in the booking)</span></label>
                   <input 
                     type="number" 
                     name="displayPrice" 
                     value={formData.displayPrice || ''} 
                     onChange={handleInputChange}
-                    placeholder="e.g. 29 (not shown on the site any more)"
+                    placeholder="optional, for your records"
                     className={styles.input}
                     min="0"
                   />
-                  {Number(formData.price) > 0 && Number(formData.displayPrice) > 0 && (
-                    <p style={{ margin: '4px 0 0', fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
-                      Shown as the offer next to the real price (€{formData.price}), with tiers on or off. The customer is always charged €{formData.price}.
-                    </p>
-                  )}
+                  <p style={{ margin: '4px 0 0', fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
+                    The site shows one price on the card and charges that same price at booking. It is the first person&apos;s price of the service, or of its cheapest category; a service with no price shows no price. Nothing typed in this box reaches the customer.
+                  </p>
                 </div>
               </div>
 
@@ -2311,8 +2341,8 @@ export default function AdminServices() {
                 </div>
               )}
 
-              {/* Special Requests (Trips only) */}
-              {modalType === 'trip' && (
+              {/* Special Requests, paid extras and availability (Trips and Packages) */}
+              {(modalType === 'trip' || modalType === 'package') && (
                 <>
                   <div className={styles.formGroup} style={{ marginTop: '1rem' }}>
                     <label style={{ color: 'var(--gold-400)', fontWeight: 'bold' }}>
@@ -2349,6 +2379,84 @@ export default function AdminServices() {
                           <span>{req.labelEn} ({req.labelAr})</span>
                         </label>
                       ))}
+                    </div>
+                  </div>
+
+                  <div style={{ padding: '1rem', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginTop: '0.8rem' }}>
+                    <h4 style={{ margin: '0 0 0.35rem 0', color: 'var(--text-primary)', fontSize: '0.95rem' }}>💳 Paid extras offered on this service</h4>
+                    <p style={{ margin: '0 0 0.75rem 0', fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
+                      Only the extras ticked here appear on this service&apos;s checkout, at the prices set in Settings. Untick everything and the extras block is not shown for this service at all.
+                    </p>
+                    {paidAddonOptions.length === 0 ? (
+                      <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-tertiary)' }}>
+                        No paid extras are defined yet. Add them in Settings &gt; Checkout add-ons first.
+                      </p>
+                    ) : (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '0.5rem' }}>
+                        {paidAddonOptions.map(addon => {
+                          const ticked = (formData.allowedAddons || []).some(id => String(id) === String(addon.id));
+                          return (
+                            <label key={addon.id} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.85rem', padding: '0.4rem 0.5rem', borderRadius: '6px', background: ticked ? 'rgba(217,119,6,0.1)' : 'transparent', border: ticked ? '1px solid var(--gold-500)' : '1px solid transparent', transition: 'all 0.15s' }}>
+                              <input
+                                type="checkbox"
+                                checked={ticked}
+                                onChange={(e) => {
+                                  setFormData(prev => ({
+                                    ...prev,
+                                    allowedAddons: e.target.checked
+                                      ? [...(prev.allowedAddons || []), addon.id]
+                                      : (prev.allowedAddons || []).filter(id => String(id) !== String(addon.id))
+                                  }));
+                                }}
+                                style={{ width: '15px', height: '15px', cursor: 'pointer' }}
+                              />
+                              <span>{addon.nameEn}{Number(addon.price) > 0 ? ` (+€${addon.price})` : ''}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ padding: '1rem', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginTop: '0.8rem' }}>
+                    <h4 style={{ margin: '0 0 0.35rem 0', color: 'var(--text-primary)', fontSize: '0.95rem' }}>📅 Available days</h4>
+                    <p style={{ margin: '0 0 0.75rem 0', fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
+                      Which weekdays this service runs. The service page states them. &quot;Every day&quot; is the usual choice.
+                    </p>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.5rem' }}>
+                      <input
+                        type="checkbox"
+                        checked={(formData.availableDays || []).length === 7}
+                        onChange={(e) => setFormData(prev => ({ ...prev, availableDays: e.target.checked ? [1, 2, 3, 4, 5, 6, 7] : [] }))}
+                        style={{ width: '15px', height: '15px', cursor: 'pointer' }}
+                      />
+                      <span style={{ fontWeight: 600 }}>Every day (all week)</span>
+                    </label>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '0.5rem' }}>
+                      {WEEKDAY_OPTIONS.map(day => {
+                        const ticked = (formData.availableDays || []).map(Number).includes(day.value);
+                        return (
+                          <label key={day.value} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+                            <input
+                              type="checkbox"
+                              checked={ticked}
+                              onChange={(e) => {
+                                setFormData(prev => {
+                                  const days = (prev.availableDays || []).map(Number).filter(d => d >= 1 && d <= 7);
+                                  return {
+                                    ...prev,
+                                    availableDays: e.target.checked
+                                      ? [...new Set([...days, day.value])].sort((a, b) => a - b)
+                                      : days.filter(d => d !== day.value)
+                                  };
+                                });
+                              }}
+                              style={{ width: '15px', height: '15px', cursor: 'pointer' }}
+                            />
+                            <span>{day.label}</span>
+                          </label>
+                        );
+                      })}
                     </div>
                   </div>
                 </>

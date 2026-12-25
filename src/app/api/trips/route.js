@@ -37,12 +37,15 @@ const LIST_FIELDS = [
   'economyExtraPersonPrices', 'businessExtraPersonPrices', 'vipExtraPersonPrices',
   'enableTiers', 'displayPrice',
   'image', 'images', 'duration', 'locationUrl', 'rating', 'reviews',
+  // The per-service choices the booking form needs: which extras this service
+  // offers and which weekdays it runs on.
+  'specialRequests', 'allowedAddons', 'availableDays',
   'deleted'
 ];
 
 // Fields that must never reach public catalog responses: agent commission
 // internals and Firestore bookkeeping ids/timestamps.
-const INTERNAL_FIELDS = ['commissionTier1', 'commissionTier2', 'commissionTier3', 'commissionTier4', 'firestoreDocId', 'createdAt', 'specialRequests', 'translationMeta'];
+const INTERNAL_FIELDS = ['commissionTier1', 'commissionTier2', 'commissionTier3', 'commissionTier4', 'firestoreDocId', 'createdAt', 'translationMeta'];
 
 const stripInternalFields = (t) => {
   if (!t || typeof t !== 'object') return t;

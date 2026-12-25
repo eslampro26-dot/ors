@@ -19,7 +19,7 @@ import DualPrice from '@/components/DualPrice';
 import { buildGoogleMapsEmbedUrl } from '@/lib/googleMaps';
 import { tripPath } from '@/lib/trip-url';
 import { tripTierExcerpt } from '@/lib/text';
-import { fromPriceOf } from '@/lib/pricing';
+import { unitPriceFor } from '@/lib/pricing';
 import { storedPriceLadder } from '@/lib/personPricing';
 import { personLabel } from '@/lib/detailLabels';
 
@@ -284,12 +284,14 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
               const currentTierId = selectedTiers[trip.id] || 'economy';
               const tiers = getTripTiers(trip);
               const activeTier = tiers.find(t => t.id === currentTierId) || tiers[0];
-              // One number, and it is bookable: the cheapest price this record
-              // sells at, which is the first person's price in its cheapest
-              // category. The per-person ladder itself is stated on the trip
-              // page, not on the card. The stored showcase price is not shown
-              // here at all.
-              const fromPrice = fromPriceOf({ tiers, record: trip });
+              // One number, and it is bookable: the first person's price in the
+              // category the card is showing. The card used to take the cheapest
+              // category whatever tier was selected, so switching to Business or
+              // VIP still showed the Economy number. The per-person ladder itself
+              // is stated on the trip page, not on the card. The stored showcase
+              // price is not shown here at all.
+              const selectedUnit = unitPriceFor({ tiers, record: trip, optionId: activeTier?.id });
+              const cardPrice = selectedUnit?.price > 0 ? selectedUnit.price : null;
               
               return (
                 <Link
@@ -432,9 +434,9 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                             {t('common.from')}
                           </span>
                         )}
-                        {isVenue || fromPrice === null ? null : (
+                        {isVenue || cardPrice === null ? null : (
                           <DualPrice
-                            amount={fromPrice}
+                            amount={cardPrice}
                             baseCurrency={trip.currency || '€'}
                             layout="stacked"
                             fontSize="1.35rem"
@@ -900,7 +902,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
 
                 {/* Book Now */}
                 <a
-                  href={`/checkout?tripId=${mdTrip.id}&price=${mdChargePrice}&titleAr=${encodeURIComponent(mdTiers.length > 1 ? (mdTrip.titleAr + ' - ' + (mdTier?.names?.ar || '')) : mdTrip.titleAr)}&titleEn=${encodeURIComponent(mdTiers.length > 1 ? ((mdTrip.titleEn || mdTrip.titleAr) + ' - ' + (mdTier?.names?.en || '')) : (mdTrip.titleEn || mdTrip.titleAr))}&type=trip&city=${encodeURIComponent(locCityName)}&category=${category}&tier=${mdTier?.id || 'economy'}&tierDesc=${encodeURIComponent(mdTiers.length > 1 ? tripTierExcerpt(mdTrip, mdTier?.id, locale) : '')}&childPrice=${mdTier?.childPrice ?? mdTrip.childPrice ?? 0}&childPrice2=${mdTier?.childPrice2 ?? mdTrip.childPrice2 ?? ''}&infantPrice=${mdTier?.infantPrice ?? mdTrip.infantPrice ?? 0}&additionalPersonPrice=${mdTier?.additionalPersonPrice ?? mdTrip.additionalPersonPrice ?? 0}&extraPersonTiers=${encodeURIComponent(JSON.stringify(mdTrip.extraPersonTiers || []))}&allowedRequests=${encodeURIComponent(JSON.stringify(mdTrip.specialRequests || []))}&policy=${encodeURIComponent(mdTrip.customCancellationPolicy || '')}`}
+                  href={`/checkout?tripId=${mdTrip.id}&price=${mdChargePrice}&titleAr=${encodeURIComponent(mdTiers.length > 1 ? (mdTrip.titleAr + ' - ' + (mdTier?.names?.ar || '')) : mdTrip.titleAr)}&titleEn=${encodeURIComponent(mdTiers.length > 1 ? ((mdTrip.titleEn || mdTrip.titleAr) + ' - ' + (mdTier?.names?.en || '')) : (mdTrip.titleEn || mdTrip.titleAr))}&type=trip&city=${encodeURIComponent(locCityName)}&category=${category}&tier=${mdTier?.id || 'economy'}&tierDesc=${encodeURIComponent(mdTiers.length > 1 ? tripTierExcerpt(mdTrip, mdTier?.id, locale) : '')}&childPrice=${mdTier?.childPrice ?? mdTrip.childPrice ?? 0}&childPrice2=${mdTier?.childPrice2 ?? mdTrip.childPrice2 ?? ''}&infantPrice=${mdTier?.infantPrice ?? mdTrip.infantPrice ?? 0}&additionalPersonPrice=${mdTier?.additionalPersonPrice ?? mdTrip.additionalPersonPrice ?? 0}&extraPersonTiers=${encodeURIComponent(JSON.stringify(mdTrip.extraPersonTiers || []))}&allowedRequests=${encodeURIComponent(JSON.stringify(mdTrip.specialRequests || []))}&allowedAddons=${encodeURIComponent(JSON.stringify(mdTrip.allowedAddons || []))}&policy=${encodeURIComponent(mdTrip.customCancellationPolicy || '')}`}
                   className="btn btn-primary"
                   style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.6rem', padding: '15px', fontSize: '1.05rem', fontWeight: '800', borderRadius: '12px', boxShadow: '0 4px 20px rgba(201,162,39,0.3)', textDecoration: 'none' }}
                 >

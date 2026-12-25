@@ -6,7 +6,7 @@ import { getTripsCached, getSettingsCached, withFallback } from '@/lib/data-cach
 import { findTripBySlug, tripPath, tripPageOutcome } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
 import RichText from '@/components/RichText';
-import { cleanTitle, tripTierExcerpt } from '@/lib/text';
+import { cleanTitle, tripTierExcerpt, plainText } from '@/lib/text';
 import { fromPriceOf, unitPriceFor } from '@/lib/pricing';
 import { storedPriceLadder } from '@/lib/personPricing';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
@@ -189,11 +189,13 @@ export default async function TripPage({ params, searchParams }) {
   const description = tripDescriptionSource(trip, locale, { tierId: tier?.id });
   const meetingPoint = trip.locationUrl || '';
   const extras = Array.isArray(trip.specialRequests) ? trip.specialRequests : [];
+  const paidAddonIds = Array.isArray(trip.allowedAddons) ? trip.allowedAddons : [];
   // The extras the operator ticked for this service, named as the admin names
   // them. An extra whose id no longer exists in the settings list is dropped
   // rather than printed as a code.
   let extraNames = [];
-  if (extras.length) {
+  let paidAddonNames = [];
+  if (extras.length || paidAddonIds.length) {
     try {
       const { settings } = await getSettingsCached();
       const catalogue = Array.isArray(settings?.specialRequestsList) ? settings.specialRequestsList : [];
@@ -202,11 +204,37 @@ export default async function TripPage({ params, searchParams }) {
         if (!match) return typeof entry === 'string' && /\s/.test(entry) ? entry : null;
         return locale === 'ar' ? (match.labelAr || match.labelEn) : (match.labelEn || match.labelAr);
       }).filter(Boolean);
+      // The paid extras the operator ticked for this service, from the same list
+      // the checkout charges from.
+      const paidCatalogue = Array.isArray(settings?.checkoutAddons) ? settings.checkoutAddons : [];
+      paidAddonNames = paidAddonIds.map((id) => {
+        const match = paidCatalogue.find((addon) => addon && String(addon.id) === String(id));
+        if (!match) return null;
+        return locale === 'ar' ? (match.nameAr || match.nameEn) : (match.nameEn || match.nameAr);
+      }).filter(Boolean);
     } catch (err) {
       console.warn('[trip page] extras list unavailable:', err?.message || err);
       extraNames = [];
+      paidAddonNames = [];
     }
   }
+  // The days the operator set for this service, from the admin record. A record
+  // with no stored days states nothing: the page never claims a service runs
+  // every day on its own.
+  const availableDays = (Array.isArray(trip.availableDays) ? trip.availableDays : [])
+    .map((day) => Number(day))
+    .filter((day) => day >= 1 && day <= 7);
+  const weekDayName = (day) => new Intl.DateTimeFormat(locale || 'en', { weekday: 'long' }).format(new Date(2024, 0, day));
+  const availabilityText = availableDays.length
+    ? (new Set(availableDays).size === 7
+      ? t('everyDay')
+      : [...new Set(availableDays)].sort((a, b) => a - b).map(weekDayName).join(', '))
+    : '';
+  const includedNames = [...paidAddonNames, ...extraNames];
+  // The FAQ answers are the operator's own stored details: his prices, his
+  // duration, the extras he ticked and the description he typed. A question with
+  // no stored answer is not asked at all.
+  const descriptionText = plainText(description, 320);
   // Largest rendition first. `trip.image` is the 600px card variant; the gallery
   // entries are the full-size ones (up to 1600px). The hero used to open with the
   // card variant and was then stretched across the page, which is why the gallery
@@ -226,6 +254,12 @@ export default async function TripPage({ params, searchParams }) {
   }
   if (price > 0) {
     faqs.push({ q: t('faqPriceQ', { title }), a: priceSummary });
+  }
+  if (includedNames.length) {
+    faqs.push({ q: t('faqIncludedQ', { title }), a: includedNames.join(' · ') });
+  }
+  if (descriptionText) {
+    faqs.push({ q: t('faqDetailsQ', { title }), a: descriptionText });
   }
   if (meetingPoint) {
     faqs.push({ q: t('faqMeetingQ', { title }), a: t('faqMeetingA') });
@@ -247,6 +281,8 @@ export default async function TripPage({ params, searchParams }) {
     extraPersonTiers: JSON.stringify(trip.extraPersonTiers || []),
     additionalPersonPrice: String(tier?.additionalPersonPrice ?? trip.additionalPersonPrice ?? 0),
     allowedRequests: JSON.stringify(extras),
+    // The paid extras the operator ticked for this service.
+    allowedAddons: JSON.stringify(paidAddonIds),
     policy: trip.customCancellationPolicy || '',
   });
   const checkoutHref = `/checkout?${checkoutParams.toString()}`;
@@ -291,14 +327,6 @@ export default async function TripPage({ params, searchParams }) {
         <p style={{ fontSize: '1.05rem', marginBottom: '1.5rem', opacity: 0.9 }}>
           {cityName} · {categoryName}
           {duration ? ` · ${duration}` : ''}
-          {/* The price under the title is the price the booking charges, person by
-              person. One flat "per person" number here was the first person's
-              price, and it disagreed with the price block right below it. */}
-          {isVenue
-            ? ''
-            : multiPerson
-              ? ` · ${priceLines.join(' · ')}`
-              : (price > 0 ? ` · ${money(price)} ${t('perPerson')}` : '')}
         </p>
 
         {images[0] && (
@@ -337,6 +365,7 @@ export default async function TripPage({ params, searchParams }) {
                   ? priceLines.map((line) => <li key={line}>{line}</li>)
                   : (price > 0 ? <li>{`${money(price)} ${t('perPerson')}`}</li> : null)}
                 {duration && <li>{t('duration')}: {duration}</li>}
+                {availabilityText && <li>{t('availability')}: {availabilityText}</li>}
                 {tier?.childPrice > 0 && <li>{t('childPrice', { price: money(tier.childPrice) })}</li>}
                 {tier?.infantPrice > 0 && <li>{t('infantPrice', { price: money(tier.infantPrice) })}</li>}
                 {extraNames.length > 0
@@ -407,28 +436,18 @@ export default async function TripPage({ params, searchParams }) {
                     })}
                   </nav>
                 )}
-                {/* The panel states the price person by person, exactly as the
-                    price block does. One number labelled "per person" was the
-                    first person's price only, and it read as if every traveller
-                    paid it. */}
-                {multiPerson ? (
-                  <ul style={{ listStyle: 'none', margin: '0 0 1rem', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                    {personRows.map((row) => (
-                      <li key={row.person} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.75rem' }}>
-                        <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{personLabel(locale, row.person)}</span>
-                        <span style={{ fontFamily: 'var(--font-title)', fontSize: '1.25rem', fontWeight: 800, color: 'var(--emerald-600)' }}>{money(row.rate)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
+                {/* One price for the selected category. The per-person ladder is
+                    stated once, in the block on the left. */}
+                {price > 0 ? (
                   <p style={{ margin: '0 0 0.9rem', fontFamily: 'var(--font-title)', fontSize: '1.45rem', fontWeight: 800, color: 'var(--emerald-600)', lineHeight: 1.2 }}>
                     {money(price)}
                     <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}> {t('perPerson')}</span>
                   </p>
-                )}
+                ) : null}
                 <Link href={checkoutHref} className="btn btn-primary" style={{ display: 'block', textAlign: 'center' }}>{t('bookThisTrip')}</Link>
                 <ul style={{ listStyle: 'none', margin: '0.9rem 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
                   {duration && <li>{t('duration')}: {duration}</li>}
+                  {availabilityText && <li>{t('availability')}: {availabilityText}</li>}
                   {tier?.childPrice > 0 && <li>{t('childPrice', { price: money(tier.childPrice) })}</li>}
                   {tier?.infantPrice > 0 && <li>{t('infantPrice', { price: money(tier.infantPrice) })}</li>}
                   {meetingPoint && (

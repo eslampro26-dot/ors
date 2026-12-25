@@ -8,6 +8,28 @@ export function cleanTitle(value) {
     .trim();
 }
 
+// The readable text of a stored rich-text field, for places that need a plain
+// sentence rather than markup: the card excerpt and a FAQ answer. The stored
+// HTML is never rewritten, only flattened for that one rendering.
+export function plainText(value, maxLength = 0) {
+  const text = String(value || '')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<\/(p|div|li|h[1-6])>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!maxLength || text.length <= maxLength) return text;
+  const cut = text.slice(0, maxLength);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > maxLength * 0.6 ? cut.slice(0, lastSpace) : cut).replace(/[,;:.\u2013-]$/, '')}\u2026`;
+}
+
 // Only catalog wording; never imply amenities from a generic tier fallback.
 export function tripTierExcerpt(trip, tierId, locale = 'en') {
   const cap = locale.charAt(0).toUpperCase() + locale.slice(1);

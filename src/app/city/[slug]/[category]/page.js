@@ -43,7 +43,7 @@ export default async function CategoryPage({ params }) {
       const out = { ...t };
       // Never leak internal/admin fields or base64 data: URIs through the
       // RSC payload — same projection rules as the public /api/trips route.
-      for (const k of ['commissionTier1', 'commissionTier2', 'commissionTier3', 'commissionTier4', 'firestoreDocId', 'createdAt', 'specialRequests']) delete out[k];
+      for (const k of ['commissionTier1', 'commissionTier2', 'commissionTier3', 'commissionTier4', 'firestoreDocId', 'createdAt']) delete out[k];
       if (typeof out.image === 'string' && out.image.startsWith('data:')) delete out.image;
       if (Array.isArray(out.images)) {
         const urls = out.images.filter(i => typeof i === 'string' && !i.startsWith('data:'));

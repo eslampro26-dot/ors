@@ -113,14 +113,10 @@ function CheckoutContent() {
   const { settings } = useSettings();
   const { currency, convert, format, formatIn, charge, rates, convertPrecise } = useCurrency();
 
-  const defaultCheckoutAddons = [
-    { id: 'guide', nameEn: 'Private Tour Guide', nameAr: 'مرشد سياحي خاص', nameDe: 'Privater Reiseleiter', price: 25, unit: 'booking' },
-    { id: 'lunch', nameEn: 'Lunch & Soft Drinks', nameAr: 'وجبة غداء ومشروبات', nameDe: 'Mittagessen & Erfrischungsgetränke', price: 15, unit: 'person' },
-    { id: 'transfer', nameEn: 'Round-trip Private Transfer', nameAr: 'انتقالات خاصة ذهاب وعودة', nameDe: 'Privater Hin- und Rücktransfer', price: 30, unit: 'booking' },
-    { id: 'photos', nameEn: 'Professional Photography Session', nameAr: 'جلسة تصوير احترافية', nameDe: 'Professionelles Fotoshooting', price: 20, unit: 'booking' },
-    { id: 'vip', nameEn: 'VIP AIRPORT SERVICE', nameAr: 'خدمة المطار VIP', nameDe: 'VIP Flughafenservice', price: 55, unit: 'booking' },
-  ];
-  const checkoutAddons = settings?.checkoutAddons?.length ? settings.checkoutAddons : defaultCheckoutAddons;
+  // The paid extras the operator defined in Settings. Nothing is invented here:
+  // an empty list means the checkout offers no paid extras. Which of these a
+  // service actually offers is decided by the service's own record below.
+  const catalogueAddons = Array.isArray(settings?.checkoutAddons) ? settings.checkoutAddons : [];
 
   const emergencyNum = settings?.emergencyPhone || '+201038820014';
   const whatsappNum = settings?.whatsapp || '+201038820019';
@@ -324,6 +320,10 @@ function CheckoutContent() {
 
   // The checkout item must exist in the catalog — URL params alone are not proof.
   const [itemStatus, setItemStatus] = useState(tripId ? 'checking' : 'none');
+  // The stored record, used to decide which paid extras this service offers.
+  // The URL is never the authority for that: a hand-edited link cannot add an
+  // extra the operator did not tick.
+  const [catalogRecord, setCatalogRecord] = useState(null);
   useEffect(() => {
     if (!tripId) { setItemStatus('none'); return; }
     if (searchParams.get('status') === 'success' || searchParams.get('gatewayMode') === 'true') {
@@ -332,10 +332,24 @@ function CheckoutContent() {
     }
     let cancelled = false;
     fetch(`/api/trips?id=${encodeURIComponent(tripId)}`)
-      .then(r => { if (!cancelled) setItemStatus(r.ok ? 'ok' : 'invalid'); })
+      .then((r) => {
+        if (cancelled) return null;
+        setItemStatus(r.ok ? 'ok' : 'invalid');
+        return r.ok ? r.json() : null;
+      })
+      .then((record) => { if (!cancelled && record) setCatalogRecord(record); })
       .catch(() => { if (!cancelled) setItemStatus('invalid'); });
     return () => { cancelled = true; };
   }, [tripId]);
+
+  // A record that has never been given a choice keeps the previous behaviour
+  // (every extra); once the operator saves his choice, only those appear.
+  const chosenAddonIds = Array.isArray(catalogRecord?.allowedAddons)
+    ? catalogRecord.allowedAddons.map(String)
+    : null;
+  const checkoutAddons = chosenAddonIds
+    ? catalogueAddons.filter((addon) => chosenAddonIds.includes(String(addon.id)))
+    : catalogueAddons;
 
   // The success invoice is rendered ONLY from the server-side booking record.
   // URL params are never trusted for amounts — they are just the lookup key.

@@ -28,33 +28,45 @@ function BookingConfirmationContent() {
   const emergencyPhone = settings?.emergencyPhone || '+201038820014';
   const whatsappPhone = settings?.whatsapp || '+201038820019';
 
-  const [refInput, setRefInput] = useState(urlRef);
+  const [refInput, setRefInput] = useState('');
   const [contactInput, setContactInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [booking, setBooking] = useState(null);
+  const [matches, setMatches] = useState(null);
   const [error, setError] = useState('');
 
   const isAr = locale === 'ar';
 
-  const lookupRef = async (targetRef, contact) => {
-    if (!targetRef) return;
+  // One lookup, three ways in: the reference, the reference plus its contact,
+  // or the contact alone (which lists that guest's bookings).
+  const search = async (targetRef, contact) => {
+    const ref = String(targetRef || '').trim();
+    const person = String(contact || '').trim();
+    if (!ref && !person) {
+      setError(t('booking.needOne') || 'Please enter a booking reference, or the email or phone number used for the booking.');
+      return;
+    }
     setLoading(true);
     setError('');
     setBooking(null);
+    setMatches(null);
     try {
-      let url = '/api/booking-lookup?ref=' + encodeURIComponent(targetRef);
-      if (contact) url += '&contact=' + encodeURIComponent(contact);
-      const res = await fetch(url);
+      const params = new URLSearchParams();
+      if (ref) params.set('ref', ref);
+      if (person) params.set('contact', person);
+      const res = await fetch('/api/booking-lookup?' + params.toString());
       const data = await res.json();
-      if (!res.ok) { 
-        setError(data.error || t('booking.notFound')); 
-      } else { 
-        setBooking(data); 
+      if (!res.ok) {
+        setError(data.error || t('booking.notFound'));
+      } else if (Array.isArray(data.matches)) {
+        setMatches(data.matches);
+      } else {
+        setBooking(data);
 
         // Auto-guarantee email dispatch if booking is confirmed
         const statusClean = String(data.status || '').toLowerCase();
         if (statusClean === 'confirmed' || statusClean === 'مؤكد') {
-          const dispatchedKey = `email_sent_${data.id || targetRef}`;
+          const dispatchedKey = `email_sent_${data.id || data.ref || ref}`;
           if (typeof window !== 'undefined' && !sessionStorage.getItem(dispatchedKey)) {
             sessionStorage.setItem(dispatchedKey, 'true');
             fetch('/api/send-booking-email', {
@@ -65,10 +77,10 @@ function BookingConfirmationContent() {
           }
         }
       }
-    } catch { 
-      setError(t('booking.notFound')); 
-    } finally { 
-      setLoading(false); 
+    } catch {
+      setError(t('booking.notFound'));
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -81,18 +93,21 @@ function BookingConfirmationContent() {
           console.error('Error verifying XPay session:', e);
         }
       }
-      if (urlRef) {
+      // The reference is only pre-filled when this visit is the guest's own
+      // checkout return, proved by the view token the booking created. A plain
+      // ?ref= link is somebody else's guess at a reference, so the field stays
+      // empty and the guest types their own.
+      const ownToken = (searchParams.get('token') || '').trim();
+      if (urlRef && ownToken) {
         setRefInput(urlRef);
       }
     };
     handleInit();
-  }, [urlRef, sessionId]);
+  }, [urlRef, sessionId, searchParams]);
 
   const handleSearch = (e) => {
     e.preventDefault();
-    const ref = refInput.trim();
-    if (!ref) return;
-    lookupRef(ref, contactInput.trim());
+    search(refInput.trim(), contactInput.trim());
   };
 
   if (!isReady) {
@@ -279,6 +294,30 @@ function BookingConfirmationContent() {
         {error && (
           <div className="glass-card animate-fade-in-up" style={{ padding: '1.2rem 1.5rem', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.05)', borderRadius: '12px', textAlign: 'center', color: '#ef4444', marginBottom: '2rem' }}>
             {error}
+          </div>
+        )}
+
+        {matches && matches.length > 0 && (
+          <div className="glass-card animate-fade-in-up" style={{ padding: '1.4rem 1.5rem', marginBottom: '2rem', textAlign: isAr ? 'right' : 'left' }}>
+            <h2 style={{ fontSize: '1.1rem', marginBottom: '0.9rem' }}>{t('booking.matchesTitle')}</h2>
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+              {matches.map((match) => (
+                <li key={match.ref}>
+                  <button
+                    type="button"
+                    onClick={() => search(match.ref, contactInput.trim())}
+                    className="btn btn-secondary"
+                    style={{ width: '100%', display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'center', textAlign: isAr ? 'right' : 'left' }}
+                  >
+                    <span style={{ fontFamily: 'var(--font-en)', fontWeight: 700 }}>{match.ref}</span>
+                    <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                      {[match.service, match.date].filter(Boolean).join(' · ')}
+                    </span>
+                    <span style={{ fontSize: '0.85rem', color: 'var(--gold-500)', fontWeight: 700 }}>{t('booking.openBooking')}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 

@@ -5,6 +5,66 @@
 // the labels have to be plain data the server can pick from. Keeping them here
 // means one list to review instead of strings scattered through the JSX.
 
+// Labels added for availability, the details-backed FAQ answers and the
+// per-service wording. Kept in their own table so the long-standing block above
+// stays untouched; detailLabel falls back to English for any key missing here.
+const EXTRA_LABELS = {
+  en: {
+    availability: 'Availability', everyDay: 'Every day',
+    faqIncludedQ: 'What is included in {title}?',
+    faqDetailsQ: 'What should I know about {title}?',
+    serviceDate: 'Service date',
+  },
+  de: {
+    availability: 'Verf\u00fcgbarkeit', everyDay: 'T\u00e4glich',
+    faqIncludedQ: 'Was ist bei {title} inklusive?',
+    faqDetailsQ: 'Was sollte ich \u00fcber {title} wissen?',
+    serviceDate: 'Servicedatum',
+  },
+  fr: {
+    availability: 'Disponibilit\u00e9', everyDay: 'Tous les jours',
+    faqIncludedQ: "Qu'est-ce qui est inclus dans {title} ?",
+    faqDetailsQ: 'Que faut-il savoir sur {title} ?',
+    serviceDate: 'Date du service',
+  },
+  es: {
+    availability: 'Disponibilidad', everyDay: 'Todos los d\u00edas',
+    faqIncludedQ: '\u00bfQu\u00e9 incluye {title}?',
+    faqDetailsQ: '\u00bfQu\u00e9 debo saber sobre {title}?',
+    serviceDate: 'Fecha del servicio',
+  },
+  it: {
+    availability: 'Disponibilit\u00e0', everyDay: 'Tutti i giorni',
+    faqIncludedQ: 'Cosa include {title}?',
+    faqDetailsQ: 'Cosa devo sapere su {title}?',
+    serviceDate: 'Data del servizio',
+  },
+  ru: {
+    availability: '\u0414\u043e\u0441\u0442\u0443\u043f\u043d\u043e\u0441\u0442\u044c', everyDay: '\u0415\u0436\u0435\u0434\u043d\u0435\u0432\u043d\u043e',
+    faqIncludedQ: '\u0427\u0442\u043e \u0432\u0445\u043e\u0434\u0438\u0442 \u0432 {title}?',
+    faqDetailsQ: '\u0427\u0442\u043e \u043d\u0443\u0436\u043d\u043e \u0437\u043d\u0430\u0442\u044c \u043e {title}?',
+    serviceDate: '\u0414\u0430\u0442\u0430 \u0443\u0441\u043b\u0443\u0433\u0438',
+  },
+  tr: {
+    availability: 'Uygunluk', everyDay: 'Her g\u00fcn',
+    faqIncludedQ: '{title} fiyat\u0131na neler dahil?',
+    faqDetailsQ: '{title} hakk\u0131nda ne bilmeliyim?',
+    serviceDate: 'Hizmet tarihi',
+  },
+  zh: {
+    availability: '\u53ef\u7528\u65e5\u671f', everyDay: '\u6bcf\u5929',
+    faqIncludedQ: '{title}\u5305\u542b\u4ec0\u4e48\uff1f',
+    faqDetailsQ: '\u5173\u4e8e{title}\u9700\u8981\u4e86\u89e3\u4ec0\u4e48\uff1f',
+    serviceDate: '\u670d\u52a1\u65e5\u671f',
+  },
+  ja: {
+    availability: '\u50ac\u884c\u65e5', everyDay: '\u6bce\u65e5',
+    faqIncludedQ: '{title}\u306b\u306f\u4f55\u304c\u542b\u307e\u308c\u307e\u3059\u304b\uff1f',
+    faqDetailsQ: '{title}\u306b\u3064\u3044\u3066\u77e5\u3063\u3066\u304a\u304f\u3079\u304d\u3053\u3068\u306f\uff1f',
+    serviceDate: '\u30b5\u30fc\u30d3\u30b9\u65e5',
+  },
+};
+
 const LABELS = {
   en: {
     perPerson: 'per person', duration: 'Duration',
@@ -389,7 +449,8 @@ const LABELS = {
 /** One label in the given language, with {placeholders} filled in. */
 export function detailLabel(locale, key, params = {}) {
   const table = LABELS[locale] || LABELS.en;
-  const template = table[key] ?? LABELS.en[key] ?? key;
+  const extra = EXTRA_LABELS[locale] || EXTRA_LABELS.en;
+  const template = table[key] ?? extra[key] ?? LABELS.en[key] ?? EXTRA_LABELS.en[key] ?? key;
   return String(template).replace(/\{(\w+)\}/g, (m, name) => (
     params[name] === undefined || params[name] === null ? m : String(params[name])
   ));
