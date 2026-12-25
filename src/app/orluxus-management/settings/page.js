@@ -318,7 +318,13 @@ export default function AdminSettings() {
   }, []);
 
   const setRateRow = (code, value) => {
-    setRateRows((rows) => rows.map((row) => (row.code === code ? { ...row, rate: value } : row)));
+    // Typing a rate is an override: the row stops following the Central Bank,
+    // so tomorrow's refresh cannot quietly undo what the operator decided.
+    setRateRows((rows) => rows.map((row) => (row.code === code ? { ...row, rate: value, auto: false } : row)));
+  };
+
+  const setRateAuto = (code, auto) => {
+    setRateRows((rows) => rows.map((row) => (row.code === code ? { ...row, auto } : row)));
   };
 
   // A live market figure, for reference only. It is never applied automatically:
@@ -353,7 +359,15 @@ export default function AdminSettings() {
             if (row.fixed) return acc;
             const rate = Number(row.rate) || 0;
             const changed = rate > 0 && rate !== Number(row.savedRate);
-            acc[row.code] = { rate, updatedAt: changed ? new Date().toISOString() : (row.updatedAt || null) };
+            acc[row.code] = {
+              rate,
+              updatedAt: changed ? new Date().toISOString() : (row.updatedAt || null),
+              // An automatic row is refreshed from the Central Bank of Egypt;
+              // an unchecked one is exactly what the operator typed.
+              auto: row.auto !== false,
+              source: row.auto === false ? 'admin' : (row.source || 'admin'),
+              rateDate: row.auto === false ? null : (row.rateDate || null),
+            };
             return acc;
           }, {}),
           paypalEmail,
@@ -803,6 +817,7 @@ export default function AdminSettings() {
               </div>
               <p style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)', margin: '0 0 0.9rem', lineHeight: 1.5 }}>
                 Guests see prices in the currency they pick. The EGP rate is also the rate a booking is charged at, so change it only when you mean to change what customers pay. EUR is the base the catalogue is priced in and stays at 1.
+                A ticked row follows the Central Bank of Egypt and updates itself every day. Untick it to freeze the number you typed; the daily refresh never touches a frozen row.
               </p>
               {rateRows.map((row) => (
                 <div key={row.code} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.6rem' }}>
@@ -825,8 +840,21 @@ export default function AdminSettings() {
                       fontFamily: 'var(--font-en)',
                     }}
                   />
+                  {!row.fixed && (
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', color: row.auto ? '#10b981' : 'var(--text-tertiary)', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                      <input
+                        type="checkbox"
+                        checked={row.auto !== false}
+                        onChange={(e) => setRateAuto(row.code, e.target.checked)}
+                        style={{ width: '14px', height: '14px', cursor: 'pointer' }}
+                      />
+                      Auto (CBE)
+                    </label>
+                  )}
                   <span style={{ fontSize: '0.78rem', color: row.stale ? '#f59e0b' : 'var(--text-tertiary)', lineHeight: 1.4 }}>
                     {row.fixed ? 'base currency' : row.settlement ? 'the rate a booking is charged at' : 'display only'}
+                    {row.auto && row.source === 'cbe' ? ' · Central Bank of Egypt' : row.auto ? ' · waiting for the first automatic update' : ' · set by you'}
+                    {row.rateDate ? ` · CBE date ${row.rateDate}` : ''}
                     {row.updatedAt ? ` · updated ${new Date(row.updatedAt).toLocaleDateString()}` : ' · never set, using the built-in default'}
                     {row.stale && !row.fixed ? ' · stale, please review' : ''}
                     {marketRates && marketRates[row.code] && !row.fixed ? ` · market ≈ ${marketRates[row.code]}` : ''}

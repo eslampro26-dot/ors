@@ -47,7 +47,12 @@ function readEntry(raw, fallbackRate) {
   const rate = positive(stored.rate) || fallbackRate;
   const usedFallback = !positive(stored.rate);
   const updatedAt = typeof stored.updatedAt === 'string' && stored.updatedAt ? stored.updatedAt : null;
-  return { rate, updatedAt, source: usedFallback ? 'default' : 'admin' };
+  // A row follows the Central Bank unless the operator turned that off; a rate
+  // he types himself is saved with auto:false, so his override always wins.
+  const auto = stored.auto !== false;
+  const source = usedFallback ? 'default' : (stored.source === 'cbe' ? 'cbe' : 'admin');
+  const rateDate = typeof stored.rateDate === 'string' && stored.rateDate ? stored.rateDate : null;
+  return { rate, updatedAt, source, auto, rateDate };
 }
 
 /**
@@ -62,6 +67,8 @@ export function normalizeRates(raw) {
   const source = {};
   const ageDays = {};
   const stale = {};
+  const auto = {};
+  const rateDate = {};
 
   for (const code of RATE_CURRENCIES) {
     if (code === BASE_CURRENCY) {
@@ -70,18 +77,22 @@ export function normalizeRates(raw) {
       source[code] = 'base';
       ageDays[code] = 0;
       stale[code] = false;
+      auto[code] = false;
+      rateDate[code] = null;
       continue;
     }
     const entry = readEntry(stored[code], DEFAULT_RATES[code]);
     rates[code] = entry.rate;
     updatedAt[code] = entry.updatedAt;
     source[code] = entry.source;
+    auto[code] = entry.auto;
+    rateDate[code] = entry.rateDate;
     const age = ageInDays(entry.updatedAt);
     ageDays[code] = age;
     stale[code] = entry.source === 'default' || (age !== null && age > STALE_AFTER_DAYS);
   }
 
-  return { rates, updatedAt, source, ageDays, stale, settlement: SETTLEMENT_CURRENCY };
+  return { rates, updatedAt, source, ageDays, stale, auto, rateDate, settlement: SETTLEMENT_CURRENCY };
 }
 
 /** The table for a settings document that has already been read. */
@@ -102,6 +113,8 @@ export function adminRateRows(table) {
     updatedAt: table?.updatedAt?.[code] || null,
     ageDays: table?.ageDays?.[code] ?? null,
     source: table?.source?.[code] || 'default',
+    auto: Boolean(table?.auto?.[code]),
+    rateDate: table?.rateDate?.[code] || null,
     stale: Boolean(table?.stale?.[code]),
     fixed: code === BASE_CURRENCY,
     settlement: code === SETTLEMENT_CURRENCY,
