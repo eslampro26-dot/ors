@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import RichText from '@/components/RichText';
-import { looksLikeHtml } from '@/lib/richText';
+import { looksLikeHtml, htmlToText } from '@/lib/richText';
+import { tripDescriptionSource, hasStoredDescription } from '@/lib/tripDescription';
 import { cities, getLocalizedCity, getCategoryName, getTripTiers, displayDuration } from '@/lib/data';
 import { getTrips } from '@/lib/db';
 import Link from 'next/link';
@@ -140,17 +141,6 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
 
     const mdTier = modalConfig.tier;
     const capLocale = locale ? locale.charAt(0).toUpperCase() + locale.slice(1) : 'En';
-    const descSource = 
-      mdTier?.richDesc ||
-      trip.tripDescriptionEn || 
-      trip.descriptionEn || 
-      trip.tripDescription || 
-      trip.description || 
-      trip.tripDescriptionAr || 
-      trip.descriptionAr || 
-      trip.economyDesc || 
-      '';
-
     const titleSource = trip.titleEn || trip.titleAr || trip.title || '';
 
     // --- TITLE ---
@@ -180,53 +170,17 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
     }
 
     // --- DESCRIPTION ---
-    // If the tier has its own richDesc (economyDesc, businessDesc, vipDesc), use it directly
-    const tierDesc = mdTier?.richDesc;
-    const finalDescSource = tierDesc || trip.tripDescriptionEn || trip.descriptionEn || trip.tripDescription || trip.description || trip.tripDescriptionAr || trip.descriptionAr || trip.economyDesc || '';
+    // The stored description for this trip and this category, in the visitor's
+    // language. It is the record's own text: the trip-level description, or the
+    // category description the operator wrote when the record has no separate
+    // one. Nothing is translated while the panel is open unless the record holds
+    // no text in this language at all, because a translation fetched per card
+    // runs into the translate route's rate limit and then quietly shows English.
+    const descSource = tripDescriptionSource(trip, locale, { tierId: mdTier?.id, preferTier: true });
+    if (!descSource) { setModalDesc(''); return; }
 
-    if (!finalDescSource) { setModalDesc(''); return; }
-
-    if (tierDesc) {
-      if (locale === 'en') {
-        setModalDesc(tierDesc);
-        return;
-      }
-      const descCacheKey = `orluxus_desc_v2_${trip.id}_${mdTier?.id || 'economy'}_${locale}`;
-      try {
-        const cached = localStorage.getItem(descCacheKey);
-        if (cached && cached.trim()) {
-          setModalDesc(cached);
-          return;
-        }
-      } catch (e) {}
-
-      // Show source immediately while translation loads
-      setModalDesc(tierDesc);
-
-      fetch('/api/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: tierDesc, to: locale })
-      })
-        .then(r => r.ok ? r.json() : {})
-        .then(data => {
-          if (data?.translatedText && data.translatedText.trim()) {
-            setModalDesc(data.translatedText);
-            try { localStorage.setItem(descCacheKey, data.translatedText); } catch (e) {}
-          }
-        })
-        .catch(() => {});
-      return;
-    }
-
-    const storedDesc = trip[`tripDescription${capLocale}`] || trip[`description${capLocale}`];
-    if (storedDesc && storedDesc.trim()) {
-      setModalDesc(storedDesc);
-      return;
-    }
-
-    if (locale === 'en') {
-      setModalDesc(finalDescSource);
+    if (locale === 'en' || hasStoredDescription(trip, locale, { tierId: mdTier?.id })) {
+      setModalDesc(descSource);
       return;
     }
 
@@ -239,13 +193,16 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
       }
     } catch (e) {}
 
-    // Show source while fetching translation
-    setModalDesc(finalDescSource);
+    // Show the stored words immediately while the translation loads.
+    setModalDesc(descSource);
+
+    // A translation service is given the words, never the markup.
+    const translatable = looksLikeHtml(descSource) ? htmlToText(descSource) : descSource;
 
     fetch('/api/translate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: finalDescSource, to: locale })
+      body: JSON.stringify({ text: translatable, to: locale })
     })
       .then(r => r.ok ? r.json() : {})
       .then(data => {
@@ -852,16 +809,7 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
 
                 {/* Description */}
                 {(() => {
-                  const fallbackTripDesc = 
-                    mdTier?.richDesc ||
-                    mdTrip.tripDescriptionEn || 
-                    mdTrip.descriptionEn || 
-                    mdTrip.tripDescription || 
-                    mdTrip.description || 
-                    mdTrip.tripDescriptionAr || 
-                    mdTrip.descriptionAr || 
-                    mdTrip.economyDesc || 
-                    '';
+                  const fallbackTripDesc = tripDescriptionSource(mdTrip, locale, { tierId: mdTier?.id, preferTier: true });
 
                   if (!modalDesc && !fallbackTripDesc) return null;
 

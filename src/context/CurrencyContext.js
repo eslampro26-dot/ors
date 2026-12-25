@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   SUPPORTED_CURRENCIES,
   OFFERED_CURRENCIES,
@@ -55,6 +56,7 @@ function savedCurrency() {
 }
 
 export function CurrencyProvider({ children, initialCurrency = DEFAULT_CURRENCY }) {
+  const router = useRouter();
   // The server read the cookie and rendered its markup in this currency, so the
   // first client render must start there too: otherwise a slow connection
   // flashes the base currency and swaps it after hydration.
@@ -122,7 +124,15 @@ export function CurrencyProvider({ children, initialCurrency = DEFAULT_CURRENCY 
     } catch (e) {
       console.warn('Could not save the currency preference:', e);
     }
-  }, []);
+    // Server-rendered pages print their prices in the currency cookie they were
+    // rendered with, so they follow the new choice only when the server renders
+    // again. Same rule as the language switch: no manual reload.
+    try {
+      router.refresh();
+    } catch (e) {
+      // A refresh that cannot run must not break the switch itself.
+    }
+  }, [router]);
 
   // Base-EUR amount in the active currency (a number).
   const convert = useCallback((amountEur) => convertFromEur(amountEur, currency, rates), [currency, rates]);

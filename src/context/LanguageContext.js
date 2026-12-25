@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { getMessages, t } from '@/lib/messages';
 import { SUPPORTED_LOCALES } from '@/lib/i18n';
 
@@ -54,6 +55,7 @@ function detectInitialLocale(serverLocale) {
 }
 
 export function LanguageProvider({ children, initialLocale = 'en' }) {
+  const router = useRouter();
   const [locale, setLocaleState] = useState(() => validLocale(initialLocale) || 'en');
   const [isReady, setIsReady] = useState(true);
 
@@ -85,6 +87,16 @@ export function LanguageProvider({ children, initialLocale = 'en' }) {
     document.documentElement.dataset.locale = newLocale;
     document.body.style.fontFamily = 'var(--font-en)';
     document.body.style.direction = 'ltr';
+
+    // The pages are rendered on the server from the cookie just written, so the
+    // parts React does not own (trip and package pages, the page title, the
+    // structured data) only follow the new language when the server renders
+    // again. Without this the visitor had to reload the page by hand.
+    try {
+      router.refresh();
+    } catch (e) {
+      // A refresh that cannot run must not break the switch itself.
+    }
   };
 
   const msgs = getMessages(locale);

@@ -10,6 +10,7 @@ import { cleanTitle, tripTierExcerpt } from '@/lib/text';
 import { fromPriceOf, unitPriceFor } from '@/lib/pricing';
 import { storedPriceLadder } from '@/lib/personPricing';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
+import { tripDescriptionSource, tripDescriptionText } from '@/lib/tripDescription';
 import { getServerCurrency, getManagedRates } from '@/lib/serverRates';
 import { ratesOf } from '@/lib/rates';
 import { convertFromEur, formatMoney } from '@/lib/currency';
@@ -79,7 +80,11 @@ export async function generateMetadata({ params }) {
   // is stated on the page itself.
   const fromPrice = fromPriceOf({ tiers, record: trip });
   const canonical = `${SITE_URL}/city/${slug}/${category}/${tripSlugParam}`;
-  const description = (trip.tripDescriptionEn || `Book ${title} in ${cityName} with ORLUXUS.`).slice(0, 158);
+  // The description the visitor reads: his own stored text, in their language,
+  // including a record whose text lives only in the category description box.
+  // Plain words here, because a meta description cannot carry markup.
+  const description = (tripDescriptionText(trip, locale, { tierId: 'economy' })
+    || `Book ${title} in ${cityName} with ORLUXUS.`).slice(0, 158);
   const pageTitle = !isVenue && Number.isFinite(fromPrice) && fromPrice > 0
     ? `${title} in ${cityName} from €${fromPrice} | ORLUXUS`
     : `${title} in ${cityName} | ORLUXUS`;
@@ -181,7 +186,7 @@ export default async function TripPage({ params, searchParams }) {
   const priceSummary = priceLines.length
     ? priceLines.join(' · ')
     : (price > 0 ? `${money(price)} ${t('perPerson')}` : '');
-  const description = localizedField(trip, 'tripDescription', locale) || trip.tripDescriptionEn || '';
+  const description = tripDescriptionSource(trip, locale, { tierId: tier?.id });
   const meetingPoint = trip.locationUrl || '';
   const extras = Array.isArray(trip.specialRequests) ? trip.specialRequests : [];
   // The extras the operator ticked for this service, named as the admin names

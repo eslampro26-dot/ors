@@ -1,5 +1,7 @@
 // Display helpers for text that comes out of Firestore. The data is never
 // rewritten; only what we render is cleaned.
+import { htmlToText, looksLikeHtml } from './richText';
+
 export function cleanTitle(value) {
   return String(value || '')
     .replace(/\s+/g, ' ')
@@ -15,7 +17,12 @@ export function tripTierExcerpt(trip, tierId, locale = 'en') {
   ];
   for (const value of candidates) {
     if (typeof value !== 'string') continue;
-    const first = value.trim().split(/\r?\n/)[0].trim();
+    // A description written in the admin's editor is markup. The card shows one
+    // line of words, never the tags: reading economyDesc raw printed
+    // "<p>Standard Transfer Service</p><p>Enjoy…" on every English card whose
+    // text lives only in the category description box.
+    const plain = looksLikeHtml(value) ? htmlToText(value) : value;
+    const first = plain.trim().split(/\r?\n/)[0].trim();
     if (first) return first;
   }
   return '';
