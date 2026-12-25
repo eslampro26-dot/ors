@@ -441,7 +441,6 @@ export default async function TripPage({ params, searchParams }) {
                 {price > 0 ? (
                   <p style={{ margin: '0 0 0.9rem', fontFamily: 'var(--font-title)', fontSize: '1.45rem', fontWeight: 800, color: 'var(--emerald-600)', lineHeight: 1.2 }}>
                     {money(price)}
-                    <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}> {t('perPerson')}</span>
                   </p>
                 ) : null}
                 <Link href={checkoutHref} className="btn btn-primary" style={{ display: 'block', textAlign: 'center' }}>{t('bookThisTrip')}</Link>
