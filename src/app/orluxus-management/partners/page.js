@@ -31,6 +31,7 @@ export default function AdminPartnersPage() {
     websiteUrl: '',
     locationUrl: '',
     discountOffer: '',
+    contactEmail: '',
     featured: true,
   });
 
@@ -114,6 +115,7 @@ export default function AdminPartnersPage() {
       websiteUrl: partner.websiteUrl || '',
       locationUrl: partner.locationUrl || '',
       discountOffer: partner.discountOffer || '',
+      contactEmail: partner.contactEmail || partner.email || '',
       featured: partner.featured !== false,
     });
     setIsModalOpen(true);
@@ -166,6 +168,55 @@ export default function AdminPartnersPage() {
     reader.readAsDataURL(file);
   };
 
+  // The welcome mail, previewed before it is sent. The panel shows the very HTML
+  // the partner will receive, built by the same code the send uses.
+  const previewWelcome = async () => {
+    try {
+      const res = await fetch('/api/partners', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'preview-welcome', partner: formData }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.html) {
+        alert('تعذر تجهيز المعاينة');
+        return;
+      }
+      const win = window.open('', '_blank');
+      if (!win) {
+        alert('المتصفح منع فتح نافذة المعاينة. اسمح بالنوافذ المنبثقة.');
+        return;
+      }
+      win.document.write(`<title>${data.subject || 'Welcome'}</title>${data.html}`);
+      win.document.close();
+    } catch (e) {
+      alert('خطأ في الاتصال بالسيرفر');
+    }
+  };
+
+  // Send the welcome again to a partner already in the list.
+  const resendWelcome = async (partner) => {
+    if (!partner) return;
+    const to = partner.contactEmail || partner.email || '';
+    if (!to) {
+      alert('لا يوجد بريد لهذا الشريك. أضف بريده أولاً من التعديل.');
+      return;
+    }
+    if (!window.confirm(`إعادة إرسال رسالة الترحيب إلى ${to}؟`)) return;
+    try {
+      const res = await fetch('/api/partners', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'resend-welcome', id: partner.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) alert(`تم إرسال رسالة الترحيب إلى ${to}`);
+      else alert(`فشل الإرسال: ${data.error || 'خطأ غير معروف'}`);
+    } catch (e) {
+      alert('خطأ في الاتصال بالسيرفر');
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.nameAr.trim() || !formData.nameEn.trim()) {
@@ -203,7 +254,14 @@ export default function AdminPartnersPage() {
           })
         });
         if (res.ok) {
-          alert('✅ تم إضافة الشريك الجديد بنجاح!');
+          const data = await res.json().catch(() => ({}));
+          if (data.welcome && data.welcome.success === false) {
+            alert(`تم إضافة الشريك، لكن رسالة الترحيب لم تُرسل: ${data.welcome.error || 'خطأ'}. يمكنك إعادة الإرسال من قائمة الشركاء.`);
+          } else if (data.welcome && data.welcome.success) {
+            alert(`تم إضافة الشريك وإرسال رسالة الترحيب إلى ${data.welcome.to}`);
+          } else {
+            alert('تم إضافة الشريك. لم يُسجَّل بريد، فلم تُرسل رسالة ترحيب.');
+          }
           setIsModalOpen(false);
           loadPartners();
         } else {
@@ -507,6 +565,22 @@ export default function AdminPartnersPage() {
                     ✏️ تعديل
                   </button>
                   <button
+                    onClick={() => resendWelcome(partner)}
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      background: 'rgba(34,197,94,0.12)',
+                      border: '1px solid rgba(34,197,94,0.35)',
+                      color: '#22c55e',
+                      cursor: 'pointer',
+                      fontSize: '0.82rem',
+                      fontWeight: '700'
+                    }}
+                    title="إعادة إرسال رسالة الترحيب"
+                  >
+                    رسالة ترحيب
+                  </button>
+                  <button
                     onClick={() => handleDelete(partner.id, partner.nameAr)}
                     style={{
                       padding: '8px 12px',
@@ -685,6 +759,32 @@ export default function AdminPartnersPage() {
               </div>
 
               {/* Image Input + Upload */}
+              <div>
+                <label style={{ display: 'block', marginBottom: '4px', fontSize: '0.84rem', color: 'rgba(255,255,255,0.8)' }}>
+                  بريد الشريك (تُرسل عليه رسالة الترحيب)
+                </label>
+                <input
+                  type="email"
+                  dir="ltr"
+                  placeholder="partner@example.com"
+                  value={formData.contactEmail || ''}
+                  onChange={e => setFormData({ ...formData, contactEmail: e.target.value })}
+                  style={{ width: '100%', padding: '10px', borderRadius: '6px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', outline: 'none' }}
+                />
+                <div style={{ display: 'flex', gap: '8px', marginTop: '6px', alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    onClick={previewWelcome}
+                    style={{ padding: '6px 12px', borderRadius: '6px', background: 'rgba(201,162,39,0.2)', border: '1px solid rgba(201,162,39,0.4)', color: 'var(--gold-400)', fontWeight: '700', cursor: 'pointer', fontSize: '0.8rem' }}
+                  >
+                    معاينة رسالة الترحيب
+                  </button>
+                  <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.6)' }}>
+                    تذهب تلقائياً عند إضافة الشريك
+                  </span>
+                </div>
+              </div>
+
               <div>
                 <label style={{ display: 'block', marginBottom: '4px', fontSize: '0.84rem', color: 'rgba(255,255,255,0.8)' }}>
                   رابط صورة الشريك أو رفع صورة
