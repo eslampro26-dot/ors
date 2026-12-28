@@ -26,7 +26,7 @@ export default async function BoatsPage() {
   return (
     <>
       <Navbar />
-      <main style={{ maxWidth: '1100px', margin: '0 auto', padding: '2.5rem 1.25rem 4rem' }}>
+      <main style={{ maxWidth: '1100px', margin: '0 auto', padding: '7.5rem 1.25rem 4rem' }}>
         <h1 style={{ fontSize: '2rem', fontWeight: 800, marginBottom: '0.4rem' }}>Our boats</h1>
         <p style={{ color: 'var(--text-secondary)', marginTop: 0 }}>
           Liveaboards and Nile cruise ships, described once and sold by the trip.

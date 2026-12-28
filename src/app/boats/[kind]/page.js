@@ -31,7 +31,7 @@ export default async function BoatSectionPage({ params }) {
   return (
     <>
       <Navbar />
-      <main style={{ maxWidth: '1100px', margin: '0 auto', padding: '2.5rem 1.25rem 4rem' }}>
+      <main style={{ maxWidth: '1100px', margin: '0 auto', padding: '7.5rem 1.25rem 4rem' }}>
         <Link href="/boats" style={{ color: '#1d4ed8', fontSize: '0.9rem' }}>All boats</Link>
         <h1 style={{ fontSize: '2rem', fontWeight: 800, margin: '0.4rem 0' }}>{boatSectionLabel(kind)}</h1>
         <p style={{ color: 'var(--text-secondary)', marginTop: 0 }}>
