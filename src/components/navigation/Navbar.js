@@ -166,6 +166,12 @@ export default function Navbar() {
             </div>
           </div>
 
+          {/* 3. Boats — the fleet, its own menu item: a boat is sold on its own,
+              not only as a departure inside a package. */}
+          <Link href="/boats" className={styles.navLink} onClick={() => setMobileOpen(false)}>
+            {t('nav.boats')}
+          </Link>
+
           {/* 3. City Dropdowns */}
           {cities.map((city) => {
             const locCity = getLocalizedCity(city, locale);

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { getAgents, addAgent, updateAgent, deleteAgent, saveAgents, getPromoCodes } from '@/lib/db.admin';
 import { isAdminRequest } from '@/lib/auth';
 import { generateAgentPassword } from '@/lib/agentPassword';
+import { sendAgentWelcome } from '@/lib/serverEmail';
+import { issueWelcomeToken, welcomeTokenFields } from '@/lib/agentWelcome';
 import { passwordForUpdate } from '@/lib/agentAuth';
 
 /**
@@ -95,10 +97,22 @@ export async function POST(request) {
     if (!result) {
       return NextResponse.json({ error: 'Failed to add agent' }, { status: 500 });
     }
+
+    // The partner welcome mail, with a one-time set-password link. The account is
+    // saved either way: a mail failure is reported back, never rolled into a
+    // failed creation.
+    const tokenRecord = issueWelcomeToken();
+    let welcome = null;
+    if (String(result.email || '').trim()) {
+      await updateAgent(result.id, welcomeTokenFields(tokenRecord)).catch(() => null);
+      welcome = await sendAgentWelcome({ agent: result, tokenRecord }).catch((e) => ({ success: false, error: e?.message }));
+    }
+
     const { password: _stored, ...safe } = result;
     return NextResponse.json({
       ...safe,
-      // Shown once, never stored in readable form.
+      // Shown once, never stored in readable form. The partner sets their own
+      // password from the mail; this stays for the admin to hand over by hand.
       credentials: {
         agentId: String(result.id),
         agentName: result.name || '',
@@ -106,6 +120,9 @@ export async function POST(request) {
         password,
         loginUrl: '/agent/login',
       },
+      welcome: welcome
+        ? { sent: welcome.success === true, to: welcome.to, error: welcome.error, expiresAt: tokenRecord.expiresAt }
+        : { sent: false, error: 'No email address' },
     }, { status: 201 });
   } catch (e) {
     return NextResponse.json({ error: 'Failed to add agent' }, { status: 500 });
