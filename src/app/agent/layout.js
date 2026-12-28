@@ -23,7 +23,9 @@ export default function AgentLayout({ children }) {
 
   // Verify session with server on every page load
   useEffect(() => {
-    if (pathname === '/agent/login') {
+    // The set-password page is reached from the welcome mail, before there is a
+    // session, so it must not be sent to the login screen.
+    if (pathname === '/agent/login' || pathname === '/agent/set-password') {
       setIsLoading(false);
       return;
     }
@@ -59,7 +61,7 @@ export default function AgentLayout({ children }) {
     verifySession();
   }, [pathname, router]);
 
-  if (pathname === '/agent/login') {
+  if (pathname === '/agent/login' || pathname === '/agent/set-password') {
     return <>{children}</>;
   }
 

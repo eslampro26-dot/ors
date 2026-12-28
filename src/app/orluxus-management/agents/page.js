@@ -206,6 +206,15 @@ export default function AdminAgents() {
           setCopied(false);
           setCredentials(createdAgent.credentials);
         }
+        // The welcome mail carries the code, the username and a one-time link, so
+        // the admin needs to know whether it actually left.
+        if (createdAgent.welcome) {
+          if (createdAgent.welcome.sent) {
+            alert(`Welcome mail sent to ${createdAgent.welcome.to}. The set-password link expires in 72 hours.`);
+          } else {
+            alert(`The partner was created, but the welcome mail did not go: ${createdAgent.welcome.error || 'unknown error'}. You can send it again from the partner's row.`);
+          }
+        }
       }
 
       setIsModalOpen(false);
@@ -259,6 +268,56 @@ export default function AdminAgents() {
   };
 
   // New password for an existing agent: generated on the server, shown once.
+  // The partner welcome mail: preview it, then send it. Sending again issues a
+  // fresh one-time link and kills the previous one.
+  const handlePreviewWelcome = async (agent) => {
+    try {
+      const res = await fetch('/api/agents/welcome', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'preview', id: agent.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.html) {
+        alert(data.error || 'Could not build the preview.');
+        return;
+      }
+      const win = window.open('', '_blank');
+      if (!win) {
+        alert('The browser blocked the preview window. Allow pop-ups and try again.');
+        return;
+      }
+      win.document.write(`<title>${data.subject || 'Welcome'}</title>${data.html}`);
+      win.document.close();
+    } catch {
+      alert('Connection failed.');
+    }
+  };
+
+  const handleSendWelcome = async (agent) => {
+    const to = String(agent.email || '').trim();
+    if (!to) {
+      alert('This partner has no email address. Add one first.');
+      return;
+    }
+    if (!window.confirm(`Send the welcome mail to ${to}? Any previous link stops working.`)) return;
+    try {
+      const res = await fetch('/api/agents/welcome', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'send', id: agent.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        alert(`Welcome mail sent to ${data.to}. The link expires ${new Date(data.expiresAt).toLocaleString()}.`);
+      } else {
+        alert(`The mail did not go: ${data.error || 'unknown error'}`);
+      }
+    } catch {
+      alert('Connection failed.');
+    }
+  };
+
   const handleResetPassword = async (agent) => {
     if (!confirm(`Issue a new password for ${agent.name}? The current password stops working immediately.`)) return;
     const res = await resetAgentPassword(agent.id);
@@ -600,6 +659,22 @@ export default function AdminAgents() {
                             style={{ padding: '5px 10px', fontSize: '0.78rem', whiteSpace: 'nowrap', margin: 0, color: 'var(--gold-400)', borderColor: 'rgba(251,191,36,0.3)' }}
                           >
                             ✏️ Edit
+                          </button>
+                          <button
+                            className={styles.actionBtn}
+                            onClick={() => handlePreviewWelcome(agent)}
+                            title="Preview the welcome mail"
+                            style={{ padding: '5px 10px', fontSize: '0.78rem', whiteSpace: 'nowrap', margin: 0, color: 'var(--text-secondary)' }}
+                          >
+                            👁️ Welcome
+                          </button>
+                          <button
+                            className={styles.actionBtn}
+                            onClick={() => handleSendWelcome(agent)}
+                            title="Send the welcome mail with a fresh one-time link"
+                            style={{ padding: '5px 10px', fontSize: '0.78rem', whiteSpace: 'nowrap', margin: 0, color: 'var(--gold-400)', borderColor: 'rgba(251,191,36,0.3)' }}
+                          >
+                            ✉️ Send
                           </button>
                           <button 
                             className={styles.actionBtn} 

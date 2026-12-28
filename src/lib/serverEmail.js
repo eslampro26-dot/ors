@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 import { getSettings } from '@/lib/db.admin';
-import { buildPartnerWelcome } from '@/lib/partnerWelcome';
+import { buildAgentWelcome, issueWelcomeToken, setPasswordUrl } from '@/lib/agentWelcome';
 import { generateContract } from '@/lib/contractGenerator';
 import { loadStoredSmtp, resolveSmtp } from '@/lib/smtpConfig';
 
@@ -422,24 +422,28 @@ export async function sendBookingEmailServer(bookingData) {
 }
 
 /**
- * The welcome mail a new partner gets.
+ * The welcome mail a new partner (agent) gets, and the one-time link in it.
  *
- * Sent from the account the booking mail already uses, under the ORLUXUS Team
- * name, and replies go to the company address. A failure is logged and returned,
- * never thrown: a partner record must save even when the mail server is down.
+ * The token is issued here, its hash is written to the agent by the caller, and
+ * only the plaintext link goes into the mail. A send failure is logged and
+ * returned, never thrown: the account exists either way and the admin can resend.
  */
-export async function sendPartnerWelcome({ partner }) {
+export async function sendAgentWelcome({ agent, siteUrl, tokenRecord }) {
   const settings = await getSettings().catch(() => ({}));
   const companyEmail = settings?.companyEmail || COMPANY_EMAIL_DEFAULT;
-  const { subject, html, to, fromName } = buildPartnerWelcome({
-    partner: partner || {},
+  const site = siteUrl || process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com';
+  const record = tokenRecord || issueWelcomeToken();
+  const { subject, html, to, fromName, code, username } = buildAgentWelcome({
+    agent: agent || {},
     companyEmail,
-    siteUrl: process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com',
+    siteUrl: site,
+    setPasswordLink: setPasswordUrl(site, record.token),
+    expiresHours: record.ttlHours,
   });
-  if (!to) return { success: false, error: 'No partner email address' };
+  if (!to) return { success: false, error: 'No partner email address', tokenRecord: record };
   const result = await sendSimpleMail({ to, subject, html, fromName });
   if (!result.success) {
-    console.warn('[serverEmail] partner welcome failed:', result.error);
+    console.warn('[serverEmail] agent welcome failed:', result.error);
   }
-  return { ...result, to, subject };
+  return { ...result, to, subject, code, username, tokenRecord: record };
 }
