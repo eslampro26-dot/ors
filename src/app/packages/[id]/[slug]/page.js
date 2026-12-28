@@ -213,6 +213,14 @@ export default async function PackageDetailPage({ params, searchParams }) {
       bookParams.set('checkOut', stayTo);
     }
   }
+  // The days this package may be booked on, as the operator set them.
+  if (Array.isArray(pkg.availableDays) && pkg.availableDays.length) bookParams.set('availDays', pkg.availableDays.join(','));
+  if (Array.isArray(pkg.availableDates) && pkg.availableDates.length) bookParams.set('availDates', pkg.availableDates.join(','));
+  if (pkg.stopSale && pkg.stopSale.on === true) {
+    bookParams.set('stopOn', '1');
+    if (pkg.stopSale.from) bookParams.set('stopFrom', pkg.stopSale.from);
+    if (pkg.stopSale.to) bookParams.set('stopTo', pkg.stopSale.to);
+  }
   if (name) bookParams.set('titleEn', name);
   if (pkg.titleAr) bookParams.set('titleAr', pkg.titleAr);
   const bookHref = `/checkout?${bookParams.toString()}`;

@@ -62,6 +62,17 @@ export function boatCheckoutPath(boat, { nights = 0 } = {}) {
     desc: boat?.summaryEn || '',
   });
   if (nights > 0) params.set('nights', String(nights));
+  // A boat sold on its own carries its own bookable days, so the checkout can
+  // refuse a closed day without asking the server twice.
+  const days = Array.isArray(boat?.availableDays) ? boat.availableDays : [];
+  if (days.length) params.set('availDays', days.join(','));
+  const dates = Array.isArray(boat?.availableDates) ? boat.availableDates : [];
+  if (dates.length) params.set('availDates', dates.join(','));
+  if (boat?.stopSale && boat.stopSale.on === true) {
+    params.set('stopOn', '1');
+    if (boat.stopSale.from) params.set('stopFrom', boat.stopSale.from);
+    if (boat.stopSale.to) params.set('stopTo', boat.stopSale.to);
+  }
   return `/checkout?${params.toString()}`;
 }
 

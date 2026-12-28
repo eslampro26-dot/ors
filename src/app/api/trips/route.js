@@ -39,7 +39,7 @@ const LIST_FIELDS = [
   'image', 'images', 'duration', 'locationUrl', 'rating', 'reviews',
   // The per-service choices the booking form needs: which extras this service
   // offers and which weekdays it runs on.
-  'specialRequests', 'allowedAddons', 'availableDays',
+  'specialRequests', 'allowedAddons', 'availableDays', 'availableDates', 'stopSale',
   'deleted'
 ];
 

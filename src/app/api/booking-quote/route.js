@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { computeBookingQuote, computeBookingTotals, computeEgpSettlement } from '@/lib/serverPricing';
+import { computeBookingQuote, computeBookingTotals, computeEgpSettlement, checkBookingDate } from '@/lib/serverPricing';
 import { getManagedRates } from '@/lib/serverRates';
 import { ratesOf, RATE_CURRENCIES, SETTLEMENT_CURRENCY } from '@/lib/rates';
 import { convertFromEur } from '@/lib/currency';
@@ -44,6 +44,18 @@ export async function POST(request) {
 
     if (!quote.ok) {
       return noStoreJson({ ok: false, error: quote.error || 'Unable to verify price.' }, { status: 400 });
+    }
+
+    // The days the operator set for this service. A closed day is refused here as
+    // well as at the booking itself, so the panel never shows a price for a date
+    // the server would turn away.
+    const dateCheck = await checkBookingDate({
+      itemId: body.itemId || body.tripId,
+      itemType: body.itemType || body.type,
+      date: body.date || body.bookingDate,
+    });
+    if (!dateCheck.ok) {
+      return noStoreJson({ ok: false, error: dateCheck.reason, code: dateCheck.code }, { status: 400 });
     }
 
     // A promo code is re-validated here exactly as the bookings route does. A
