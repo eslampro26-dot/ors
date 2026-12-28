@@ -68,7 +68,6 @@ export async function POST(request) {
     const totals = computeBookingTotals({
       originalAmount: quote.originalAmount,
       isHotel: quote.isHotel,
-      confirmationType: quote.confirmationType || 'instant',
       discountValue,
       discountType,
       travelers: quote.breakdown?.travelers || body.travelers || 1,
@@ -86,6 +85,7 @@ export async function POST(request) {
       ok: true,
       currency: 'EUR',
       isHotel: quote.isHotel,
+      confirmationType: quote.confirmationType || 'instant',
       originalAmount: totals.originalAmount,
       promotionDiscount: totals.promotionDiscount,
       appliedPromotions: quote.appliedPromotions || [],
