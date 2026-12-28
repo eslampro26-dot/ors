@@ -124,6 +124,35 @@ export function commissionBaseOf(booking) {
   return { amount: 0, kind: 'none', taxAmount: tax.amount, taxSource: tax.source };
 }
 
+// The three price categories a service can sell in. A booking carries the one
+// the customer picked in `tier`; older records may say "standard".
+export const SERVICE_CATEGORIES = ['economy', 'business', 'vip'];
+
+export function categoryOfBooking(booking) {
+  const raw = String(booking?.tier || booking?.category || '').trim().toLowerCase();
+  if (raw === 'business') return 'business';
+  if (raw === 'vip') return 'vip';
+  return 'economy';
+}
+
+/**
+ * The rate for one category and one agent tier, when the service sells in the
+ * three categories and carries a matrix for them. Returns null otherwise, so the
+ * caller falls back to the single per-service rate exactly as before.
+ * @returns {number|null}
+ */
+export function rateForServiceCategoryTier(service, tier, category) {
+  if (!service || service.enableTiers !== true) return null;
+  const matrix = service.commissionByTier;
+  if (!matrix || typeof matrix !== 'object') return null;
+  const list = matrix[category];
+  if (!Array.isArray(list)) return null;
+  const raw = list[tierIndexOf(tier) - 1];
+  if (raw === undefined || raw === null || raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
 export function rateForServiceAndTier(service, tier) {
   if (!service) return null;
   const index = tierIndexOf(tier);
@@ -146,12 +175,17 @@ export function computeBookingCommission({ booking, services, agent }) {
 
   const service = resolveServiceForBooking(booking, services);
   const agentTier = normalizeTier(agent?.tier);
+  const category = categoryOfBooking(booking);
 
-  // Per-service rate for the agent's tier; a booking that cannot be matched to a
-  // live service keeps the rate recorded on the booking itself, and only then
-  // falls back to the tier default.
-  let rate = rateForServiceAndTier(service, agentTier);
-  let rateSource = 'service';
+  // A service that sells in the three categories carries four rates per
+  // category; that matrix wins for the category the customer booked. Without it
+  // the single per-service rate applies, then the rate recorded on the booking,
+  // then the tier default.
+  let rate = rateForServiceCategoryTier(service, agentTier, category);
+  let rateSource = rate === null ? 'service' : 'service-category';
+  if (rate === null) {
+    rate = rateForServiceAndTier(service, agentTier);
+  }
   if (rate === null) {
     const stored = Number(booking.serviceCommissionRate);
     if (Number.isFinite(stored) && stored >= 0) {
@@ -173,6 +207,7 @@ export function computeBookingCommission({ booking, services, agent }) {
     baseSource: base.taxSource,
     serviceId: service ? String(service.id || '') : String(booking.itemId || ''),
     agentTier,
+    category,
     rateSource,
   };
 }
