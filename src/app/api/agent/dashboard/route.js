@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCookieFromRequest, verifyAgentToken } from '@/lib/auth';
 import { getBookings, getAgents, getAgentById, getAgentByUsername, getPromoCodes, getSettings, getAllTrips, getPackages } from '@/lib/db.admin';
-import { commissionBaseOf } from '@/lib/commission';
+import { commissionBaseOf, rateForServiceCategoryTier, categoryOfBooking, TIER_ORDER } from '@/lib/commission';
 
 export const dynamic = 'force-dynamic';
 
@@ -125,10 +125,13 @@ export async function GET(request) {
       const svc = findServiceForBooking(b);
       let rate = 0;
       if (svc) {
-        if (tierNum === 1) rate = parseRate(svc.commissionTier1, 10);
-        else if (tierNum === 2) rate = parseRate(svc.commissionTier2, 15);
-        else if (tierNum === 3) rate = parseRate(svc.commissionTier3, 20);
-        else rate = parseRate(svc.commissionTier4, parseRate(svc.commissionTier3, 25));
+        // Same rule the confirmation uses: a service that sells in the three
+        // categories pays the rate of the category the customer booked; without
+        // that matrix the single per-service rate for the agent's tier applies.
+        const byCategory = rateForServiceCategoryTier(svc, TIER_ORDER[tierNum - 1], categoryOfBooking(b));
+        rate = byCategory !== null
+          ? byCategory
+          : parseRate(svc[`commissionTier${tierNum}`], tierNum === 1 ? 10 : tierNum === 2 ? 15 : tierNum === 3 ? 20 : parseRate(svc.commissionTier3, 25));
       } else if (b.serviceCommissionRate !== undefined && b.serviceCommissionRate !== null && b.serviceCommissionRate !== '') {
         rate = Number(b.serviceCommissionRate) || 0;
       }

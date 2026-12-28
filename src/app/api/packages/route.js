@@ -26,6 +26,7 @@ const INTERNAL_FIELDS = [
   'commissionTier2',
   'commissionTier3',
   'commissionTier4',
+  'commissionByTier',
   'displayPrice',
   'firestoreDocId',
   'createdAt',

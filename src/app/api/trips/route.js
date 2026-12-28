@@ -45,7 +45,7 @@ const LIST_FIELDS = [
 
 // Fields that must never reach public catalog responses: agent commission
 // internals and Firestore bookkeeping ids/timestamps.
-const INTERNAL_FIELDS = ['commissionTier1', 'commissionTier2', 'commissionTier3', 'commissionTier4', 'firestoreDocId', 'createdAt', 'translationMeta'];
+const INTERNAL_FIELDS = ['commissionTier1', 'commissionTier2', 'commissionTier3', 'commissionTier4', 'commissionByTier', 'firestoreDocId', 'createdAt', 'translationMeta'];
 
 const stripInternalFields = (t) => {
   if (!t || typeof t !== 'object') return t;

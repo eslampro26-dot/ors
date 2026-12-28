@@ -1168,6 +1168,7 @@ async function freezeCommissionOnRef(bookingRef, booking) {
       commissionBaseSource: result.baseSource,
       commissionServiceId: result.serviceId,
       agentTierAtConfirmation: result.agentTier,
+      commissionCategory: result.category,
       commissionRateSource: result.rateSource,
       commissionFrozenAt: new Date().toISOString(),
       commissionPayoutStatus: booking.commissionPayoutStatus === 'transferred' ? 'transferred' : 'processing',

@@ -138,6 +138,23 @@ function editedFormKeys(payload, currentForm, openedForm) {
     .filter((k) => !openedForm || !same(openedForm[k], currentForm[k]));
 }
 
+// Commission per category: four partner-tier rates for each of the three price
+// categories. A record that has no matrix yet shows the single tier rates it
+// already uses, so the operator starts from today's numbers.
+function matrixFromRecord(rec) {
+  const pick = (cat, i) => {
+    const v = rec && rec.commissionByTier ? rec.commissionByTier[cat]?.[i] : undefined;
+    if (v !== undefined && v !== null && v !== '') return String(v);
+    const flat = rec ? rec[`commissionTier${i + 1}`] : undefined;
+    return flat === undefined || flat === null ? '' : String(flat);
+  };
+  return {
+    economy: [0, 1, 2, 3].map((i) => pick('economy', i)),
+    business: [0, 1, 2, 3].map((i) => pick('business', i)),
+    vip: [0, 1, 2, 3].map((i) => pick('vip', i)),
+  };
+}
+
 export default function AdminServices() {
   const { settings } = useSettings();
   const specialRequestsOptions = settings?.specialRequestsList?.length > 0 ? settings.specialRequestsList : PRESET_SPECIAL_REQUESTS;
@@ -210,6 +227,7 @@ export default function AdminServices() {
     commissionTier2: '15',
     commissionTier3: '20',
     commissionTier4: '25',
+    commissionByTier: { economy: ['', '', '', ''], business: ['', '', '', ''], vip: ['', '', '', ''] },
     duration: '',
     category: '',
     city: '',
@@ -519,6 +537,27 @@ export default function AdminServices() {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
+  // One cell of the per-category commission matrix.
+  const setCommissionRate = (category, index, value) => {
+    setFormData(prev => {
+      const matrix = { ...(prev.commissionByTier || {}) };
+      const list = [...(matrix[category] || ['', '', '', ''])];
+      list[index] = value;
+      matrix[category] = list;
+      return { ...prev, commissionByTier: matrix };
+    });
+  };
+
+  const commissionMatrixPayload = (source) => {
+    const clean = (list) => (Array.isArray(list) ? list : []).map((v) => {
+      if (v === '' || v === null || v === undefined) return null;
+      const n = parseFloat(v);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    });
+    const m = source || {};
+    return { economy: clean(m.economy), business: clean(m.business), vip: clean(m.vip) };
+  };
+
   // One translated field of one room category (nameRu, descriptionDe, ...).
   const setRoomField = (rIdx, field, value) => {
     setFormData(prev => {
@@ -607,6 +646,7 @@ export default function AdminServices() {
       commissionTier2: String(item.commissionTier2 ?? '15'),
       commissionTier3: String(item.commissionTier3 ?? '20'),
       commissionTier4: String(item.commissionTier4 ?? '25'),
+      commissionByTier: matrixFromRecord(item),
       hotelRating: String(item.hotelRating || '5'),
       hotelCity: item.hotelCity || 'hurghada',
       hotelAddress: item.hotelAddress || '',
@@ -689,6 +729,7 @@ export default function AdminServices() {
       commissionTier2: String(trip.commissionTier2 ?? '15'),
       commissionTier3: String(trip.commissionTier3 ?? '20'),
       commissionTier4: String(trip.commissionTier4 ?? '25'),
+      commissionByTier: matrixFromRecord(trip),
       duration: trip.duration || '',
       category: catId,
       city: cityId,
@@ -792,6 +833,7 @@ export default function AdminServices() {
         commissionTier2: parseFloat(formData.commissionTier2) || 0,
         commissionTier3: parseFloat(formData.commissionTier3) || 0,
         commissionTier4: parseFloat(formData.commissionTier4) || 0,
+        commissionByTier: useTierPrices ? commissionMatrixPayload(formData.commissionByTier) : null,
         economyAdditionalPersonPrice: useTierPrices ? (parseFloat(economyAdditionalPersonPrice) || parseFloat(additionalPersonPrice) || 0) : (parseFloat(additionalPersonPrice) || 0),
         businessAdditionalPersonPrice: useTierPrices ? (parseFloat(businessAdditionalPersonPrice) || 0) : 0,
         vipAdditionalPersonPrice: useTierPrices ? (parseFloat(vipAdditionalPersonPrice) || 0) : 0,
@@ -1037,6 +1079,7 @@ export default function AdminServices() {
         commissionTier2: parseFloat(formData.commissionTier2) || 0,
         commissionTier3: parseFloat(formData.commissionTier3) || 0,
         commissionTier4: parseFloat(formData.commissionTier4) || 0,
+        commissionByTier: pkgHadTiers ? commissionMatrixPayload(formData.commissionByTier) : null,
           economyAdditionalPersonPrice: pkgHadTiers ? (parseFloat(economyAdditionalPersonPrice) || parseFloat(additionalPersonPrice) || 0) : (parseFloat(additionalPersonPrice) || 0),
           businessAdditionalPersonPrice: pkgHadTiers ? (parseFloat(businessAdditionalPersonPrice) || 0) : 0,
           vipAdditionalPersonPrice: pkgHadTiers ? (parseFloat(vipAdditionalPersonPrice) || 0) : 0,
@@ -2529,6 +2572,47 @@ export default function AdminServices() {
                   </div>
                 </div>
               </div>
+
+              {/* Commission per category: only when the three categories are on */}
+              {useTierPrices && (
+                <div style={{ padding: '1rem', background: 'rgba(59,130,246,0.06)', borderRadius: '10px', border: '1px solid rgba(59,130,246,0.3)', marginBottom: '0.8rem' }}>
+                  <h4 style={{ margin: '0 0 0.35rem 0', color: '#60a5fa', fontSize: '0.95rem' }}>
+                    💼 Commission per category (4 partner tiers each)
+                  </h4>
+                  <p style={{ margin: '0 0 0.7rem 0', fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
+                    With the three categories on, every category pays its own four rates: a Standard booking uses the Standard row, Business the Business row, VIP the VIP row. An empty cell falls back to the single rate above for that tier.
+                  </p>
+                  <div style={{ display: 'grid', gridTemplateColumns: '110px repeat(4, minmax(0, 1fr))', gap: '0.5rem', alignItems: 'center', marginBottom: '0.4rem' }}>
+                    <span />
+                    <span style={{ fontSize: '0.72rem', color: '#fb923c' }}>🥉 Bronze</span>
+                    <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>🥈 Silver</span>
+                    <span style={{ fontSize: '0.72rem', color: '#fbbf24' }}>🥇 Gold</span>
+                    <span style={{ fontSize: '0.72rem', color: '#38bdf8' }}>💎 Platinum</span>
+                  </div>
+                  {[
+                    { key: 'economy', label: 'Standard' },
+                    { key: 'business', label: 'Business' },
+                    { key: 'vip', label: 'VIP' },
+                  ].map(({ key, label }) => (
+                    <div key={key} style={{ display: 'grid', gridTemplateColumns: '110px repeat(4, minmax(0, 1fr))', gap: '0.5rem', alignItems: 'center', marginBottom: '0.5rem' }}>
+                      <label style={{ fontSize: '0.82rem', fontWeight: '700', color: 'var(--text-primary)' }}>{label} %</label>
+                      {[0, 1, 2, 3].map((i) => (
+                        <input
+                          key={i}
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.5"
+                          className={styles.input}
+                          aria-label={`${label} commission for tier ${i + 1}`}
+                          value={formData.commissionByTier?.[key]?.[i] ?? ''}
+                          onChange={(e) => setCommissionRate(key, i, e.target.value)}
+                        />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {modalType === 'package' ? (
                 <>
