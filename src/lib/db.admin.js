@@ -1058,6 +1058,62 @@ export async function deleteAgent(id) {
 }
 
 // ==========================================
+// BOATS — liveaboard fleet and Nile cruise ships
+// ==========================================
+export async function getBoats() {
+  try {
+    const snap = await getDocs(collection(adb(), 'boats'));
+    const list = [];
+    snap.forEach((d) => list.push({ id: d.id, _docId: d.id, ...d.data() }));
+    return list;
+  } catch (e) {
+    console.error('Error reading boats:', e);
+    return [];
+  }
+}
+
+export async function addBoat(boat) {
+  try {
+    const ref = await addDoc(collection(adb(), 'boats'), { ...boat, createdAt: new Date().toISOString() });
+    return { id: ref.id, ...boat };
+  } catch (e) {
+    console.error('Error adding boat:', e);
+    return null;
+  }
+}
+
+export async function updateBoat(id, boat) {
+  try {
+    const key = String(id);
+    const direct = doc(adb(), 'boats', key);
+    const snap = await safeGetDoc(direct);
+    const target = snap.exists() ? direct : null;
+    if (target) {
+      await setDoc(target, { ...boat, updatedAt: new Date().toISOString() }, { merge: true });
+      return true;
+    }
+    const q = query(collection(adb(), 'boats'), where('slug', '==', String(boat.slug || '')), limit(1));
+    const found = await safeGetDocs(q);
+    if (found.empty) return false;
+    await setDoc(found.docs[0].ref, { ...boat, updatedAt: new Date().toISOString() }, { merge: true });
+    return true;
+  } catch (e) {
+    console.error('Error updating boat:', e);
+    return false;
+  }
+}
+
+export async function deleteBoat(id) {
+  try {
+    await deleteDoc(doc(adb(), 'boats', String(id)));
+    return true;
+  } catch (e) {
+    console.error('Error deleting boat:', e);
+    return false;
+  }
+}
+
+// ==========================================
 // BOOKINGS CRUD
 // ==========================================
 

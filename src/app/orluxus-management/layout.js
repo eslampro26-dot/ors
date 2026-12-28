@@ -205,6 +205,7 @@ export default function AdminLayout({ children }) {
     { name: aL.dashboard, href: '/orluxus-management', icon: '◈' },
     { name: aL.services, href: '/orluxus-management/services', icon: '◇' },
     { name: aL.destinations, href: '/orluxus-management/destinations', icon: '🌍' },
+    { name: 'Boats (Liveaboard / Nile Cruise)', href: '/orluxus-management/boats', icon: '🚢' },
     { name: aL.partners || 'Partners', href: '/orluxus-management/partners', icon: '🤝' },
     { name: aL.agents, href: '/orluxus-management/agents', icon: '◉' },
     { name: aL.promoCodes, href: '/orluxus-management/promo-codes', icon: '◐' },
