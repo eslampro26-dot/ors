@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isAdminRequest } from '@/lib/auth';
-import { getBoats, addBoat, updateBoat, deleteBoat } from '@/lib/db.admin';
-import { normalizeBoat, validateBoat, slugTaken, boatCounts } from '@/lib/boats';
+import { getBoats, addBoat, updateBoat, deleteBoat, getAllPackages, getAllTrips } from '@/lib/db.admin';
+import { normalizeBoat, validateBoat, slugTaken, boatCounts, canDeleteBoat } from '@/lib/boats';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,6 +41,27 @@ export async function POST(request) {
   try {
     if (action === 'delete') {
       if (!id) return NextResponse.json({ success: false, error: 'Missing boat' }, { status: 400 });
+
+      // A boat that trips still sail on cannot be deleted: the trips would be
+      // left selling a vessel that no longer exists. Hiding is the way to take a
+      // boat off the site; deleting is only for a boat nothing points at.
+      const [packages, trips] = await Promise.all([
+        getAllPackages().catch(() => []),
+        getAllTrips().catch(() => []),
+      ]);
+      const guard = canDeleteBoat(id, { packages, trips });
+      if (!guard.ok) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'This boat is used by trips. Hide it instead of deleting it.',
+            code: 'boat-in-use',
+            references: guard.references,
+          },
+          { status: 409 }
+        );
+      }
+
       const ok = await deleteBoat(id);
       return NextResponse.json({ success: ok });
     }

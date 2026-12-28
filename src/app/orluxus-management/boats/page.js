@@ -46,6 +46,10 @@ const EMPTY = {
   stopsText: '',
   imagesText: '',
   coverImage: '',
+  priceMode: 'per-person-per-trip',
+  pricePerPerson: '',
+  childPrice: '',
+  infantPrice: '',
   active: true,
   itinerary: [],
 };
@@ -73,6 +77,7 @@ const splitList = (text) => String(text || '').split(',').map((v) => v.trim()).f
 export default function AdminBoats() {
   const [kind, setKind] = useState('liveaboard');
   const [boats, setBoats] = useState([]);
+  const [blocked, setBlocked] = useState(null); // { boat, references } when a delete is refused
   const [counts, setCounts] = useState({ liveaboard: { total: 0, active: 0 }, 'nile-cruise': { total: 0, active: 0 } });
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState(null);
@@ -138,8 +143,9 @@ export default function AdminBoats() {
   };
 
   const remove = async (boat) => {
-    if (!window.confirm(`Delete ${boat.nameEn || boat.nameAr}? Its departures stay in the packages.`)) return;
+    if (!window.confirm(`Delete ${boat.nameEn || boat.nameAr}? This only works when no trip uses it.`)) return;
     setBusy(true);
+    setBlocked(null);
     try {
       const res = await fetch('/api/admin/boats', {
         method: 'POST',
@@ -149,6 +155,11 @@ export default function AdminBoats() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
         setMessage({ type: 'err', text: data.error || 'Could not delete the boat.' });
+        // A boat that trips still sell cannot be deleted. Name the trips, with a
+        // link to each, so he can unlink or hide instead of losing them.
+        if (Array.isArray(data.references) && data.references.length) {
+          setBlocked({ boat, references: data.references });
+        }
         return;
       }
       await load();
@@ -158,6 +169,26 @@ export default function AdminBoats() {
   };
 
   const list = boats.filter((b) => String(b.kind) === kind);
+
+  const blockedPanel = blocked ? (
+    <div style={{ background: '#fff7ed', border: '1px solid #fdba74', borderRadius: '0.75rem', padding: '1rem' }}>
+      <div style={{ fontWeight: 800, color: '#9a3412', marginBottom: '0.5rem' }}>
+        {blocked.boat?.nameEn || blocked.boat?.nameAr} cannot be deleted: these trips use it
+      </div>
+      <div style={{ fontSize: '0.85rem', color: '#7c2d12', marginBottom: '0.5rem' }}>
+        Hide the boat instead, or unlink it from each trip first. Nothing was deleted.
+      </div>
+      <ul style={{ margin: 0, paddingInlineStart: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+        {blocked.references.map((ref) => (
+          <li key={`${ref.type}-${ref.id}`} style={{ fontSize: '0.85rem' }}>
+            <a href={ref.href} style={{ color: '#1d4ed8', textDecoration: 'underline' }}>{ref.title || ref.id}</a>
+            <span style={{ color: '#7c2d12' }}> — {ref.type === 'trip' ? 'trip' : 'package'}{ref.pkgId ? ` / ${ref.pkgId}` : ''}</span>
+          </li>
+        ))}
+      </ul>
+      <button type="button" onClick={() => setBlocked(null)} style={{ marginTop: '0.6rem', ...btnGhost }}>Close</button>
+    </div>
+  ) : null;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', textAlign: 'left' }}>
@@ -206,6 +237,8 @@ export default function AdminBoats() {
           ➕ Add a boat
         </button>
       </div>
+
+      {blockedPanel}
 
       <div style={card}>
         {loading ? (
@@ -290,6 +323,25 @@ export default function AdminBoats() {
             <div>
               <label style={label}>Speed (knots)</label>
               <input style={input} type="number" value={editing.form.speedKnots} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, speedKnots: e.target.value } })} />
+            </div>
+            <div>
+              <label style={label}>How the boat is priced</label>
+              <select style={input} value={editing.form.priceMode || 'per-person-per-trip'} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, priceMode: e.target.value } })}>
+                <option value="per-person-per-trip">Per person, per trip</option>
+                <option value="per-person-per-night">Per person, per night</option>
+              </select>
+            </div>
+            <div>
+              <label style={label}>Price per person (EUR)</label>
+              <input style={input} type="number" value={editing.form.pricePerPerson} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, pricePerPerson: e.target.value } })} />
+            </div>
+            <div>
+              <label style={label}>Child price (EUR, 0 = free)</label>
+              <input style={input} type="number" value={editing.form.childPrice} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, childPrice: e.target.value } })} />
+            </div>
+            <div>
+              <label style={label}>Infant price (EUR, 0 = free)</label>
+              <input style={input} type="number" value={editing.form.infantPrice} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, infantPrice: e.target.value } })} />
             </div>
           </div>
 

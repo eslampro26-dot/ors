@@ -4,7 +4,8 @@ import { normalizeGroupPricing, quoteGroup, validateGroupQuote } from '@/lib/gro
 // Replicates the checkout pricing formula against canonical catalog data
 // (trip/package documents + settings), so client-supplied amounts are never trusted.
 
-import { getTripById, getPackageById, getSettings } from '@/lib/db.admin';
+import { getTripById, getPackageById, getSettings, getBoats } from '@/lib/db.admin';
+import { boatPriceFor } from '@/lib/boats';
 import { getTripTiers } from '@/lib/data';
 import { calculateEgpSettlement } from '@/lib/currency';
 import { unitPriceFor } from '@/lib/pricing';
@@ -116,6 +117,75 @@ async function resolveItem(itemId) {
 }
 
 /**
+ * Price a boat on its own.
+ *
+ * The same rules apply whether the guest came through a departure or straight
+ * from the boat's page: the boat carries the price, children and infants use the
+ * boat's own prices, and a boat with no price is refused rather than sold at zero.
+ */
+export function boatQuote({
+  boat,
+  travelers = 1,
+  children = 0,
+  infants = 0,
+  nights = 1,
+  extrasLines = [],
+  extrasTotal = 0,
+  confirmationType = 'instant',
+  collectPayment = 'before',
+  boatId = '',
+} = {}) {
+  const priced = boatPriceFor({ boat, travelers, children, infants, nights });
+  if (!priced.ok) {
+    return { ok: false, code: priced.reason, error: 'This boat has no price yet. Set the price on the boat.' };
+  }
+  const lines = [{
+    kind: 'adults',
+    label: 'Adults',
+    unit: 'person',
+    qty: travelers,
+    unitPrice: round2(priced.perPerson),
+    total: round2(priced.adultsTotal),
+  }];
+  if (priced.childrenTotal > 0) {
+    lines.push({ kind: 'children', label: 'Children', unit: 'person', qty: children, unitPrice: round2(toNum(boat.childPrice)), total: round2(priced.childrenTotal) });
+  }
+  if (priced.infantsTotal > 0) {
+    lines.push({ kind: 'infants', label: 'Infants', unit: 'person', qty: infants, unitPrice: round2(toNum(boat.infantPrice)), total: round2(priced.infantsTotal) });
+  }
+  for (const extra of extrasLines) {
+    lines.push({ kind: 'extra', id: extra.id, label: extra.name, unit: extra.unit, qty: extra.qty, unitPrice: extra.rate, total: extra.total });
+  }
+  const originalAmount = round2(priced.total + extrasTotal);
+  if (!(originalAmount > 0)) {
+    return { ok: false, code: 'boat-price-missing', error: 'This boat has no price yet.' };
+  }
+  return {
+    ok: true,
+    isHotel: false,
+    pricingMode: 'boat',
+    boatId,
+    boatName: boat?.nameEn || boat?.nameAr || '',
+    confirmationType,
+    collectPayment,
+    originalAmount,
+    basePrice: round2(priced.adultsTotal),
+    promotionDiscount: 0,
+    appliedPromotions: [],
+    stay: null,
+    lines,
+    unit: null,
+    breakdown: {
+      travelers, children, infants, nights: priced.nights,
+      childPrice: round2(toNum(boat?.childPrice)), childPrice2: round2(toNum(boat?.childPrice)),
+      infantPrice: round2(toNum(boat?.infantPrice)), extrasTotal: round2(extrasTotal),
+      childrenTotal: round2(priced.childrenTotal), infantsTotal: round2(priced.infantsTotal), extrasLines,
+      adultsExtraTotal: 0,
+    },
+  };
+}
+
+/**
  * Compute the canonical pre-discount amount (EUR) for a booking.
  *
  * @param {object} input
@@ -139,12 +209,16 @@ export async function computeBookingQuote(input = {}) {
     return { ok: false, error: 'Missing item reference for price verification.' };
   }
 
-  const [{ item, collection }, settings] = await Promise.all([
-    resolveItem(itemId),
-    getSettings(),
-  ]);
+  // A boat booked on its own has no package behind it, so it is resolved from the
+  // boats rather than from the catalogue. Everything else resolves as before.
+  const itemTypeIn = String(input.itemType || input.type || '').toLowerCase();
+  const isBoatBooking = itemTypeIn === 'boat';
 
-  if (!item) {
+  const [{ item, collection }, settings] = isBoatBooking
+    ? [{ item: null, collection: null }, await getSettings()]
+    : await Promise.all([resolveItem(itemId), getSettings()]);
+
+  if (!isBoatBooking && !item) {
     return { ok: false, error: 'Booking item not found.' };
   }
 
@@ -162,6 +236,30 @@ export async function computeBookingQuote(input = {}) {
   const extrasLines = computeExtras(input.extrasDetails, addons, travelers);
   const extrasTotal = extrasLines.reduce((sum, line) => sum + line.total, 0);
 
+  // ---- A boat sold on its own, straight from its page ----
+  if (isBoatBooking) {
+    let boat = null;
+    try {
+      const boats = await getBoats();
+      boat = (boats || []).find((x) => String(x.id) === itemId || String(x.slug) === itemId) || null;
+    } catch (e) {
+      return { ok: false, code: 'boat-unavailable', error: 'The boat could not be read.' };
+    }
+    if (!boat || boat.active === false) {
+      return { ok: false, code: 'boat-unavailable', error: 'This boat is not available.' };
+    }
+    return boatQuote({
+      boat,
+      travelers,
+      children,
+      infants,
+      nights,
+      extrasLines,
+      extrasTotal,
+      boatId: String(boat.id || itemId),
+    });
+  }
+
   // Room rows may describe accommodation included in a package. Respect an
   // explicit catalog flag; keep legacy inference only for older records.
   const packageType = String(item.pkgId || '');
@@ -178,6 +276,42 @@ export async function computeBookingQuote(input = {}) {
     )));
 
   const resolvedCategory = category || (collection === 'packages' ? 'packages' : '');
+
+  // ---- A departure that sails on a boat takes the boat's price ----
+  // The boat carries the price (per person per trip, or per person per night).
+  // A departure with no boat keeps its own price exactly as before. A linked
+  // departure whose boat is missing, hidden or unpriced is refused here rather
+  // than quietly falling back to the package price the customer never saw.
+  const boatId = String(item.boatId || '').trim();
+  if (boatId) {
+    let boat = null;
+    try {
+      const boats = await getBoats();
+      boat = (boats || []).find((x) => String(x.id) === boatId || String(x.slug) === boatId) || null;
+    } catch (e) {
+      return { ok: false, code: 'boat-unavailable', error: 'The boat for this departure could not be read.' };
+    }
+    if (!boat || boat.active === false) {
+      return { ok: false, code: 'boat-unavailable', error: 'The boat for this departure is not available.' };
+    }
+    const nightsForBoat = Math.max(1, Math.floor(toNum(input.nights)) || toNum(item.nights) || 1);
+    const quoted = boatQuote({
+      boat,
+      travelers,
+      children,
+      infants,
+      nights: nightsForBoat,
+      extrasLines,
+      extrasTotal,
+      confirmationType: String(item.confirmationType || 'instant'),
+      collectPayment: String(item.collectPayment || 'before'),
+      boatId,
+    });
+    if (!quoted.ok) {
+      return { ...quoted, error: quoted.code === 'boat-unavailable' ? quoted.error : 'This departure has no boat price yet. Set the price on the boat.' };
+    }
+    return quoted;
+  }
 
   // ---- Group-based per-person pricing (point 3) ----
   // A service with the switch on prices the whole party from its own table: one

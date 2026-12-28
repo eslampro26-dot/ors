@@ -38,6 +38,10 @@ export const BOAT_FIELDS = {
   ports: 'list',
   images: 'list',
   coverImage: 'string',
+  priceMode: 'price-mode',
+  pricePerPerson: 'number',
+  childPrice: 'number',
+  infantPrice: 'number',
   active: 'boolean',
 };
 
@@ -118,7 +122,43 @@ export function normalizeBoat(input = {}) {
     ports: cleanList(input.ports),
     images: cleanList(input.images),
     coverImage: str(input.coverImage),
+    // The boat carries its own price: a departure linked to it takes this price,
+    // and a departure with no boat keeps its own price as today.
+    priceMode: PRICE_MODES.includes(String(input.priceMode)) ? String(input.priceMode) : 'per-person-per-trip',
+    pricePerPerson: num(input.pricePerPerson),
+    childPrice: num(input.childPrice),
+    infantPrice: num(input.infantPrice),
     active: input.active !== false,
+  };
+}
+
+export const PRICE_MODES = ['per-person-per-trip', 'per-person-per-night'];
+
+/**
+ * What a party pays on a boat.
+ *
+ * per-person-per-trip: price x travellers, once.
+ * per-person-per-night: price x travellers x nights.
+ * Children and infants use the boat's own prices, and a zero means free.
+ */
+export function boatPriceFor({ boat, travelers = 0, children = 0, infants = 0, nights = 1 } = {}) {
+  const b = boat || {};
+  const price = num(b.pricePerPerson);
+  const adults = num(travelers);
+  if (!(price > 0)) return { ok: false, reason: 'boat-price-missing' };
+  if (!(adults > 0)) return { ok: false, reason: 'no-travellers' };
+  const stay = b.priceMode === 'per-person-per-night' ? Math.max(1, num(nights) || 1) : 1;
+  const adultsTotal = Math.round(price * adults * stay * 100) / 100;
+  const childrenTotal = Math.round(num(b.childPrice) * num(children) * stay * 100) / 100;
+  const infantsTotal = Math.round(num(b.infantPrice) * num(infants) * stay * 100) / 100;
+  return {
+    ok: true,
+    perPerson: price,
+    nights: stay,
+    adultsTotal,
+    childrenTotal,
+    infantsTotal,
+    total: Math.round((adultsTotal + childrenTotal + infantsTotal) * 100) / 100,
   };
 }
 
@@ -152,6 +192,44 @@ export function boatsOfKind(boats, kind) {
       if (Boolean(b?.active) !== Boolean(a?.active)) return b?.active ? 1 : -1;
       return String(a?.nameEn || a?.nameAr || '').localeCompare(String(b?.nameEn || b?.nameAr || ''));
     });
+}
+
+/**
+ * Everything that points at a boat.
+ *
+ * A departure or a package that sells this boat carries its id in `boatId`. Those
+ * records are the reason a boat cannot simply be deleted: deleting the vessel
+ * would leave the trips that sail on it without the thing they sell. Hiding the
+ * boat takes it off the site and keeps every trip intact.
+ *
+ * Returns one row per referring record, with enough to name it and link to it.
+ */
+export function boatReferences(boatId, { packages = [], trips = [] } = {}) {
+  const target = String(boatId || '');
+  if (!target) return [];
+  const refs = [];
+  const push = (record, type) => {
+    if (String(record?.boatId || '') !== target) return;
+    const id = record?.id || record?.docId || '';
+    const title =
+      record?.titleEn || record?.title || record?.nameEn || record?.name || record?.titleAr || record?.nameAr || String(id);
+    refs.push({
+      type,
+      id: String(id),
+      title: String(title),
+      pkgId: String(record?.pkgId || record?.category || ''),
+      href: `/orluxus-management/services?edit=${encodeURIComponent(String(record?.pkgId || record?.category || ''))}&id=${encodeURIComponent(String(id))}`,
+    });
+  };
+  for (const pkg of Array.isArray(packages) ? packages : []) push(pkg, 'package');
+  for (const trip of Array.isArray(trips) ? trips : []) push(trip, 'trip');
+  return refs;
+}
+
+/** Whether a boat may be deleted: only when nothing points at it. */
+export function canDeleteBoat(boatId, records = {}) {
+  const references = boatReferences(boatId, records);
+  return { ok: references.length === 0, references };
 }
 
 /** Counts for the two sections, so the panel can show them side by side. */

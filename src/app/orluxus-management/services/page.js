@@ -287,6 +287,7 @@ export default function AdminServices() {
     commissionByTier: { economy: ['', '', '', ''], business: ['', '', '', ''], vip: ['', '', '', ''] },
     groupPricing: groupPricingFromRecord(null),
     confirmationType: 'instant',
+    boatId: '',
     collectPayment: 'before',
     duration: '',
     category: '',
@@ -330,6 +331,24 @@ export default function AdminServices() {
     stopSales: []
   });
   const [useTierPrices, setUseTierPrices] = useState(false);
+  // The boats, for linking a departure to the vessel it sails on.
+  const [boatsList, setBoatsList] = useState([]);
+
+  // The boat list, for linking a departure to the vessel it sails on. Optional:
+  // an empty list only means the selector offers "no boat".
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/admin/boats', { cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (!cancelled && data?.success) setBoatsList(Array.isArray(data.boats) ? data.boats : []);
+      } catch {
+        /* ignore: the rest of the form still works */
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
   const [activeLangTab, setActiveLangTab] = useState('ar');
   const [isTranslating, setIsTranslating] = useState(false);
   const [translateProgress, setTranslateProgress] = useState('');
@@ -747,6 +766,7 @@ export default function AdminServices() {
       commissionByTier: matrixFromRecord(item),
       groupPricing: groupPricingFromRecord(item),
       confirmationType: item.confirmationType === 'on-request' ? 'on-request' : 'instant',
+      boatId: item.boatId || '',
       collectPayment: item.collectPayment === 'after' ? 'after' : 'before',
       hotelRating: String(item.hotelRating || '5'),
       hotelCity: item.hotelCity || 'hurghada',
@@ -833,6 +853,7 @@ export default function AdminServices() {
       commissionByTier: matrixFromRecord(trip),
       groupPricing: groupPricingFromRecord(trip),
       confirmationType: trip.confirmationType === 'on-request' ? 'on-request' : 'instant',
+      boatId: trip.boatId || '',
       collectPayment: trip.collectPayment === 'after' ? 'after' : 'before',
       duration: trip.duration || '',
       category: catId,
@@ -940,6 +961,7 @@ export default function AdminServices() {
         commissionByTier: useTierPrices ? commissionMatrixPayload(formData.commissionByTier) : null,
         groupPricing: groupPricingPayload(formData.groupPricing),
         confirmationType: formData.confirmationType === 'on-request' ? 'on-request' : 'instant',
+        boatId: String(formData.boatId || ''),
         collectPayment: formData.collectPayment === 'after' ? 'after' : 'before',
         economyAdditionalPersonPrice: useTierPrices ? (parseFloat(economyAdditionalPersonPrice) || parseFloat(additionalPersonPrice) || 0) : (parseFloat(additionalPersonPrice) || 0),
         businessAdditionalPersonPrice: useTierPrices ? (parseFloat(businessAdditionalPersonPrice) || 0) : 0,
@@ -1189,6 +1211,7 @@ export default function AdminServices() {
         commissionByTier: pkgHadTiers ? commissionMatrixPayload(formData.commissionByTier) : null,
         groupPricing: groupPricingPayload(formData.groupPricing),
         confirmationType: formData.confirmationType === 'on-request' ? 'on-request' : 'instant',
+        boatId: String(formData.boatId || ''),
         collectPayment: formData.collectPayment === 'after' ? 'after' : 'before',
           economyAdditionalPersonPrice: pkgHadTiers ? (parseFloat(economyAdditionalPersonPrice) || parseFloat(additionalPersonPrice) || 0) : (parseFloat(additionalPersonPrice) || 0),
           businessAdditionalPersonPrice: pkgHadTiers ? (parseFloat(businessAdditionalPersonPrice) || 0) : 0,
@@ -2745,17 +2768,48 @@ export default function AdminServices() {
                     </select>
                   </div>
                   <div className={styles.formGroup} style={{ margin: 0 }}>
+                    <label style={{ fontSize: '0.82rem' }}>Boat (liveaboard / Nile cruise)</label>
+                    <select
+                      className={styles.input}
+                      value={formData.boatId || ''}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, boatId: e.target.value }))}
+                    >
+                      <option value="">No boat — this departure keeps its own price</option>
+                      {boatsList.map((boat) => (
+                        <option key={boat.id} value={boat.id}>
+                          {(boat.kind === 'nile-cruise' ? 'Nile Cruise · ' : 'Liveaboard · ') + (boat.nameEn || boat.nameAr)}
+                          {boat.active === false ? ' (hidden)' : ''}
+                          {boat.pricePerPerson ? ` · ${boat.pricePerPerson} EUR` : ' · no price set'}
+                        </option>
+                      ))}
+                    </select>
+                    {formData.boatId ? (
+                      <span style={{ fontSize: '0.72rem', color: '#f59e0b' }}>
+                        Linked: this departure is priced by the boat, and the price fields on this form are not used for it.
+                      </span>
+                    ) : (
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
+                        A departure with no boat is priced by its own fields, exactly as today.
+                      </span>
+                    )}
+                  </div>
+
+                  <div className={styles.formGroup} style={{ margin: 0 }}>
                     <label style={{ fontSize: '0.82rem' }}>When the customer pays</label>
                     <select
                       className={styles.input}
-                      value="before"
-                      disabled
+                      value={formData.collectPayment || 'before'}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, collectPayment: e.target.value }))}
+                      disabled={(formData.confirmationType || 'instant') !== 'on-request'}
                     >
                       <option value="before">Before the answer (pay then wait)</option>
+                      <option value="after">After you accept (request first, then a pay link)</option>
                     </select>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
-                      Paying after you accept is not switched on yet: it needs its own payment step, and until that exists a request takes the payment up front like today.
-                    </span>
+                    {(formData.confirmationType || 'instant') !== 'on-request' && (
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
+                        Only used when the booking is on request.
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

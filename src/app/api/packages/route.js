@@ -27,6 +27,7 @@ const INTERNAL_FIELDS = [
   'commissionTier3',
   'commissionTier4',
   'commissionByTier',
+  'boatId',
   'displayPrice',
   'firestoreDocId',
   'createdAt',
