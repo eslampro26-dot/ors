@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { normalizeBookingStatus } from '@/lib/bookingStatus';
 import { getBookings, updateBookingStatus, getAgents } from '@/lib/db';
 
 export default function AdminBookings() {
@@ -146,6 +147,73 @@ export default function AdminBookings() {
       alert('❌ Error during payment rejection');
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  // Answer an on-request booking: accept the availability or refuse it.
+  const answerRequest = async (id, action) => {
+    const verb = action === 'accept' ? 'Accept this request and confirm the booking?' : 'Refuse this request? The booking closes as unavailable.';
+    if (!window.confirm(verb)) return;
+    try {
+      const res = await fetch('/api/admin/booking-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, action }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success === false) {
+        alert(data.error || 'The request could not be answered.');
+        return;
+      }
+      if (action === 'decline' && data.refundStatus === 'pending-approval') {
+        alert('The request is refused. A refund is now waiting for your approval.');
+      }
+      await loadData();
+    } catch (e) {
+      alert(e?.message || 'The request could not be answered.');
+    }
+  };
+
+  // The refund he approves: this is the only path that calls the gateway.
+  const approveRefund = async (booking) => {
+    const amount = Number(booking.refundAmountEgp || booking.final_egp_amount || 0);
+    if (!window.confirm(`Refund ${amount} EGP through ${booking.refundGateway || booking.paymentType}? This cannot be undone.`)) return;
+    try {
+      const res = await fetch('/api/admin/booking-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: booking.id, action: 'approve-refund' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success === false) {
+        alert(`${data.error || 'The refund failed.'}${data.note ? `\n${data.note}` : ''}`);
+        await loadData();
+        return;
+      }
+      alert('Refund accepted by the gateway. The reference is on the booking.');
+      await loadData();
+    } catch (e) {
+      alert(e?.message || 'The refund call failed.');
+    }
+  };
+
+  // Money he sent back himself: cash, bank transfer, PayPal, or the simulated card flow.
+  const markManualRefund = async (booking) => {
+    if (!window.confirm('Record this booking as refunded outside the site?')) return;
+    try {
+      const res = await fetch('/api/admin/booking-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: booking.id, action: 'mark-manual-refund' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success === false) {
+        alert(data.error || 'Could not record the refund.');
+        return;
+      }
+      await loadData();
+    } catch (e) {
+      alert(e?.message || 'Could not record the refund.');
     }
   };
 
@@ -863,6 +931,85 @@ export default function AdminBookings() {
             >
               Filter Awaiting ({pendingCount}) →
             </button>
+          </div>
+        );
+      })()}
+
+      {/* On-request queue and the refunds waiting for his approval */}
+      {(() => {
+        const requests = bookings.filter((b) => normalizeBookingStatus(b.status) === 'requested');
+        const refunds = bookings.filter((b) => ['pending-approval', 'manual-required', 'failed'].includes(String(b.refundStatus || '')));
+        if (requests.length === 0 && refunds.length === 0) return null;
+        return (
+          <div style={{ display: 'grid', gap: '1rem', marginBottom: '1rem' }}>
+            {requests.length > 0 && (
+              <div className="glass-card" style={{ padding: '1.2rem 1.4rem', border: '1px solid rgba(56,189,248,0.4)', background: 'rgba(56,189,248,0.06)' }}>
+                <strong style={{ display: 'block', marginBottom: '0.7rem', color: '#38bdf8' }}>
+                  ⏳ {requests.length} request(s) waiting for your answer
+                </strong>
+                <div style={{ display: 'grid', gap: '0.6rem' }}>
+                  {requests.slice(0, 10).map((b) => (
+                    <div key={b.id} style={{ display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap', borderTop: '1px solid var(--border-subtle)', paddingTop: '0.5rem' }}>
+                      <span style={{ fontFamily: 'var(--font-en)', fontWeight: 'bold' }}>{b.id}</span>
+                      <span>{b.customer || b.customerName}</span>
+                      <span style={{ color: 'var(--text-secondary)' }}>{b.service}</span>
+                      <span style={{ color: 'var(--text-secondary)' }}>{b.date}</span>
+                      <span style={{ marginLeft: 'auto', display: 'flex', gap: '0.4rem' }}>
+                        <button className="btn btn-primary btn-sm" onClick={() => answerRequest(b.id, 'accept')} style={{ padding: '4px 12px' }}>✓ Accept</button>
+                        <button className="btn btn-secondary btn-sm" onClick={() => answerRequest(b.id, 'decline')} style={{ padding: '4px 12px', borderColor: 'rgba(239,68,68,0.5)', color: '#f87171' }}>✕ Refuse</button>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {refunds.length > 0 && (
+              <div className="glass-card" style={{ padding: '1.2rem 1.4rem', border: '1px solid rgba(245,158,11,0.45)', background: 'rgba(245,158,11,0.06)' }}>
+                <strong style={{ display: 'block', marginBottom: '0.7rem', color: '#f59e0b' }}>
+                  💸 {refunds.length} refund(s) needing your action
+                </strong>
+                <div style={{ display: 'grid', gap: '0.6rem' }}>
+                  {refunds.slice(0, 10).map((b) => {
+                    const state = String(b.refundStatus || '');
+                    const amount = Number(b.refundAmountEgp || b.final_egp_amount || 0);
+                    return (
+                      <div key={b.id} style={{ display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap', borderTop: '1px solid var(--border-subtle)', paddingTop: '0.5rem' }}>
+                        <span style={{ fontFamily: 'var(--font-en)', fontWeight: 'bold' }}>{b.id}</span>
+                        <span>{b.customer || b.customerName}</span>
+                        <span style={{ color: 'var(--text-secondary)' }}>{b.refundPaymentType || b.paymentType}</span>
+                        <span style={{ fontWeight: 'bold' }}>{amount} EGP</span>
+                        {state === 'pending-approval' && (
+                          <>
+                            <span style={{ color: '#f59e0b', fontWeight: 'bold' }}>مطلوب استرداد</span>
+                            <button className="btn btn-primary btn-sm" onClick={() => approveRefund(b)} style={{ marginLeft: 'auto', padding: '4px 12px' }}>
+                              Confirm refund
+                            </button>
+                          </>
+                        )}
+                        {state === 'manual-required' && (
+                          <>
+                            <span style={{ color: 'var(--text-secondary)' }}>Nothing captured by a gateway — refund it yourself</span>
+                            <button className="btn btn-secondary btn-sm" onClick={() => markManualRefund(b)} style={{ marginLeft: 'auto', padding: '4px 12px' }}>
+                              Mark refunded
+                            </button>
+                          </>
+                        )}
+                        {state === 'failed' && (
+                          <>
+                            <span style={{ color: '#f87171', fontWeight: 'bold' }}>استرداد فشل — يحتاج تدخل</span>
+                            <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>{b.refundFailedReason}</span>
+                            <button className="btn btn-secondary btn-sm" onClick={() => approveRefund(b)} style={{ marginLeft: 'auto', padding: '4px 12px' }}>
+                              Try again
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         );
       })()}

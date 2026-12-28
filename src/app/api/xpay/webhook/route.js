@@ -1,5 +1,5 @@
 import { getXPaySession } from '@/lib/xpay';
-import { updateBookingStatus, getBookings } from '@/lib/db.admin';
+import { updateBookingStatus, getBookings, recordXPayPaymentRef } from '@/lib/db.admin';
 import { sendBookingEmailServer } from '@/lib/serverEmail';
 import { noStoreJson } from '@/lib/apiHeaders';
 import { logPaymentEvent } from '@/lib/paymentLog';
@@ -52,6 +52,14 @@ const confirmPaidSession = async (session, sessionId) => {
       expectedAmount: expectedEgp, expectedCurrency: 'EGP',
     });
     return { confirmed: false, reason: 'amount_mismatch', matchedBooking };
+  }
+
+  // The refund API reverses a payment by its payment intent, so keep it.
+  const paymentIntentId = typeof session?.paymentIntent === 'string'
+    ? session.paymentIntent
+    : (session?.paymentIntent?.id || '');
+  if (paymentIntentId) {
+    await recordXPayPaymentRef(matchedBooking?.id || orderId || bookingId, paymentIntentId).catch(() => false);
   }
 
   if (orderId) {

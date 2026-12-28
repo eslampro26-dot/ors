@@ -286,6 +286,8 @@ export default function AdminServices() {
     commissionTier4: '25',
     commissionByTier: { economy: ['', '', '', ''], business: ['', '', '', ''], vip: ['', '', '', ''] },
     groupPricing: groupPricingFromRecord(null),
+    confirmationType: 'instant',
+    collectPayment: 'before',
     duration: '',
     category: '',
     city: '',
@@ -744,6 +746,8 @@ export default function AdminServices() {
       commissionTier4: String(item.commissionTier4 ?? '25'),
       commissionByTier: matrixFromRecord(item),
       groupPricing: groupPricingFromRecord(item),
+      confirmationType: item.confirmationType === 'on-request' ? 'on-request' : 'instant',
+      collectPayment: item.collectPayment === 'after' ? 'after' : 'before',
       hotelRating: String(item.hotelRating || '5'),
       hotelCity: item.hotelCity || 'hurghada',
       hotelAddress: item.hotelAddress || '',
@@ -828,6 +832,8 @@ export default function AdminServices() {
       commissionTier4: String(trip.commissionTier4 ?? '25'),
       commissionByTier: matrixFromRecord(trip),
       groupPricing: groupPricingFromRecord(trip),
+      confirmationType: trip.confirmationType === 'on-request' ? 'on-request' : 'instant',
+      collectPayment: trip.collectPayment === 'after' ? 'after' : 'before',
       duration: trip.duration || '',
       category: catId,
       city: cityId,
@@ -933,6 +939,8 @@ export default function AdminServices() {
         commissionTier4: parseFloat(formData.commissionTier4) || 0,
         commissionByTier: useTierPrices ? commissionMatrixPayload(formData.commissionByTier) : null,
         groupPricing: groupPricingPayload(formData.groupPricing),
+        confirmationType: formData.confirmationType === 'on-request' ? 'on-request' : 'instant',
+        collectPayment: formData.collectPayment === 'after' ? 'after' : 'before',
         economyAdditionalPersonPrice: useTierPrices ? (parseFloat(economyAdditionalPersonPrice) || parseFloat(additionalPersonPrice) || 0) : (parseFloat(additionalPersonPrice) || 0),
         businessAdditionalPersonPrice: useTierPrices ? (parseFloat(businessAdditionalPersonPrice) || 0) : 0,
         vipAdditionalPersonPrice: useTierPrices ? (parseFloat(vipAdditionalPersonPrice) || 0) : 0,
@@ -1180,6 +1188,8 @@ export default function AdminServices() {
         commissionTier4: parseFloat(formData.commissionTier4) || 0,
         commissionByTier: pkgHadTiers ? commissionMatrixPayload(formData.commissionByTier) : null,
         groupPricing: groupPricingPayload(formData.groupPricing),
+        confirmationType: formData.confirmationType === 'on-request' ? 'on-request' : 'instant',
+        collectPayment: formData.collectPayment === 'after' ? 'after' : 'before',
           economyAdditionalPersonPrice: pkgHadTiers ? (parseFloat(economyAdditionalPersonPrice) || parseFloat(additionalPersonPrice) || 0) : (parseFloat(additionalPersonPrice) || 0),
           businessAdditionalPersonPrice: pkgHadTiers ? (parseFloat(businessAdditionalPersonPrice) || 0) : 0,
           vipAdditionalPersonPrice: pkgHadTiers ? (parseFloat(vipAdditionalPersonPrice) || 0) : 0,
@@ -2713,6 +2723,46 @@ export default function AdminServices() {
                   ))}
                 </div>
               )}
+
+              {/* Confirmation type and when the money is collected */}
+              <div style={{ padding: '1rem', background: 'rgba(14,165,233,0.06)', borderRadius: '10px', border: '1px solid rgba(14,165,233,0.3)', marginBottom: '0.8rem' }}>
+                <h4 style={{ margin: '0 0 0.35rem 0', color: '#38bdf8', fontSize: '0.95rem' }}>
+                  📅 Confirmation and payment timing
+                </h4>
+                <p style={{ margin: '0 0 0.7rem 0', fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
+                  Instant: the booking is confirmed the moment the customer books. On request: it waits in the admin until you accept or refuse the availability.
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.8rem' }}>
+                  <div className={styles.formGroup} style={{ margin: 0 }}>
+                    <label style={{ fontSize: '0.82rem' }}>Booking confirmation</label>
+                    <select
+                      className={styles.input}
+                      value={formData.confirmationType || 'instant'}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, confirmationType: e.target.value }))}
+                    >
+                      <option value="instant">Instant confirmation</option>
+                      <option value="on-request">On request (you confirm availability)</option>
+                    </select>
+                  </div>
+                  <div className={styles.formGroup} style={{ margin: 0 }}>
+                    <label style={{ fontSize: '0.82rem' }}>When the customer pays</label>
+                    <select
+                      className={styles.input}
+                      value={formData.collectPayment || 'before'}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, collectPayment: e.target.value }))}
+                      disabled={(formData.confirmationType || 'instant') !== 'on-request'}
+                    >
+                      <option value="before">Before the answer (pay then wait)</option>
+                      <option value="after">After you accept (request first, then pay)</option>
+                    </select>
+                    {(formData.confirmationType || 'instant') !== 'on-request' && (
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
+                        Only used when the booking is on request.
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
 
               {/* Group-based per-person pricing */}
               <div style={{ padding: '1rem', background: 'rgba(168,85,247,0.06)', borderRadius: '10px', border: '1px solid rgba(168,85,247,0.3)', marginBottom: '0.8rem' }}>

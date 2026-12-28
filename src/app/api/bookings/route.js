@@ -215,7 +215,13 @@ export async function POST(request) {
     // Status is NEVER client-controlled. New bookings always start pending;
     // only an admin or a verified payment callback may confirm them.
     const payType = String(body.paymentType || '').toLowerCase();
-    clean.status = payType === 'bank_transfer' ? 'في انتظار تأكيد الدفع' : 'قيد الانتظار';
+    // A service that takes bookings as requests starts as a request the admin
+    // answers; everything else keeps the old pending status.
+    const onRequest = String(quote.confirmationType || 'instant') === 'on-request';
+    clean.confirmationType = onRequest ? 'on-request' : 'instant';
+    clean.status = onRequest
+      ? 'بانتظار التوافر'
+      : (payType === 'bank_transfer' ? 'في انتظار تأكيد الدفع' : 'قيد الانتظار');
 
     // Canonical currency fields — EUR base, EGP settlement computed server-side
     // from the admin-managed currency table (the same one the checkout showed).
