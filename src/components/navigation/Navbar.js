@@ -206,11 +206,44 @@ export default function Navbar() {
           })}
 
 
-          {/* Boats sits in the destinations row, a tab among the cities: the
-              fleet is browsed the same way a destination is. */}
-          <Link href="/boats" className={styles.navLink} onClick={() => setMobileOpen(false)}>
-            {t('nav.boats')}
-          </Link>
+          {/* Boats sits in the destinations row and behaves exactly like a city
+              tab: same label style, same chevron, same dropdown. Its menu is the
+              two sections plus the whole fleet. */}
+          <div className={styles.dropdown}>
+            <button
+              className={`${styles.navLink} ${styles.dropdownTrigger} ${activeDropdown === 'boats' ? styles.active : ''}`}
+              onClick={() => handleDropdownToggle('boats')}
+            >
+              <span>{t('nav.boats')}</span>
+              <svg className={`${styles.chevron} ${activeDropdown === 'boats' ? styles.chevronUp : ''}`} width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            <div className={`${styles.megaDropdown} ${activeDropdown === 'boats' ? styles.megaDropdownOpen : ''}`}>
+              <div className={styles.megaHeader}>
+                <div>
+                  <h3 className={styles.megaTitle}>{t('nav.boats')}</h3>
+                </div>
+              </div>
+              <div className={styles.megaGrid}>
+                <Link href="/boats/liveaboard" className={styles.megaItem} onClick={() => { setActiveDropdown(null); setMobileOpen(false); }}>
+                  <div>
+                    <span className={styles.megaItemName}>{t('nav.boatsLiveaboard')}</span>
+                  </div>
+                </Link>
+                <Link href="/boats/nile-cruise" className={styles.megaItem} onClick={() => { setActiveDropdown(null); setMobileOpen(false); }}>
+                  <div>
+                    <span className={styles.megaItemName}>{t('nav.boatsNile')}</span>
+                  </div>
+                </Link>
+                <Link href="/boats" className={styles.megaItem} onClick={() => { setActiveDropdown(null); setMobileOpen(false); }}>
+                  <div>
+                    <span className={styles.megaItemName}>{t('nav.boatsAll')}</span>
+                  </div>
+                </Link>
+              </div>
+            </div>
+          </div>
 
           {/* 6. Entertainment — hidden until the events feed has real entries */}
           {hasEvents !== false && (
