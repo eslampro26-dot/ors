@@ -43,7 +43,7 @@ export default async function BoatsPage({ searchParams }) {
             ? `The boats that sail from ${cityName}.`
             : 'Liveaboards and Nile cruise ships, described once and sold by the trip.'}
         </p>
-        {cityName ? (
+        {cityName && shown.length > 0 ? (
           <p style={{ marginTop: 0 }}>
             <Link href="/boats" style={{ color: '#1d4ed8', fontSize: '0.9rem' }}>See the whole fleet</Link>
           </p>
