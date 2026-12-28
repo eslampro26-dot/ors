@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { getSettings } from '@/lib/db.admin';
+import { buildPartnerWelcome } from '@/lib/partnerWelcome';
 import { generateContract } from '@/lib/contractGenerator';
 import { loadStoredSmtp, resolveSmtp } from '@/lib/smtpConfig';
 
@@ -218,7 +219,7 @@ export function buildBookingInvoiceHTML(data) {
  * the customer hears the answer. A failure is logged and never blocks the
  * booking.
  */
-export async function sendSimpleMail({ to, subject, html }) {
+export async function sendSimpleMail({ to, subject, html, fromName }) {
   const address = String(to || '').trim();
   if (!address) return { success: false, error: 'No recipient' };
   try {
@@ -242,7 +243,7 @@ export async function sendSimpleMail({ to, subject, html }) {
       tls: { rejectUnauthorized: false },
     });
     const info = await transporter.sendMail({
-      from: `"${smtp.fromName || 'ORLUXUS'}" <${smtp.user}>`,
+      from: `"${fromName || smtp.fromName || 'ORLUXUS'}" <${smtp.user}>`,
       to: address,
       replyTo: settings?.companyEmail || COMPANY_EMAIL_DEFAULT,
       subject,
@@ -418,4 +419,27 @@ export async function sendBookingEmailServer(bookingData) {
     console.error('[serverEmail] Error sending booking confirmation email:', error);
     return { success: false, error: error.message };
   }
+}
+
+/**
+ * The welcome mail a new partner gets.
+ *
+ * Sent from the account the booking mail already uses, under the ORLUXUS Team
+ * name, and replies go to the company address. A failure is logged and returned,
+ * never thrown: a partner record must save even when the mail server is down.
+ */
+export async function sendPartnerWelcome({ partner }) {
+  const settings = await getSettings().catch(() => ({}));
+  const companyEmail = settings?.companyEmail || COMPANY_EMAIL_DEFAULT;
+  const { subject, html, to, fromName } = buildPartnerWelcome({
+    partner: partner || {},
+    companyEmail,
+    siteUrl: process.env.NEXT_PUBLIC_SITE_URL || 'https://www.orluxus.com',
+  });
+  if (!to) return { success: false, error: 'No partner email address' };
+  const result = await sendSimpleMail({ to, subject, html, fromName });
+  if (!result.success) {
+    console.warn('[serverEmail] partner welcome failed:', result.error);
+  }
+  return { ...result, to, subject };
 }
