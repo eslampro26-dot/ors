@@ -244,6 +244,7 @@ export async function computeBookingQuote(input = {}) {
       ok: true,
       isHotel: false,
       pricingMode: 'group',
+      confirmationType: String(item.confirmationType || 'instant'),
       originalAmount: groupOriginal,
       basePrice: groupBase,
       promotionDiscount: 0,
@@ -476,6 +477,7 @@ export async function computeBookingQuote(input = {}) {
   return {
     ok: true,
     isHotel,
+    confirmationType: String(item.confirmationType || 'instant'),
     originalAmount: round2(originalAmount),
     basePrice: round2(basePrice),
     promotionDiscount: round2(promotionDiscount),

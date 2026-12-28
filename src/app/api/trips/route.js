@@ -35,7 +35,7 @@ const LIST_FIELDS = [
   'businessChildPrice', 'businessInfantPrice', 'businessAdditionalPersonPrice',
   'vipChildPrice', 'vipInfantPrice', 'vipAdditionalPersonPrice',
   'economyExtraPersonPrices', 'businessExtraPersonPrices', 'vipExtraPersonPrices',
-  'enableTiers', 'displayPrice',
+  'enableTiers', 'displayPrice', 'confirmationType', 'collectPayment',
   'image', 'images', 'duration', 'locationUrl', 'rating', 'reviews',
   // The per-service choices the booking form needs: which extras this service
   // offers and which weekdays it runs on.

@@ -1224,6 +1224,31 @@ export async function updateBookingCommissionPayout(id, commissionPayoutStatus) 
   }
 }
 
+/**
+ * Remember the xPay payment reference on the booking. The refund API reverses a
+ * payment by its payment intent (pi_…), which the webhook carries; without this
+ * a refund could only be done by hand in the xPay dashboard.
+ */
+export async function recordXPayPaymentRef(id, paymentIntentId) {
+  const pi = String(paymentIntentId || '').trim();
+  if (!id || !pi) return false;
+  try {
+    let bookingRef = doc(adb(), COL.BOOKINGS, String(id));
+    let snap = await safeGetDoc(bookingRef);
+    if (!snap.exists()) {
+      const q = query(collection(adb(), COL.BOOKINGS), where('id', '==', String(id)), limit(1));
+      const found = await safeGetDocs(q);
+      if (found.empty) return false;
+      bookingRef = found.docs[0].ref;
+    }
+    await safeUpdateDoc(bookingRef, { xpayPaymentIntentId: pi, xpayPaymentRefAt: new Date().toISOString() });
+    return true;
+  } catch (e) {
+    console.error('Error recording xPay payment reference:', e);
+    return false;
+  }
+}
+
 export async function updateBookingStatus(id, newStatus) {
   try {
     // 1) Try direct document path lookup first
