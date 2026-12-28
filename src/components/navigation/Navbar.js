@@ -84,6 +84,23 @@ export default function Navbar() {
     return () => document.removeEventListener('click', handleClickOutside);
   }, []);
 
+  // Cities that have at least one boat, read from the boat records (ports and
+  // route departure ports). A city with no boat gets no Boats branch.
+  const [boatCities, setBoatCities] = useState([]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/boats/cities', { cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (!cancelled && data?.success) setBoatCities(Array.isArray(data.cities) ? data.cities : []);
+      } catch {
+        /* the menu works without it */
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   const handleDropdownToggle = (id) => {
     setActiveDropdown(activeDropdown === id ? null : id);
   };
@@ -187,6 +204,17 @@ export default function Navbar() {
                     </div>
                   </div>
                   <div className={styles.megaGrid}>
+                    {boatCities.includes(city.slug) ? (
+                      <Link
+                        href={`/boats?city=${encodeURIComponent(city.slug)}`}
+                        className={styles.megaItem}
+                        onClick={() => { setActiveDropdown(null); setMobileOpen(false); }}
+                      >
+                        <div>
+                          <span className={styles.megaItemName}>{t('nav.boats')}</span>
+                        </div>
+                      </Link>
+                    ) : null}
                     {mergeVenueCategories(city.categories.filter(cat => isCategoryAvailable(availableCategories, city.slug, cat.id))).map((cat) => (
                       <Link
                         key={cat.id}
@@ -205,45 +233,6 @@ export default function Navbar() {
             );
           })}
 
-
-          {/* Boats sits in the destinations row and behaves exactly like a city
-              tab: same label style, same chevron, same dropdown. Its menu is the
-              two sections plus the whole fleet. */}
-          <div className={styles.dropdown}>
-            <button
-              className={`${styles.navLink} ${styles.dropdownTrigger} ${activeDropdown === 'boats' ? styles.active : ''}`}
-              onClick={() => handleDropdownToggle('boats')}
-            >
-              <span>{t('nav.boats')}</span>
-              <svg className={`${styles.chevron} ${activeDropdown === 'boats' ? styles.chevronUp : ''}`} width="12" height="12" viewBox="0 0 12 12" fill="none">
-                <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-            <div className={`${styles.megaDropdown} ${activeDropdown === 'boats' ? styles.megaDropdownOpen : ''}`}>
-              <div className={styles.megaHeader}>
-                <div>
-                  <h3 className={styles.megaTitle}>{t('nav.boats')}</h3>
-                </div>
-              </div>
-              <div className={styles.megaGrid}>
-                <Link href="/boats/liveaboard" className={styles.megaItem} onClick={() => { setActiveDropdown(null); setMobileOpen(false); }}>
-                  <div>
-                    <span className={styles.megaItemName}>{t('nav.boatsLiveaboard')}</span>
-                  </div>
-                </Link>
-                <Link href="/boats/nile-cruise" className={styles.megaItem} onClick={() => { setActiveDropdown(null); setMobileOpen(false); }}>
-                  <div>
-                    <span className={styles.megaItemName}>{t('nav.boatsNile')}</span>
-                  </div>
-                </Link>
-                <Link href="/boats" className={styles.megaItem} onClick={() => { setActiveDropdown(null); setMobileOpen(false); }}>
-                  <div>
-                    <span className={styles.megaItemName}>{t('nav.boatsAll')}</span>
-                  </div>
-                </Link>
-              </div>
-            </div>
-          </div>
 
           {/* 6. Entertainment — hidden until the events feed has real entries */}
           {hasEvents !== false && (
