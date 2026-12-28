@@ -1,4 +1,7 @@
 import { getXPayKey } from './xpay';
+import { capturedEgpOf } from './refundRules';
+
+export { capturedEgpOf, refundRouteFor, GATEWAY_PAYMENTS } from './refundRules';
 
 // Refunds through xPay.
 //
@@ -71,10 +74,3 @@ export async function refundXPayPayment({ paymentIntentId, amountEgp, reason = '
   }
 }
 
-/** The amount actually captured for a booking, in EGP. */
-export function capturedEgpOf(booking) {
-  if (!booking) return 0;
-  const direct = Number(booking.final_egp_amount ?? booking.finalEgpAmount ?? booking.egpAmount);
-  if (Number.isFinite(direct) && direct > 0) return direct;
-  return 0;
-}

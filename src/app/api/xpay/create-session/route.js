@@ -50,8 +50,16 @@ export async function POST(request) {
       }
     }
 
-    const finalEur = Number(booking.finalAmount);
-    const finalEgp = Number(booking.final_egp_amount);
+    // A pay-after booking may only be paid once, and only at the amount frozen
+    // when the request was accepted.
+    const { canPayBooking, frozenAmountOf } = await import('@/lib/payAfterAccept');
+    const payable = canPayBooking(booking);
+    if (!payable.ok) {
+      return noStoreJson({ success: false, error: 'This booking is not payable any more.', reason: payable.reason }, { status: 409 });
+    }
+    const frozen = frozenAmountOf(booking);
+    const finalEur = frozen.eur || Number(booking.finalAmount);
+    const finalEgp = frozen.egp || Number(booking.final_egp_amount);
     if ((!Number.isFinite(finalEur) || finalEur <= 0) && (!Number.isFinite(finalEgp) || finalEgp <= 0)) {
       return noStoreJson({ success: false, error: 'Booking has no payable amount.' }, { status: 400 });
     }

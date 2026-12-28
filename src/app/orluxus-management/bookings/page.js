@@ -962,8 +962,9 @@ export default function AdminBookings() {
       {/* On-request queue and the refunds waiting for his approval */}
       {(() => {
         const requests = bookings.filter((b) => normalizeBookingStatus(b.status) === 'requested');
+        const awaitingPay = bookings.filter((b) => normalizeBookingStatus(b.status) === 'pending_payment');
         const refunds = bookings.filter((b) => ['pending-approval', 'manual-required', 'failed'].includes(String(b.refundStatus || '')));
-        if (requests.length === 0 && refunds.length === 0) return null;
+        if (requests.length === 0 && refunds.length === 0 && awaitingPay.length === 0) return null;
         return (
           <div style={{ display: 'grid', gap: '1rem', marginBottom: '1rem' }}>
             {requests.length > 0 && (
@@ -990,6 +991,42 @@ export default function AdminBookings() {
                       </span>
                     </div>
                   ))}
+                </div>
+              </div>
+            )}
+
+            {awaitingPay.length > 0 && (
+              <div className="glass-card" style={{ padding: '1.2rem 1.4rem', border: '1px solid rgba(56,189,248,0.4)', background: 'rgba(56,189,248,0.05)' }}>
+                <strong style={{ display: 'block', marginBottom: '0.7rem', color: '#38bdf8' }}>
+                  💳 {awaitingPay.length} accepted booking(s) waiting for payment
+                </strong>
+                <div style={{ display: 'grid', gap: '0.6rem' }}>
+                  {awaitingPay.slice(0, 10).map((b) => {
+                    const hours = b.acceptedAt
+                      ? Math.max(0, Math.round(((Date.now() - Date.parse(b.acceptedAt)) / 3600000) * 10) / 10)
+                      : null;
+                    return (
+                      <div key={b.id} style={{ display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap', borderTop: '1px solid var(--border-subtle)', paddingTop: '0.5rem' }}>
+                        <span style={{ fontFamily: 'var(--font-en)', fontWeight: 'bold' }}>{b.id}</span>
+                        <span>{b.customer || b.customerName}</span>
+                        <span style={{ color: 'var(--text-secondary)' }}>{b.service}</span>
+                        <span style={{ fontWeight: 'bold' }}>{b.frozenEgp || b.final_egp_amount || 0} EGP</span>
+                        <span style={{ color: 'var(--text-secondary)' }}>
+                          {hours === null ? 'waiting' : `waiting ${hours}h`}
+                        </span>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => answerRequest(b.id, 'cancel')}
+                          style={{ marginLeft: 'auto', padding: '4px 12px', borderColor: 'rgba(239,68,68,0.5)', color: '#f87171' }}
+                        >
+                          Cancel booking
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div style={{ marginTop: '0.5rem', fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
+                  Nothing cancels these on its own. The customer has the pay link from the acceptance email; cancel here if it never comes.
                 </div>
               </div>
             )}

@@ -219,6 +219,8 @@ export async function POST(request) {
     // answers; everything else keeps the old pending status.
     const onRequest = String(quote.confirmationType || 'instant') === 'on-request';
     clean.confirmationType = onRequest ? 'on-request' : 'instant';
+    // Pay after the answer only exists on a request; anything else pays at checkout.
+    clean.collectPayment = onRequest && String(quote.collectPayment || 'before') === 'after' ? 'after' : 'before';
     clean.status = onRequest
       ? 'بانتظار التوافر'
       : (payType === 'bank_transfer' ? 'في انتظار تأكيد الدفع' : 'قيد الانتظار');

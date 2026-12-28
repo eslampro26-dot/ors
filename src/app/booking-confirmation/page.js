@@ -105,6 +105,37 @@ function BookingConfirmationContent() {
     handleInit();
   }, [urlRef, sessionId, searchParams]);
 
+  // Paying a booking the admin accepted: the link pays this booking, once, at
+  // the amount frozen when it was accepted.
+  const [paying, setPaying] = useState(false);
+  const handlePayNow = async () => {
+    if (!booking) return;
+    setPaying(true);
+    try {
+      const res = await fetch('/api/xpay/create-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: booking.id || booking.txId || booking.ref,
+          customerEmail: booking.email || contactInput,
+          customerName: booking.customerName || booking.customer || '',
+          customerPhone: booking.phone || booking.whatsapp || '',
+          successUrl: `${window.location.origin}/booking-confirmation?status=success&paymentType=xpay&orderId=${encodeURIComponent(booking.id || booking.txId || '')}`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.paymentUrl) {
+        alert(data.error || 'The payment could not be started.');
+        return;
+      }
+      window.location.href = data.paymentUrl;
+    } catch (e) {
+      alert(e?.message || 'The payment could not be started.');
+    } finally {
+      setPaying(false);
+    }
+  };
+
   const handleSearch = (e) => {
     e.preventDefault();
     search(refInput.trim(), contactInput.trim());
@@ -367,6 +398,28 @@ function BookingConfirmationContent() {
                   {statusLabel}
                 </span>
               </div>
+
+              {/* Awaiting payment: pay this booking */}
+              {String(booking.statusCode || '') === 'pending_payment' && (
+                <div style={{
+                  marginBottom: '1.5rem', padding: '1rem 1.2rem', borderRadius: 'var(--radius-md)',
+                  background: 'rgba(56,189,248,0.10)', border: '1px solid rgba(56,189,248,0.4)', lineHeight: 1.7,
+                }}>
+                  <strong style={{ display: 'block', marginBottom: '0.35rem' }}>Your request is accepted — one step left</strong>
+                  <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                    Pay {booking.frozenEgp || booking.final_egp_amount || ''} EGP to hold it. The amount was fixed when we accepted your request and will not change.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handlePayNow}
+                    disabled={paying}
+                    className="btn btn-primary"
+                    style={{ marginTop: '0.8rem', padding: '0.8rem 1.4rem' }}
+                  >
+                    {paying ? '⏳ Opening payment…' : '💳 Pay now'}
+                  </button>
+                </div>
+              )}
 
               {/* Data Table */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.8rem', marginBottom: '1.5rem' }}>
