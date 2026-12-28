@@ -49,6 +49,15 @@ export default async function BoatsPage({ searchParams }) {
           </p>
         ) : null}
 
+        {cityName && shown.length === 0 ? (
+          <div style={{ marginTop: '1.5rem', padding: '1.2rem 1.4rem', border: '1px solid var(--border-subtle)', borderRadius: '1rem' }}>
+            <p style={{ margin: 0, fontWeight: 700 }}>No boats from {cityName} yet.</p>
+            <p style={{ margin: '0.4rem 0 0', color: 'var(--text-secondary)' }}>
+              The fleet sails from other ports too.{' '}
+              <Link href="/boats" style={{ color: '#1d4ed8' }}>See the whole fleet</Link>
+            </p>
+          </div>
+        ) : (
         <div style={{ display: 'grid', gap: '1.5rem', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', marginTop: '1.5rem' }}>
           {BOAT_KINDS.map((kind) => {
             const list = shown.filter((b) => String(b.kind) === kind);
@@ -59,13 +68,17 @@ export default async function BoatsPage({ searchParams }) {
                   {kind === 'liveaboard' ? 'Cabins, crew and dive routes.' : 'Cabins, stops and routes on the Nile.'}
                 </p>
                 <p style={{ fontSize: '0.9rem' }}>{list.length} {list.length === 1 ? 'boat' : 'boats'}</p>
-                <Link href={`/boats/${kind}`} style={{ display: 'inline-block', marginTop: '0.5rem', fontWeight: 700, color: '#1d4ed8' }}>
+                <Link
+                  href={citySlug ? `/boats/${kind}?city=${encodeURIComponent(citySlug)}` : `/boats/${kind}`}
+                  style={{ display: 'inline-block', marginTop: '0.5rem', fontWeight: 700, color: '#1d4ed8' }}
+                >
                   See the boats
                 </Link>
               </section>
             );
           })}
         </div>
+        )}
       </main>
     </>
   );
