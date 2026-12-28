@@ -143,7 +143,7 @@ export default function AdminBoats() {
   };
 
   const remove = async (boat) => {
-    if (!window.confirm(`Delete ${boat.nameEn || boat.nameAr}? This only works when no trip uses it.`)) return;
+    if (!window.confirm(`Delete ${boat.nameEn}? This only works when no trip uses it.`)) return;
     setBusy(true);
     setBlocked(null);
     try {
@@ -173,7 +173,7 @@ export default function AdminBoats() {
   const blockedPanel = blocked ? (
     <div style={{ background: '#fff7ed', border: '1px solid #fdba74', borderRadius: '0.75rem', padding: '1rem' }}>
       <div style={{ fontWeight: 800, color: '#9a3412', marginBottom: '0.5rem' }}>
-        {blocked.boat?.nameEn || blocked.boat?.nameAr} cannot be deleted: these trips use it
+        {blocked.boat?.nameEn} cannot be deleted: these trips use it
       </div>
       <div style={{ fontSize: '0.85rem', color: '#7c2d12', marginBottom: '0.5rem' }}>
         Hide the boat instead, or unlink it from each trip first. Nothing was deleted.
@@ -251,7 +251,7 @@ export default function AdminBoats() {
           <div style={{ display: 'grid', gap: '0.7rem' }}>
             {list.map((b) => (
               <div key={b.id} style={{ display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap', borderTop: '1px solid var(--border-subtle)', paddingTop: '0.6rem' }}>
-                <strong>{b.nameEn || b.nameAr}</strong>
+                <strong>{b.nameEn}</strong>
                 <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
                   {[b.cabins ? `${b.cabins} cabins` : '', b.guests ? `${b.guests} guests` : '', b.lengthM ? `${b.lengthM} m` : '']
                     .filter(Boolean)
@@ -291,10 +291,6 @@ export default function AdminBoats() {
             <div>
               <label style={label}>Name (English)</label>
               <input style={input} value={editing.form.nameEn} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, nameEn: e.target.value } })} />
-            </div>
-            <div>
-              <label style={label}>Name (Arabic)</label>
-              <input style={input} value={editing.form.nameAr} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, nameAr: e.target.value } })} />
             </div>
             <div>
               <label style={label}>Link (slug)</label>
@@ -350,16 +346,8 @@ export default function AdminBoats() {
             <input style={input} value={editing.form.summaryEn} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, summaryEn: e.target.value } })} />
           </div>
           <div style={{ marginTop: '0.7rem' }}>
-            <label style={label}>Summary (Arabic)</label>
-            <input style={input} value={editing.form.summaryAr} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, summaryAr: e.target.value } })} />
-          </div>
-          <div style={{ marginTop: '0.7rem' }}>
             <label style={label}>Description (English)</label>
             <textarea style={{ ...input, minHeight: '90px' }} value={editing.form.descriptionEn} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, descriptionEn: e.target.value } })} />
-          </div>
-          <div style={{ marginTop: '0.7rem' }}>
-            <label style={label}>Description (Arabic)</label>
-            <textarea style={{ ...input, minHeight: '90px' }} value={editing.form.descriptionAr} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, descriptionAr: e.target.value } })} />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', marginTop: '1rem' }}>
@@ -394,7 +382,7 @@ export default function AdminBoats() {
               <button
                 className="btn btn-secondary btn-sm"
                 style={{ padding: '3px 10px' }}
-                onClick={() => setEditing({ ...editing, form: { ...editing.form, itinerary: [...editing.form.itinerary, { day: editing.form.itinerary.length + 1, titleEn: '', titleAr: '', textEn: '', textAr: '' }] } })}
+                onClick={() => setEditing({ ...editing, form: { ...editing.form, itinerary: [...editing.form.itinerary, { day: editing.form.itinerary.length + 1, titleEn: '', textEn: '' }] } })}
               >
                 ➕ Add a day
               </button>
@@ -409,11 +397,6 @@ export default function AdminBoats() {
                 <input style={input} placeholder="Title (EN)" value={row.titleEn || ''} onChange={(e) => {
                   const list = [...editing.form.itinerary];
                   list[idx] = { ...list[idx], titleEn: e.target.value };
-                  setEditing({ ...editing, form: { ...editing.form, itinerary: list } });
-                }} />
-                <input style={input} placeholder="Title (AR)" value={row.titleAr || ''} onChange={(e) => {
-                  const list = [...editing.form.itinerary];
-                  list[idx] = { ...list[idx], titleAr: e.target.value };
                   setEditing({ ...editing, form: { ...editing.form, itinerary: list } });
                 }} />
                 <button className="btn btn-secondary btn-sm" style={{ padding: '3px 10px' }} onClick={() => {

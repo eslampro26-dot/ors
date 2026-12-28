@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }) {
   const { kind } = await params;
   if (!isBoatKind(kind)) return { title: 'Boats | ORLUXUS' };
-  return { title: `${boatSectionLabel(kind, 'en')} | ORLUXUS` };
+  return { title: `${boatSectionLabel(kind)} | ORLUXUS` };
 }
 
 export default async function BoatSectionPage({ params }) {
@@ -33,8 +33,10 @@ export default async function BoatSectionPage({ params }) {
       <Navbar />
       <main style={{ maxWidth: '1100px', margin: '0 auto', padding: '2.5rem 1.25rem 4rem' }}>
         <Link href="/boats" style={{ color: '#1d4ed8', fontSize: '0.9rem' }}>All boats</Link>
-        <h1 style={{ fontSize: '2rem', fontWeight: 800, margin: '0.4rem 0' }}>{boatSectionLabel(kind, 'en')}</h1>
-        <p style={{ color: 'var(--text-secondary)', marginTop: 0 }}>{boatSectionLabel(kind, 'ar')}</p>
+        <h1 style={{ fontSize: '2rem', fontWeight: 800, margin: '0.4rem 0' }}>{boatSectionLabel(kind)}</h1>
+        <p style={{ color: 'var(--text-secondary)', marginTop: 0 }}>
+          {kind === 'liveaboard' ? 'The diving fleet, sold by the trip or on its own.' : 'Nile cruise ships, sold by the trip or on its own.'}
+        </p>
 
         {list.length === 0 ? (
           <p style={{ marginTop: '2rem' }}>No boats in this section yet.</p>
@@ -51,7 +53,6 @@ export default async function BoatSectionPage({ params }) {
                   <img src={boat.coverImage} alt={boat.nameEn} style={{ width: '100%', height: '160px', objectFit: 'cover', borderRadius: '0.6rem' }} />
                 ) : null}
                 <h2 style={{ fontSize: '1.1rem', fontWeight: 800, margin: '0.6rem 0 0.2rem' }}>{boat.nameEn}</h2>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: 0 }}>{boat.nameAr}</p>
                 {boat.summaryEn ? <p style={{ fontSize: '0.9rem', marginTop: '0.4rem' }}>{boat.summaryEn}</p> : null}
                 <p style={{ fontWeight: 800, marginTop: '0.5rem', marginBottom: 0 }}>
                   {boat.pricePerPerson > 0

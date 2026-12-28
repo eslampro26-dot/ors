@@ -37,8 +37,10 @@ export default async function BoatsPage() {
             const list = active.filter((b) => String(b.kind) === kind);
             return (
               <section key={kind} style={{ border: '1px solid var(--border-subtle)', borderRadius: '1rem', padding: '1.25rem' }}>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, marginTop: 0 }}>{boatSectionLabel(kind, 'en')}</h2>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>{boatSectionLabel(kind, 'ar')}</p>
+                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, marginTop: 0 }}>{boatSectionLabel(kind)}</h2>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                  {kind === 'liveaboard' ? 'Cabins, crew and dive routes.' : 'Cabins, stops and routes on the Nile.'}
+                </p>
                 <p style={{ fontSize: '0.9rem' }}>{list.length} {list.length === 1 ? 'boat' : 'boats'}</p>
                 <Link href={`/boats/${kind}`} style={{ display: 'inline-block', marginTop: '0.5rem', fontWeight: 700, color: '#1d4ed8' }}>
                   See the boats

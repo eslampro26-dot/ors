@@ -22,12 +22,11 @@ export function publicBoat(boat = {}) {
     id: String(boat.id || ''),
     kind: isBoatKind(boat.kind) ? String(boat.kind) : 'liveaboard',
     slug: String(boat.slug || ''),
-    nameEn: boat.nameEn || boat.nameAr || '',
-    nameAr: boat.nameAr || boat.nameEn || '',
+    // English only: Arabic is not one of the site's locales, so nothing here
+    // carries an Arabic string onto a public page.
+    nameEn: boat.nameEn || String(boat.slug || '').replace(/-/g, ' '),
     summaryEn: boat.summaryEn || '',
-    summaryAr: boat.summaryAr || '',
     descriptionEn: boat.descriptionEn || '',
-    descriptionAr: boat.descriptionAr || '',
     lengthM: Number(boat.lengthM) || 0,
     cabins: Number(boat.cabins) || 0,
     guests: Number(boat.guests) || 0,
@@ -59,9 +58,8 @@ export function boatCheckoutPath(boat, { nights = 0 } = {}) {
     type: 'boat',
     itemId: String(boat?.id || ''),
     category: 'boats',
-    titleEn: boat?.nameEn || boat?.nameAr || '',
-    titleAr: boat?.nameAr || boat?.nameEn || '',
-    desc: boat?.summaryEn || boat?.summaryAr || '',
+    titleEn: boat?.nameEn || '',
+    desc: boat?.summaryEn || '',
   });
   if (nights > 0) params.set('nights', String(nights));
   return `/checkout?${params.toString()}`;
@@ -76,7 +74,7 @@ export function departurePath(pkg) {
   return `/packages/${pkg?.pkgId || pkg?.category || ''}/${slug}`;
 }
 
-export function boatSectionLabel(kind, lang = 'en') {
+export function boatSectionLabel(kind) {
   const labels = BOAT_KIND_LABELS[kind] || BOAT_KIND_LABELS.liveaboard;
-  return lang === 'ar' ? labels.ar : labels.en;
+  return labels.en;
 }
