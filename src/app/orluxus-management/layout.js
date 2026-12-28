@@ -214,6 +214,7 @@ export default function AdminLayout({ children }) {
     { name: aL.reports, href: '/orluxus-management/reports', icon: '▲' },
     { name: aL.backups, href: '/orluxus-management/backups', icon: '💾' },
     { name: aL.settings, href: '/orluxus-management/settings', icon: '◎' },
+    { name: 'Email (SMTP)', href: '/orluxus-management/settings/email', icon: '✉' },
     { name: aL.backToSite, href: '/', icon: '←' }
   ];
 
