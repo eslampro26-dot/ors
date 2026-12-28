@@ -194,6 +194,44 @@ export function boatsOfKind(boats, kind) {
     });
 }
 
+/**
+ * Everything that points at a boat.
+ *
+ * A departure or a package that sells this boat carries its id in `boatId`. Those
+ * records are the reason a boat cannot simply be deleted: deleting the vessel
+ * would leave the trips that sail on it without the thing they sell. Hiding the
+ * boat takes it off the site and keeps every trip intact.
+ *
+ * Returns one row per referring record, with enough to name it and link to it.
+ */
+export function boatReferences(boatId, { packages = [], trips = [] } = {}) {
+  const target = String(boatId || '');
+  if (!target) return [];
+  const refs = [];
+  const push = (record, type) => {
+    if (String(record?.boatId || '') !== target) return;
+    const id = record?.id || record?.docId || '';
+    const title =
+      record?.titleEn || record?.title || record?.nameEn || record?.name || record?.titleAr || record?.nameAr || String(id);
+    refs.push({
+      type,
+      id: String(id),
+      title: String(title),
+      pkgId: String(record?.pkgId || record?.category || ''),
+      href: `/orluxus-management/services?edit=${encodeURIComponent(String(record?.pkgId || record?.category || ''))}&id=${encodeURIComponent(String(id))}`,
+    });
+  };
+  for (const pkg of Array.isArray(packages) ? packages : []) push(pkg, 'package');
+  for (const trip of Array.isArray(trips) ? trips : []) push(trip, 'trip');
+  return refs;
+}
+
+/** Whether a boat may be deleted: only when nothing points at it. */
+export function canDeleteBoat(boatId, records = {}) {
+  const references = boatReferences(boatId, records);
+  return { ok: references.length === 0, references };
+}
+
 /** Counts for the two sections, so the panel can show them side by side. */
 export function boatCounts(boats) {
   const counts = { liveaboard: { total: 0, active: 0 }, 'nile-cruise': { total: 0, active: 0 } };

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   normalizeBoat,
   validateBoat,
+  canDeleteBoat,
+  boatReferences,
   slugify,
   slugTaken,
   boatsOfKind,
@@ -95,4 +97,51 @@ test('children and infants use the boat prices, and zero is free', () => {
 test('a boat with no price is refused rather than priced at zero', () => {
   assert.equal(boatPriceFor({ boat: { pricePerPerson: 0 }, travelers: 2 }).reason, 'boat-price-missing');
   assert.equal(boatPriceFor({ boat: { pricePerPerson: 50 }, travelers: 0 }).reason, 'no-travellers');
+});
+
+
+// A boat that trips still sail on must never be deleted. Deleting the vessel
+// would leave those trips selling something that no longer exists, so the guard
+// refuses and names the records instead.
+test('a boat a departure points at cannot be deleted, and the departures are named', () => {
+  const boat = { id: 'boat-1', nameEn: 'Blue Horizon' };
+  const packages = [
+    { id: 'pkg-a', pkgId: 'liveaboard', titleEn: 'Brothers Islands 7 nights', boatId: 'boat-1' },
+    { id: 'pkg-b', pkgId: 'liveaboard', titleEn: 'Daedalus 5 nights', boatId: 'boat-1' },
+    { id: 'pkg-c', pkgId: 'liveaboard', titleEn: 'Other boat trip', boatId: 'boat-2' },
+    { id: 'pkg-d', pkgId: 'beach', titleEn: 'No boat at all' },
+  ];
+  const guard = canDeleteBoat(boat.id, { packages, trips: [] });
+  assert.equal(guard.ok, false);
+  assert.equal(guard.references.length, 2);
+  assert.deepEqual(guard.references.map((r) => r.title), ['Brothers Islands 7 nights', 'Daedalus 5 nights']);
+  assert.ok(guard.references.every((r) => r.href.includes('/orluxus-management/services')));
+});
+
+test('a boat a city trip points at is refused too', () => {
+  const guard = canDeleteBoat('boat-9', {
+    packages: [],
+    trips: [{ id: 'trip-1', category: 'sea-trips', title: 'Yacht day', boatId: 'boat-9' }],
+  });
+  assert.equal(guard.ok, false);
+  assert.equal(guard.references[0].type, 'trip');
+  assert.equal(guard.references[0].pkgId, 'sea-trips');
+});
+
+test('a boat nothing points at is deletable, and the other records stay intact', () => {
+  const packages = [{ id: 'pkg-a', pkgId: 'liveaboard', titleEn: 'Uses another boat', boatId: 'boat-2' }];
+  const trips = [{ id: 'trip-1', category: 'sea-trips', title: 'No boat' }];
+  const before = JSON.stringify({ packages, trips });
+  const guard = canDeleteBoat('boat-3', { packages, trips });
+  assert.equal(guard.ok, true);
+  assert.deepEqual(guard.references, []);
+  // The check is a read: nothing in the catalogue is rewritten by asking.
+  assert.equal(JSON.stringify({ packages, trips }), before);
+  assert.equal(packages.length, 1);
+  assert.equal(trips.length, 1);
+});
+
+test('a missing or empty boat id never reports references', () => {
+  assert.deepEqual(boatReferences('', { packages: [{ id: 'x', boatId: '' }] }), []);
+  assert.deepEqual(boatReferences(null, { packages: [{ id: 'x', boatId: 'boat-1' }] }), []);
 });
