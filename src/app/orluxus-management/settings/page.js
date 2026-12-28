@@ -44,7 +44,6 @@ export default function AdminSettings() {
   const [smtpUser, setSmtpUser] = useState('');
   const [smtpPass, setSmtpPass] = useState('');
   const [companyEmail, setCompanyEmail] = useState('info@orluxus.com');
-  const [smtpTestStatus, setSmtpTestStatus] = useState(''); // '', 'testing', 'ok', 'fail'
 
   // XPay Payment Gateway Settings (Primary Live Gateway)
   const [xpayApiKey, setXpayApiKey] = useState('');
@@ -665,45 +664,6 @@ export default function AdminSettings() {
     }
   };
 
-  const handleTestSmtp = async () => {
-    if (!smtpUser || !smtpPass) {
-      alert('Please enter email and app password first to test connection!');
-      return;
-    }
-    setSmtpTestStatus('testing');
-    try {
-      const res = await fetch('/api/send-booking-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'test',
-          smtpHost,
-          smtpPort,
-          smtpUser,
-          smtpPass,
-          companyEmail,
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success) {
-          setSmtpTestStatus('ok');
-          alert('✅ Connection successful! Test email sent to: ' + companyEmail);
-        } else {
-          setSmtpTestStatus('fail');
-          alert('❌ Connection failed: ' + (data.error || 'Unknown error'));
-        }
-      } else {
-        setSmtpTestStatus('fail');
-        alert('❌ Server connection failed!');
-      }
-    } catch (err) {
-      console.error(err);
-      setSmtpTestStatus('fail');
-      alert('❌ An unexpected error occurred during connection!');
-    }
-  };
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-xl)', textAlign: 'left' }}>
       <div>
@@ -957,155 +917,51 @@ export default function AdminSettings() {
           </div>
         </div>
 
-        {/* SMTP Email Settings Card */}
+        {/* Email (SMTP) — managed on its own screen */}
         <div className="glass-card animate-fade-in-up" style={{ animationDelay: '0.15s' }}>
-          <h3 style={{ marginBottom: '1.5rem', color: 'var(--text-primary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.5rem' }}>📧 Email Settings (SMTP)</h3>
-          
-          {(!smtpUser || !smtpPass) && (
-            <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', padding: '0.8rem 1rem', borderRadius: '8px', color: '#f87171', fontSize: '0.82rem', marginBottom: '1.2rem', fontWeight: '700', lineHeight: '1.5' }}>
-              ⚠️ Important Notice: SMTP credentials are not configured yet. Automatic booking confirmation and invoice emails will not be sent to customers until valid SMTP username and app password are saved and tested.
-            </div>
-          )}
+          <h3 style={{ marginBottom: '1.2rem', color: 'var(--text-primary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.5rem' }}>📧 Email Settings (SMTP)</h3>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
-            
-            {/* SMTP Host */}
-            <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>SMTP Host</label>
-              <input 
-                type="text" 
-                value={smtpHost} 
-                onChange={(e) => setSmtpHost(e.target.value)}
-                placeholder="smtp.gmail.com"
-                autoComplete="off"
-                style={{ 
-                  width: '100%', 
-                  padding: '10px 14px', 
-                  background: 'rgba(255,255,255,0.04)', 
-                  color: 'white', 
-                  border: '1px solid var(--border-medium)', 
-                  borderRadius: '6px',
-                  outline: 'none',
-                  textAlign: 'left',
-                  fontFamily: 'var(--font-en)'
-                }} 
-              />
+          <div style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.25)', padding: '0.9rem 1rem', borderRadius: '8px', fontSize: '0.85rem', lineHeight: '1.7', marginBottom: '1.2rem' }}>
+            <div style={{ fontWeight: '700', marginBottom: '0.35rem' }}>The mail account moved to its own screen</div>
+            <div style={{ color: 'var(--text-secondary)' }}>
+              The server, port, username and app password are edited on <b>Email settings (SMTP)</b>, where the connection is tested before anything is saved.
             </div>
-
-            {/* SMTP Port */}
-            <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>SMTP Port</label>
-              <input 
-                type="text" 
-                value={smtpPort} 
-                onChange={(e) => setSmtpPort(e.target.value)}
-                placeholder="587"
-                autoComplete="off"
-                style={{ 
-                  width: '100%', 
-                  padding: '10px 14px', 
-                  background: 'rgba(255,255,255,0.04)', 
-                  color: 'white', 
-                  border: '1px solid var(--border-medium)', 
-                  borderRadius: '6px',
-                  outline: 'none',
-                  textAlign: 'left',
-                  fontFamily: 'var(--font-en)'
-                }} 
-              />
+            <div style={{ color: 'var(--text-secondary)', direction: 'rtl', textAlign: 'right', marginTop: '0.35rem' }}>
+              بيانات حساب الإرسال (السيرفر، المنفذ، المستخدم، كلمة المرور) بقت في شاشة مستقلة، وبنتأكد من الاتصال قبل الحفظ.
             </div>
+            <a href="/orluxus-management/settings/email" className="btn btn-primary" style={{ display: 'inline-block', marginTop: '0.8rem', padding: '0.6rem 1.1rem' }}>
+              Open Email settings →
+            </a>
+          </div>
 
-            {/* SMTP User */}
-            <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>SMTP User (Sender Email)</label>
-              <input 
-                type="email" 
-                value={smtpUser} 
-                onChange={(e) => setSmtpUser(e.target.value)}
-                placeholder="example@gmail.com"
-                autoComplete="off"
-                style={{ 
-                  width: '100%', 
-                  padding: '10px 14px', 
-                  background: 'rgba(255,255,255,0.04)', 
-                  color: 'white', 
-                  border: '1px solid var(--border-medium)', 
-                  borderRadius: '6px',
-                  outline: 'none',
-                  textAlign: 'left',
-                  fontFamily: 'var(--font-en)'
-                }} 
-              />
-            </div>
-
-            {/* SMTP Password */}
-            <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>App Password</label>
-              <input 
-                type="password" 
-                value={smtpPass} 
-                onChange={(e) => setSmtpPass(e.target.value)}
-                placeholder="••••••••••••••••"
-                autoComplete="new-password"
-                style={{ 
-                  width: '100%', 
-                  padding: '10px 14px', 
-                  background: 'rgba(255,255,255,0.04)', 
-                  color: 'white', 
-                  border: '1px solid var(--border-medium)', 
-                  borderRadius: '6px',
-                  outline: 'none',
-                  textAlign: 'left',
-                  fontFamily: 'var(--font-en)'
-                }} 
-              />
-            </div>
-
-            {/* Company Notification Email */}
-            <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Company Invoice Recipient Email</label>
-              <input 
-                type="email" 
-                value={companyEmail} 
-                autoComplete="off"
-                onChange={(e) => setCompanyEmail(e.target.value)}
-                placeholder="info@orluxus.com"
-                style={{ 
-                  width: '100%', 
-                  padding: '10px 14px', 
-                  background: 'rgba(255,255,255,0.04)', 
-                  color: 'white', 
-                  border: '1px solid var(--border-medium)', 
-                  borderRadius: '6px',
-                  outline: 'none',
-                  textAlign: 'left',
-                  fontFamily: 'var(--font-en)'
-                }} 
-              />
-            </div>
-
-            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
-              <button 
-                onClick={handleSaveSettings} 
-                className="btn btn-primary" 
-                style={{ flex: 1, padding: '0.8rem' }}
-              >
-                💾 Save Settings
-              </button>
-              <button 
-                onClick={handleTestSmtp} 
-                className="btn btn-secondary" 
-                style={{ 
-                  padding: '0.8rem 1.2rem', 
-                  background: smtpTestStatus === 'ok' ? '#10b981' : smtpTestStatus === 'fail' ? '#ef4444' : 'transparent',
-                  color: smtpTestStatus === 'ok' || smtpTestStatus === 'fail' ? 'white' : 'var(--text-primary)'
-                }}
-                disabled={smtpTestStatus === 'testing'}
-              >
-                {smtpTestStatus === 'testing' ? '⏳ Testing...' : '⚡ Test Connection'}
-              </button>
+          <div>
+            <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Company Invoice Recipient Email</label>
+            <input
+              type="email"
+              value={companyEmail}
+              autoComplete="off"
+              onChange={(e) => setCompanyEmail(e.target.value)}
+              placeholder="info@orluxus.com"
+              style={{
+                width: '100%',
+                padding: '10px 14px',
+                background: 'rgba(255,255,255,0.04)',
+                color: 'white',
+                border: '1px solid var(--border-medium)',
+                borderRadius: '6px',
+                outline: 'none',
+                textAlign: 'left',
+                fontFamily: 'var(--font-en)'
+              }}
+            />
+            <div style={{ marginTop: '0.35rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+              Where the copy of each booking confirmation is sent.
             </div>
           </div>
+
+          <button onClick={handleSaveSettings} className="btn btn-secondary" style={{ marginTop: '1rem', padding: '0.8rem 1.2rem' }}>
+            💾 Save recipient email
+          </button>
         </div>
 
         {/* XPay Payment Gateway Settings (Primary Live Gateway) */}
