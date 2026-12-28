@@ -9,6 +9,7 @@ import {
   statusLogEntry,
 } from '@/lib/bookingStatus';
 import { refundXPayPayment, capturedEgpOf } from '@/lib/xpayRefund';
+import { acceptOutcome, acceptanceFields, paysAfterAccept, payLinkFor } from '@/lib/payAfterAccept';
 
 export const dynamic = 'force-dynamic';
 
@@ -199,9 +200,14 @@ export async function POST(request) {
   }
 
   // ── Status moves ─────────────────────────────────────────────────────────
-  const target = ACTION_TARGET[action];
+  let target = ACTION_TARGET[action];
   if (!target) {
     return NextResponse.json({ success: false, error: 'Unknown action' }, { status: 400 });
+  }
+  // A request that pays after the answer is not confirmed by accepting it: it
+  // waits for the money, with the amount frozen at this moment.
+  if (target === BOOKING_STATUS.CONFIRMED && paysAfterAccept(booking)) {
+    target = acceptOutcome(booking);
   }
 
   const from = normalizeBookingStatus(booking.status);
@@ -213,10 +219,13 @@ export async function POST(request) {
   }
 
   const update = {
-    status: STORED_LABEL[target],
+    status: STORED_LABEL[target] || 'بانتظار الدفع',
     statusCode: target,
     statusUpdatedAt: now,
   };
+  if (target === 'pending_payment') {
+    Object.assign(update, acceptanceFields(booking, now));
+  }
 
   // Declining a paid request raises the refund line and nothing else. No call
   // leaves the server until he approves it.
@@ -242,10 +251,14 @@ export async function POST(request) {
     }
   }
 
-  // Tell the customer the answer, once. Never blocks the status change.
-  if (target === BOOKING_STATUS.CONFIRMED || target === BOOKING_STATUS.DECLINED) {
+  // Tell the customer the answer, once. Never blocks the status change. A
+  // pay-after booking gets a link that pays that booking, and only once.
+  if (target === BOOKING_STATUS.CONFIRMED || target === BOOKING_STATUS.DECLINED || target === 'pending_payment') {
     const { sendRequestAnswerNotice } = await import('@/lib/serverEmail');
-    sendRequestAnswerNotice(booking, target).catch(() => {});
+    const siteUrl = process.env.SITE_URL || 'https://www.orluxus.com';
+    const link = target === 'pending_payment' ? payLinkFor(booking, siteUrl) : '';
+    const amount = target === 'pending_payment' ? acceptanceFields(booking, now) : null;
+    sendRequestAnswerNotice({ ...booking, payLink: link, payAmountEgp: amount?.egp || 0 }, target).catch(() => {});
   }
 
   const entry = statusLogEntry({ from, to: target, by: approvedBy, at: now, note });

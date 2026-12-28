@@ -308,17 +308,25 @@ export async function sendRequestAnswerNotice(booking, outcome) {
     const ref = String(booking?.txId || booking?.id || '').toUpperCase();
     const accepted = outcome === 'confirmed';
     const change = outcome === 'change';
+    const awaitingPay = outcome === 'pending_payment';
     const title = accepted
       ? 'Your booking is confirmed'
-      : change
-        ? 'One detail to change before we confirm'
-        : 'We could not confirm availability';
+      : awaitingPay
+        ? 'Your request is accepted — one step left'
+        : change
+          ? 'One detail to change before we confirm'
+          : 'We could not confirm availability';
+    const payBlock = awaitingPay
+      ? `<p style="margin:0 0 12px;color:#8b949e;line-height:1.6">Availability is confirmed for <strong style="color:#f0f6fc">${booking?.service || 'your booking'}</strong> on ${booking?.date || 'the requested date'}. To hold it, complete the payment of <strong style="color:#d4af37">${booking?.payAmountEgp ? `${booking.payAmountEgp} EGP` : 'the amount on your booking'}</strong>.</p>
+         <p style="margin:0 0 12px"><a href="${booking?.payLink || '#'}" style="display:inline-block;background:#d4af37;color:#0d1117;font-weight:bold;padding:12px 22px;border-radius:8px;text-decoration:none">Pay now</a></p>
+         <p style="margin:0 0 12px;color:#8b949e;font-size:12px;line-height:1.6">The amount was fixed when we accepted your request. If it is not paid, the booking simply stays open — nothing is charged automatically.</p>`
+      : '';
     const body = accepted
       ? `<p style="margin:0 0 12px;color:#8b949e;line-height:1.6">Availability is confirmed for <strong style="color:#f0f6fc">${booking?.service || 'your booking'}</strong> on ${booking?.date || 'the requested date'}.</p>`
       : change
         ? `<p style="margin:0 0 12px;color:#8b949e;line-height:1.6">We are holding your request for <strong style="color:#f0f6fc">${booking?.service || 'your booking'}</strong> on ${booking?.date || 'the requested date'}, and we need one change before we can confirm it.</p><p style="margin:0 0 12px;color:#8b949e;line-height:1.6">${String(booking?.changeNote || '')}</p>`
         : `<p style="margin:0 0 12px;color:#8b949e;line-height:1.6">We could not confirm availability for <strong style="color:#f0f6fc">${booking?.service || 'your booking'}</strong> on ${booking?.date || 'the requested date'}. If any payment was taken it is being returned to you.</p>`;
-    const html = noticeShell(title, `${body}<p style="margin:0;color:#8b949e">Booking reference <strong style="color:#d4af37">${ref}</strong></p>`);
+    const html = noticeShell(title, `${payBlock}${body}<p style="margin:0;color:#8b949e">Booking reference <strong style="color:#d4af37">${ref}</strong></p>`);
     return await sendSimpleMail({ to, subject: `[ORLUXUS] ${title} — ${ref}`, html });
   } catch (e) {
     console.error('[serverEmail] answer notice failed:', e?.message);
