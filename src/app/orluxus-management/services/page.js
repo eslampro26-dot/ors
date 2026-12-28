@@ -2743,7 +2743,7 @@ export default function AdminServices() {
                         placeholder="e.g. 10"
                       />
                       <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
-                        0 = no limit. Adults + children + infants count together.
+                        Leave it empty for no limit. Adults, children and infants count together.
                       </span>
                     </div>
 
@@ -2759,7 +2759,7 @@ export default function AdminServices() {
                             <strong style={{ fontSize: '0.85rem', minWidth: '70px' }}>{label}</strong>
                             <select
                               className={styles.input}
-                              style={{ maxWidth: '190px' }}
+                              style={{ maxWidth: '240px', minWidth: '170px' }}
                               value={band.mode}
                               onChange={(e) => setGroupBand(key, { mode: e.target.value })}
                             >
