@@ -38,6 +38,10 @@ export const BOAT_FIELDS = {
   ports: 'list',
   images: 'list',
   coverImage: 'string',
+  priceMode: 'price-mode',
+  pricePerPerson: 'number',
+  childPrice: 'number',
+  infantPrice: 'number',
   active: 'boolean',
 };
 
@@ -118,7 +122,43 @@ export function normalizeBoat(input = {}) {
     ports: cleanList(input.ports),
     images: cleanList(input.images),
     coverImage: str(input.coverImage),
+    // The boat carries its own price: a departure linked to it takes this price,
+    // and a departure with no boat keeps its own price as today.
+    priceMode: PRICE_MODES.includes(String(input.priceMode)) ? String(input.priceMode) : 'per-person-per-trip',
+    pricePerPerson: num(input.pricePerPerson),
+    childPrice: num(input.childPrice),
+    infantPrice: num(input.infantPrice),
     active: input.active !== false,
+  };
+}
+
+export const PRICE_MODES = ['per-person-per-trip', 'per-person-per-night'];
+
+/**
+ * What a party pays on a boat.
+ *
+ * per-person-per-trip: price x travellers, once.
+ * per-person-per-night: price x travellers x nights.
+ * Children and infants use the boat's own prices, and a zero means free.
+ */
+export function boatPriceFor({ boat, travelers = 0, children = 0, infants = 0, nights = 1 } = {}) {
+  const b = boat || {};
+  const price = num(b.pricePerPerson);
+  const adults = num(travelers);
+  if (!(price > 0)) return { ok: false, reason: 'boat-price-missing' };
+  if (!(adults > 0)) return { ok: false, reason: 'no-travellers' };
+  const stay = b.priceMode === 'per-person-per-night' ? Math.max(1, num(nights) || 1) : 1;
+  const adultsTotal = Math.round(price * adults * stay * 100) / 100;
+  const childrenTotal = Math.round(num(b.childPrice) * num(children) * stay * 100) / 100;
+  const infantsTotal = Math.round(num(b.infantPrice) * num(infants) * stay * 100) / 100;
+  return {
+    ok: true,
+    perPerson: price,
+    nights: stay,
+    adultsTotal,
+    childrenTotal,
+    infantsTotal,
+    total: Math.round((adultsTotal + childrenTotal + infantsTotal) * 100) / 100,
   };
 }
 

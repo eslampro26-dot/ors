@@ -68,3 +68,31 @@ test('slugs survive Arabic and punctuation', () => {
   assert.equal(slugify('  --Nile  Star-- '), 'nile-star');
   assert.equal(slugify(''), '');
 });
+
+import { boatPriceFor } from '../src/lib/boats.js';
+
+test('a boat priced per trip charges the party once', () => {
+  const r = boatPriceFor({ boat: { pricePerPerson: 900, priceMode: 'per-person-per-trip' }, travelers: 2 });
+  assert.equal(r.ok, true);
+  assert.equal(r.total, 1800);
+  assert.equal(r.nights, 1);
+});
+
+test('a boat priced per night multiplies by the nights', () => {
+  const r = boatPriceFor({ boat: { pricePerPerson: 120, priceMode: 'per-person-per-night' }, travelers: 2, nights: 5 });
+  assert.equal(r.total, 1200);
+  assert.equal(r.nights, 5);
+});
+
+test('children and infants use the boat prices, and zero is free', () => {
+  const r = boatPriceFor({ boat: { pricePerPerson: 100, childPrice: 50, infantPrice: 0, priceMode: 'per-person-per-trip' }, travelers: 2, children: 1, infants: 2 });
+  assert.equal(r.adultsTotal, 200);
+  assert.equal(r.childrenTotal, 50);
+  assert.equal(r.infantsTotal, 0);
+  assert.equal(r.total, 250);
+});
+
+test('a boat with no price is refused rather than priced at zero', () => {
+  assert.equal(boatPriceFor({ boat: { pricePerPerson: 0 }, travelers: 2 }).reason, 'boat-price-missing');
+  assert.equal(boatPriceFor({ boat: { pricePerPerson: 50 }, travelers: 0 }).reason, 'no-travellers');
+});

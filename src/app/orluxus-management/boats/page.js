@@ -46,6 +46,10 @@ const EMPTY = {
   stopsText: '',
   imagesText: '',
   coverImage: '',
+  priceMode: 'per-person-per-trip',
+  pricePerPerson: '',
+  childPrice: '',
+  infantPrice: '',
   active: true,
   itinerary: [],
 };
@@ -290,6 +294,25 @@ export default function AdminBoats() {
             <div>
               <label style={label}>Speed (knots)</label>
               <input style={input} type="number" value={editing.form.speedKnots} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, speedKnots: e.target.value } })} />
+            </div>
+            <div>
+              <label style={label}>How the boat is priced</label>
+              <select style={input} value={editing.form.priceMode || 'per-person-per-trip'} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, priceMode: e.target.value } })}>
+                <option value="per-person-per-trip">Per person, per trip</option>
+                <option value="per-person-per-night">Per person, per night</option>
+              </select>
+            </div>
+            <div>
+              <label style={label}>Price per person (EUR)</label>
+              <input style={input} type="number" value={editing.form.pricePerPerson} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, pricePerPerson: e.target.value } })} />
+            </div>
+            <div>
+              <label style={label}>Child price (EUR, 0 = free)</label>
+              <input style={input} type="number" value={editing.form.childPrice} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, childPrice: e.target.value } })} />
+            </div>
+            <div>
+              <label style={label}>Infant price (EUR, 0 = free)</label>
+              <input style={input} type="number" value={editing.form.infantPrice} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, infantPrice: e.target.value } })} />
             </div>
           </div>
 
