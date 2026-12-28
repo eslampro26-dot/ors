@@ -10,8 +10,8 @@
 export const BOAT_KINDS = ['liveaboard', 'nile-cruise'];
 
 export const BOAT_KIND_LABELS = {
-  liveaboard: { en: 'Diving Liveaboard', ar: 'سفاري غوص (لايف أبورد)' },
-  'nile-cruise': { en: 'Nile Cruise', ar: 'كروز النيل' },
+  liveaboard: { en: 'Diving Liveaboard' },
+  'nile-cruise': { en: 'Nile Cruise' },
 };
 
 // The fields a boat can carry, with the shape each one is stored in.

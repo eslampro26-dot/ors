@@ -166,12 +166,6 @@ export default function Navbar() {
             </div>
           </div>
 
-          {/* 3. Boats — the fleet, its own menu item: a boat is sold on its own,
-              not only as a departure inside a package. */}
-          <Link href="/boats" className={styles.navLink} onClick={() => setMobileOpen(false)}>
-            {t('nav.boats')}
-          </Link>
-
           {/* 3. City Dropdowns */}
           {cities.map((city) => {
             const locCity = getLocalizedCity(city, locale);
@@ -211,6 +205,12 @@ export default function Navbar() {
             );
           })}
 
+
+          {/* Boats sits in the destinations row, a tab among the cities: the
+              fleet is browsed the same way a destination is. */}
+          <Link href="/boats" className={styles.navLink} onClick={() => setMobileOpen(false)}>
+            {t('nav.boats')}
+          </Link>
 
           {/* 6. Entertainment — hidden until the events feed has real entries */}
           {hasEvents !== false && (

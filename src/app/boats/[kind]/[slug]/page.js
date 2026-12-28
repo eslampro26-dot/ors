@@ -27,8 +27,8 @@ export async function generateMetadata({ params }) {
   const boat = await loadBoat(kind, slug);
   if (!boat) return { title: 'Boat | ORLUXUS' };
   return {
-    title: `${boat.nameEn || boat.nameAr} | ORLUXUS`,
-    description: boat.summaryEn || boat.summaryAr || undefined,
+    title: `${boat.nameEn || boat.slug || 'Boat'} | ORLUXUS`,
+    description: boat.summaryEn || undefined,
   };
 }
 
@@ -49,7 +49,6 @@ export default async function BoatPage({ params }) {
       .map((p) => ({
         id: String(p.id || ''),
         titleEn: p.titleEn || p.title || '',
-        titleAr: p.titleAr || '',
         nights: Number(p.nights) || 0,
         path: departurePath(p),
       }));
@@ -74,7 +73,7 @@ export default async function BoatPage({ params }) {
       <Navbar />
       <main style={{ maxWidth: '1100px', margin: '0 auto', padding: '2.5rem 1.25rem 4rem' }}>
         <Link href={`/boats/${view.kind}`} style={{ color: '#1d4ed8', fontSize: '0.9rem' }}>
-          {boatSectionLabel(view.kind, 'en')}
+          {boatSectionLabel(view.kind)}
         </Link>
 
         <div style={{ display: 'grid', gap: '2rem', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', marginTop: '0.6rem' }}>
@@ -95,9 +94,7 @@ export default async function BoatPage({ params }) {
 
           <div>
             <h1 style={{ fontSize: '2rem', fontWeight: 800, margin: 0 }}>{view.nameEn}</h1>
-            <p style={{ color: 'var(--text-secondary)', marginTop: '0.2rem' }}>{view.nameAr}</p>
             {view.summaryEn ? <p>{view.summaryEn}</p> : null}
-            {view.summaryAr ? <p style={{ color: 'var(--text-secondary)' }} dir="rtl">{view.summaryAr}</p> : null}
 
             {specs.length > 0 ? (
               <ul style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', listStyle: 'none', padding: 0, margin: '0.8rem 0' }}>
@@ -129,7 +126,7 @@ export default async function BoatPage({ params }) {
             <div style={{ display: 'grid', gap: '0.6rem' }}>
               {departures.map((d) => (
                 <Link key={d.id} href={d.path} style={{ border: '1px solid var(--border-subtle)', borderRadius: '0.8rem', padding: '0.8rem 1rem', color: 'inherit', textDecoration: 'none' }}>
-                  <strong>{d.titleEn || d.titleAr}</strong>
+                  <strong>{d.titleEn}</strong>
                   {d.nights ? <span style={{ color: 'var(--text-secondary)' }}> · {d.nights} nights</span> : null}
                 </Link>
               ))}
@@ -137,11 +134,10 @@ export default async function BoatPage({ params }) {
           </section>
         ) : null}
 
-        {view.descriptionEn || view.descriptionAr ? (
+        {view.descriptionEn ? (
           <section style={{ marginTop: '2.5rem' }}>
             <h2 style={{ fontSize: '1.3rem', fontWeight: 800 }}>About the boat</h2>
             {view.descriptionEn ? <p style={{ whiteSpace: 'pre-line' }}>{view.descriptionEn}</p> : null}
-            {view.descriptionAr ? <p style={{ whiteSpace: 'pre-line', color: 'var(--text-secondary)' }} dir="rtl">{view.descriptionAr}</p> : null}
           </section>
         ) : null}
 
@@ -151,9 +147,8 @@ export default async function BoatPage({ params }) {
             <ol style={{ paddingInlineStart: '1.2rem' }}>
               {view.itinerary.map((day) => (
                 <li key={day.day} style={{ marginBottom: '0.6rem' }}>
-                  <strong>Day {day.day}: {day.titleEn || day.titleAr}</strong>
+                  <strong>Day {day.day}: {day.titleEn}</strong>
                   {day.textEn ? <div style={{ whiteSpace: 'pre-line' }}>{day.textEn}</div> : null}
-                  {day.textAr ? <div style={{ whiteSpace: 'pre-line', color: 'var(--text-secondary)' }} dir="rtl">{day.textAr}</div> : null}
                 </li>
               ))}
             </ol>
@@ -188,7 +183,7 @@ export default async function BoatPage({ params }) {
             <ul>
               {view.routes.map((r, i) => (
                 <li key={`${r.nameEn}-${i}`}>
-                  {r.nameEn || r.nameAr}{r.nights ? ` (${r.nights} nights)` : ''}{r.fromPort ? ` from ${r.fromPort}` : ''}
+                  {r.nameEn}{r.nights ? ` (${r.nights} nights)` : ''}{r.fromPort ? ` from ${r.fromPort}` : ''}
                 </li>
               ))}
             </ul>
