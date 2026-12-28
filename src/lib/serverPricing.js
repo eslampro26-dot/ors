@@ -1,3 +1,4 @@
+import { normalizeGroupPricing, quoteGroup, validateGroupQuote } from '@/lib/groupPricing';
 // Server-side price computation for bookings.
 // Server-only: never import this from client components.
 // Replicates the checkout pricing formula against canonical catalog data
@@ -177,6 +178,96 @@ export async function computeBookingQuote(input = {}) {
     )));
 
   const resolvedCategory = category || (collection === 'packages' ? 'packages' : '');
+
+  // ---- Group-based per-person pricing (point 3) ----
+  // A service with the switch on prices the whole party from its own table: one
+  // rate per person for the band, decided by the party size in that band. Hotels
+  // keep their room pricing, and a service without the switch falls through to
+  // the per-person ladder below exactly as before.
+  const groupConfig = isHotel ? null : normalizeGroupPricing(item);
+  if (groupConfig) {
+    const check = validateGroupQuote({ record: item, adults: travelers, children, infants });
+    if (!check.ok) {
+      return { ok: false, error: check.error, code: check.code };
+    }
+    const gq = quoteGroup({ record: item, adults: travelers, children, infants });
+    const adultBand = gq.bands.find(b => b.key === 'adult');
+    const childBand = gq.bands.find(b => b.key === 'child');
+    const infantBand = gq.bands.find(b => b.key === 'infant');
+    const groupBase = round2(adultBand.total);
+    const groupChildrenTotal = round2(childBand.total);
+    const groupInfantsTotal = round2(infantBand.total);
+    const groupOriginal = round2(groupBase + groupChildrenTotal + groupInfantsTotal + extrasTotal);
+    if (!Number.isFinite(groupOriginal) || groupOriginal <= 0) {
+      return { ok: false, error: 'Could not compute a valid price for this item.' };
+    }
+    const groupLines = [{
+      kind: 'adults',
+      label: 'Adults',
+      unit: 'person',
+      qty: travelers,
+      unitPrice: round2(adultBand.rate),
+      total: groupBase,
+    }];
+    if (groupChildrenTotal > 0) {
+      groupLines.push({
+        kind: 'children',
+        label: 'Children',
+        unit: 'person',
+        qty: children,
+        unitPrice: round2(childBand.rate),
+        total: groupChildrenTotal,
+      });
+    }
+    if (groupInfantsTotal > 0) {
+      groupLines.push({
+        kind: 'infants',
+        label: 'Infants',
+        unit: 'person',
+        qty: infants,
+        unitPrice: round2(infantBand.rate),
+        total: groupInfantsTotal,
+      });
+    }
+    for (const extra of extrasLines) {
+      groupLines.push({
+        kind: 'extra',
+        id: extra.id,
+        label: extra.name,
+        unit: extra.unit,
+        qty: extra.qty,
+        unitPrice: extra.rate,
+        total: extra.total,
+      });
+    }
+    return {
+      ok: true,
+      isHotel: false,
+      pricingMode: 'group',
+      originalAmount: groupOriginal,
+      basePrice: groupBase,
+      promotionDiscount: 0,
+      appliedPromotions: [],
+      stay: null,
+      lines: groupLines,
+      unit: null,
+      groupPricing: {
+        passengers: gq.passengers,
+        maxPerBooking: gq.maxPerBooking,
+        capacityLeft: gq.capacityLeft,
+        overCapacity: gq.overCapacity,
+        bands: gq.bands,
+      },
+      breakdown: {
+        travelers, children, infants, tierId, itemTierId, occupancy, nights,
+        childPrice: round2(childBand.rate), childPrice2: round2(childBand.rate),
+        infantPrice: round2(infantBand.rate), extrasTotal: round2(extrasTotal),
+        childrenTotal: groupChildrenTotal, infantsTotal: groupInfantsTotal, extrasLines,
+        adultsExtraTotal: 0,
+      },
+    };
+  }
+
 
   // ---- Per-person / child / infant prices (mirrors checkout/page.js) ----
   const tiers = getTripTiers(item);
