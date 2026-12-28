@@ -109,7 +109,7 @@ export default async function BoatPage({ params }) {
 
             {view.pricePerPerson > 0 ? (
               <Link
-                href={boatCheckoutPath(view, { nights: view.priceMode === 'per-person-per-night' ? 1 : 0 })}
+                href={boatCheckoutPath(boat, { nights: view.priceMode === 'per-person-per-night' ? 1 : 0 })}
                 style={{ display: 'inline-block', marginTop: '1rem', background: '#0f766e', color: '#fff', padding: '0.8rem 1.4rem', borderRadius: '0.7rem', fontWeight: 800, textDecoration: 'none' }}
               >
                 Book this boat

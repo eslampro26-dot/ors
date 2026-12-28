@@ -6,6 +6,7 @@ import { normalizeGroupPricing, quoteGroup, validateGroupQuote } from '@/lib/gro
 
 import { getTripById, getPackageById, getSettings, getBoats } from '@/lib/db.admin';
 import { boatPriceFor } from '@/lib/boats';
+import { checkBookableDate } from '@/lib/availability';
 import { getTripTiers } from '@/lib/data';
 import { calculateEgpSettlement } from '@/lib/currency';
 import { unitPriceFor } from '@/lib/pricing';
@@ -114,6 +115,37 @@ async function resolveItem(itemId) {
   if (pkg) return { item: pkg, collection: 'packages' };
 
   return { item: null, collection: null };
+}
+
+/**
+ * May this item be booked on this date?
+ *
+ * One rule for the quote and the booking, so the price on screen and the record
+ * that gets written can never disagree. Hotels are left alone: they have their own
+ * check-in, check-out and stop-sale handling. A record with no availability set is
+ * bookable every day, exactly as before.
+ */
+export async function checkBookingDate({ itemId, itemType, date } = {}) {
+  const type = String(itemType || '').toLowerCase();
+  if (type === 'hotel') return { ok: true, skipped: 'hotel' };
+  if (!date) return { ok: true, skipped: 'no-date' };
+
+  try {
+    if (type === 'boat') {
+      const boats = await getBoats();
+      const boat = (boats || []).find((b) => String(b.id) === String(itemId) || String(b.slug) === String(itemId)) || null;
+      if (!boat) return { ok: false, code: 'item-missing', reason: 'This boat is not available.' };
+      return checkBookableDate(boat, date);
+    }
+
+    const { item } = await resolveItem(itemId);
+    if (!item) return { ok: false, code: 'item-missing', reason: 'Booking item not found.' };
+    return checkBookableDate(item, date);
+  } catch (e) {
+    // A read that fails must not open the door, but it must not close a service
+    // that has no rules either: only refuse when the record cannot be read at all.
+    return { ok: false, code: 'availability-unreadable', reason: 'The date could not be checked. Try again.' };
+  }
 }
 
 /**

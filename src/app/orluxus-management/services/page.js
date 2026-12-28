@@ -310,6 +310,8 @@ export default function AdminServices() {
     // runs on. Both are the operator's choice per service; empty means none.
     allowedAddons: [],
     availableDays: [],
+    availableDates: [],
+    stopSale: { on: false, from: '', to: '' },
     // Service Specific Custom Cancellation Policy
     customCancellationPolicy: '',
     // Hotel Specific System Fields
@@ -333,6 +335,7 @@ export default function AdminServices() {
   const [useTierPrices, setUseTierPrices] = useState(false);
   // The boats, for linking a departure to the vessel it sails on.
   const [boatsList, setBoatsList] = useState([]);
+  const [newDateDraft, setNewDateDraft] = useState('');
 
   // The boat list, for linking a departure to the vessel it sails on. Optional:
   // an empty list only means the selector offers "no boat".
@@ -748,6 +751,10 @@ export default function AdminServices() {
       specialRequests: Array.isArray(item.specialRequests) ? item.specialRequests : specialRequestsOptions.map((req) => req.id),
       allowedAddons: Array.isArray(item.allowedAddons) ? item.allowedAddons : paidAddonOptions.map((addon) => addon.id),
       availableDays: Array.isArray(item.availableDays) && item.availableDays.length ? item.availableDays : [1, 2, 3, 4, 5, 6, 7],
+      availableDates: Array.isArray(item.availableDates) ? item.availableDates : [],
+      stopSale: item.stopSale && typeof item.stopSale === 'object'
+        ? { on: item.stopSale.on === true, from: item.stopSale.from || '', to: item.stopSale.to || '' }
+        : { on: false, from: '', to: '' },
       duration: item.duration || '',
       description: item.description || '',
       descriptionEn: item.descriptionEn || item.description || '',
@@ -876,6 +883,10 @@ export default function AdminServices() {
       // day. Saving then records the operator's own choice explicitly.
       allowedAddons: Array.isArray(trip.allowedAddons) ? trip.allowedAddons : paidAddonOptions.map((addon) => addon.id),
       availableDays: Array.isArray(trip.availableDays) && trip.availableDays.length ? trip.availableDays : [1, 2, 3, 4, 5, 6, 7],
+      availableDates: Array.isArray(trip.availableDates) ? trip.availableDates : [],
+      stopSale: trip.stopSale && typeof trip.stopSale === 'object'
+        ? { on: trip.stopSale.on === true, from: trip.stopSale.from || '', to: trip.stopSale.to || '' }
+        : { on: false, from: '', to: '' },
       customCancellationPolicy: trip.customCancellationPolicy || '',
       hotelRating: trip.hotelRating || '5',
       hotelCity: trip.hotelCity || cityId || 'hurghada',
@@ -988,6 +999,10 @@ export default function AdminServices() {
         specialRequests: specialRequests || [],
         allowedAddons: Array.isArray(formData.allowedAddons) ? formData.allowedAddons : [],
         availableDays: Array.isArray(formData.availableDays) ? formData.availableDays : [],
+        availableDates: Array.isArray(formData.availableDates) ? formData.availableDates : [],
+        stopSale: formData.stopSale && typeof formData.stopSale === 'object'
+          ? { on: formData.stopSale.on === true, from: formData.stopSale.from || '', to: formData.stopSale.to || '' }
+          : { on: false, from: '', to: '' },
         customCancellationPolicy: formData.customCancellationPolicy || '',
         // Languages the operator handed back to the translator; the server
         // translates them again on this save.
@@ -1095,7 +1110,7 @@ export default function AdminServices() {
 
         setModalOpen(false);
         setEditingTrip(null);
-        setFormData({ titleAr:'',titleEn:'',titleDe:'',titleFr:'',titleEs:'',titleIt:'',titleRu:'',titleTr:'',titleZh:'',titleJa:'',price:'',economyPrice:'',businessPrice:'',vipPrice:'',childPrice:'',economyChildPrice:'',businessChildPrice:'',vipChildPrice:'',infantPrice:'',economyInfantPrice:'',businessInfantPrice:'',vipInfantPrice:'',additionalPersonPrice:'',duration:'',category:'',city:'',description:'',descriptionEn:'',tripDescription:'',tripDescriptionEn:'',icon:'✈️',image:'',images:[],locationUrl:'',videoUrl:'', economyDesc:'', businessDesc:'', vipDesc:'', specialRequests:[], allowedAddons:[], availableDays:[1,2,3,4,5,6,7] });
+        setFormData({ titleAr:'',titleEn:'',titleDe:'',titleFr:'',titleEs:'',titleIt:'',titleRu:'',titleTr:'',titleZh:'',titleJa:'',price:'',economyPrice:'',businessPrice:'',vipPrice:'',childPrice:'',economyChildPrice:'',businessChildPrice:'',vipChildPrice:'',infantPrice:'',economyInfantPrice:'',businessInfantPrice:'',vipInfantPrice:'',additionalPersonPrice:'',duration:'',category:'',city:'',description:'',descriptionEn:'',tripDescription:'',tripDescriptionEn:'',icon:'✈️',image:'',images:[],locationUrl:'',videoUrl:'', economyDesc:'', businessDesc:'', vipDesc:'', specialRequests:[], allowedAddons:[], availableDays:[1,2,3,4,5,6,7], availableDates:[], stopSale:{on:false,from:'',to:''} });
         setUseTierPrices(false);
         await reloadCurrentCity();
         // The reload can still return the pre-save copy from the tagged cache, so
@@ -1234,6 +1249,10 @@ export default function AdminServices() {
           specialRequests: Array.isArray(formData.specialRequests) ? formData.specialRequests : [],
           allowedAddons: Array.isArray(formData.allowedAddons) ? formData.allowedAddons : [],
           availableDays: Array.isArray(formData.availableDays) ? formData.availableDays : [],
+          availableDates: Array.isArray(formData.availableDates) ? formData.availableDates : [],
+          stopSale: formData.stopSale && typeof formData.stopSale === 'object'
+            ? { on: formData.stopSale.on === true, from: formData.stopSale.from || '', to: formData.stopSale.to || '' }
+            : { on: false, from: '', to: '' },
           // Hotel Specific Payload attributes
           isHotel: targetPkgId === 'relaxation',
           hotelRating: formData.hotelRating || '5',
@@ -2633,6 +2652,97 @@ export default function AdminServices() {
                           </label>
                         );
                       })}
+                    </div>
+
+                    {/* Specific dates: a dated departure is a single sailing, so a
+                        list here means only those dates are bookable. */}
+                    <div style={{ marginTop: '0.9rem', paddingTop: '0.8rem', borderTop: '1px dashed var(--border-subtle)' }}>
+                      <h5 style={{ margin: '0 0 0.25rem 0', color: 'var(--text-primary)', fontSize: '0.9rem' }}>Specific dates (optional)</h5>
+                      <p style={{ margin: '0 0 0.6rem 0', fontSize: '0.76rem', color: 'var(--text-tertiary)' }}>
+                        Leave this empty to use the weekdays above. Add dates and only those dates can be booked, whatever weekdays are ticked.
+                      </p>
+                      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <input
+                          type="date"
+                          value={newDateDraft}
+                          onChange={(e) => setNewDateDraft(e.target.value)}
+                          style={{ padding: '0.5rem 0.7rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => {
+                            const value = String(newDateDraft || '').trim();
+                            if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+                            setFormData(prev => ({
+                              ...prev,
+                              availableDates: [...new Set([...(prev.availableDates || []), value])].sort()
+                            }));
+                            setNewDateDraft('');
+                          }}
+                          style={{ padding: '0.45rem 0.9rem' }}
+                        >
+                          Add date
+                        </button>
+                        {(formData.availableDates || []).length === 0 ? (
+                          <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>No specific dates: the weekdays above decide.</span>
+                        ) : null}
+                      </div>
+                      {(formData.availableDates || []).length > 0 ? (
+                        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.6rem' }}>
+                          {(formData.availableDates || []).map((date) => (
+                            <span key={date} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.25rem 0.6rem', borderRadius: '999px', background: 'rgba(212,175,55,0.12)', border: '1px solid rgba(212,175,55,0.35)', fontSize: '0.8rem' }}>
+                              {date}
+                              <button
+                                type="button"
+                                onClick={() => setFormData(prev => ({ ...prev, availableDates: (prev.availableDates || []).filter(d => d !== date) }))}
+                                style={{ background: 'none', border: 'none', color: 'var(--coral-500)', cursor: 'pointer', fontSize: '0.9rem', lineHeight: 1 }}
+                                aria-label={`Remove ${date}`}
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {/* Stop selling: takes the service off sale, now or for a window. */}
+                    <div style={{ marginTop: '0.9rem', paddingTop: '0.8rem', borderTop: '1px dashed var(--border-subtle)' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+                        <input
+                          type="checkbox"
+                          checked={formData.stopSale?.on === true}
+                          onChange={(e) => setFormData(prev => ({ ...prev, stopSale: { ...(prev.stopSale || {}), on: e.target.checked } }))}
+                          style={{ width: '15px', height: '15px', cursor: 'pointer' }}
+                        />
+                        <span style={{ fontWeight: 600 }}>Stop selling this service</span>
+                      </label>
+                      {formData.stopSale?.on === true ? (
+                        <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.5rem' }}>
+                          <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                            From
+                            <input
+                              type="date"
+                              value={formData.stopSale?.from || ''}
+                              onChange={(e) => setFormData(prev => ({ ...prev, stopSale: { ...(prev.stopSale || {}), from: e.target.value } }))}
+                              style={{ marginInlineStart: '0.4rem', padding: '0.4rem 0.6rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}
+                            />
+                          </label>
+                          <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                            To
+                            <input
+                              type="date"
+                              value={formData.stopSale?.to || ''}
+                              onChange={(e) => setFormData(prev => ({ ...prev, stopSale: { ...(prev.stopSale || {}), to: e.target.value } }))}
+                              style={{ marginInlineStart: '0.4rem', padding: '0.4rem 0.6rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}
+                            />
+                          </label>
+                          <span style={{ fontSize: '0.76rem', color: 'var(--text-tertiary)' }}>
+                            Leave both empty to stop selling from now on.
+                          </span>
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 </>

@@ -200,6 +200,46 @@ function CheckoutContent() {
   const tierDesc = searchParams.get('tierDesc') || searchParams.get('desc') || '';
   const itemCustomPolicy = searchParams.get('policy') || searchParams.get('cancellationPolicy') || '';
 
+  // The days this service may be booked on, as the operator set them on the
+  // service itself. An empty set means every day, which is the old behaviour.
+  const availability = {
+    days: (searchParams.get('availDays') || '')
+      .split(',')
+      .map((d) => Number(d))
+      .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6),
+    dates: (searchParams.get('availDates') || '').split(',').map((d) => d.trim()).filter(Boolean),
+    stopOn: searchParams.get('stopOn') === '1',
+    stopFrom: searchParams.get('stopFrom') || '',
+    stopTo: searchParams.get('stopTo') || '',
+  };
+  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  // Why this date cannot be booked, in the same words the server uses.
+  const closedReason = (value) => {
+    const text = String(value || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return '';
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    if (text < todayStr) return 'That date has already passed. Choose a coming date.';
+    if (availability.stopOn) {
+      const within =
+        (!availability.stopFrom && !availability.stopTo) ||
+        ((!availability.stopFrom || text >= availability.stopFrom) && (!availability.stopTo || text <= availability.stopTo));
+      if (within) return 'This service is not open for sale on that date.';
+    }
+    if (availability.dates.length > 0) {
+      return availability.dates.includes(text)
+        ? ''
+        : 'This service does not run on that date. Choose one of the listed dates.';
+    }
+    if (availability.days.length > 0) {
+      const weekday = new Date(`${text}T12:00:00Z`).getUTCDay();
+      return availability.days.includes(weekday)
+        ? ''
+        : 'This service does not run on that weekday. Choose another day.';
+    }
+    return '';
+  };
+
   // Hotel-specific parameters (separated from regular trip per-person pricing)
   const isHotelBooking = category === 'hotels' || type === 'hotel';
   const hotelOccupancy = (searchParams.get('occupancy') || 'double').toLowerCase();
@@ -693,6 +733,7 @@ function CheckoutContent() {
       errors.phone = locale === 'ar' ? 'رقم هاتف غير صالح' : 'Invalid phone number';
     }
     if (!bookingDate) errors.date = locale === 'ar' ? 'يرجى اختيار التاريخ' : 'Please select a date';
+    else if (!isHotelBooking && closedReason(bookingDate)) errors.date = closedReason(bookingDate);
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
       return;
@@ -3426,7 +3467,14 @@ function CheckoutContent() {
                   type={category === 'restaurants' ? 'datetime-local' : 'date'} 
                   value={bookingDate}
                   min={category === 'restaurants' ? new Date().toISOString().slice(0, 16) : new Date().toISOString().split('T')[0]}
-                  onChange={(e) => setBookingDate(e.target.value)}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    // A day the operator closed is refused here as well as on the
+                    // server, with the reason, instead of at the payment step.
+                    const why = isHotelBooking ? '' : closedReason(value);
+                    setBookingDate(why ? '' : value);
+                    setFormErrors((prev) => ({ ...prev, date: why || undefined }));
+                  }}
                   style={{
                     padding: '0.8rem 1rem',
                     borderRadius: 'var(--radius-md)',
@@ -3439,6 +3487,19 @@ function CheckoutContent() {
                   }}
                   required
                 />
+                {availability.days.length > 0 && availability.days.length < 7 && availability.dates.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                    This service runs on {availability.days.map((d) => dayNames[d]).join(', ')}.
+                  </p>
+                ) : null}
+                {availability.dates.length > 0 ? (
+                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                    This service runs only on {availability.dates.join(', ')}.
+                  </p>
+                ) : null}
+                {formErrors.date ? (
+                  <p style={{ margin: 0, fontSize: '0.85rem', color: '#b91c1c' }}>{formErrors.date}</p>
+                ) : null}
               </div>
 
               {/* Language Selection */}

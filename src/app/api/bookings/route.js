@@ -4,7 +4,7 @@ import { updateBookingCommissionPayout } from '@/lib/db.admin';
 import { getCookieFromRequest, verifyAgentToken, isAdminRequest } from '@/lib/auth';
 import { sendBookingEmailServer } from '@/lib/serverEmail';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
-import { computeBookingQuote, computeEgpSettlement, computeBookingTotals } from '@/lib/serverPricing';
+import { computeBookingQuote, computeEgpSettlement, computeBookingTotals, checkBookingDate } from '@/lib/serverPricing';
 import { getManagedRates } from '@/lib/serverRates';
 import { ratesOf } from '@/lib/rates';
 import { noStoreJson } from '@/lib/apiHeaders';
@@ -111,6 +111,18 @@ export async function POST(request) {
 
     if (!quote.ok) {
       return NextResponse.json({ error: quote.error || 'Unable to verify booking price.' }, { status: 400 });
+    }
+
+    // Only the days the operator chose for this service may be booked. This runs
+    // before anything is written, so a closed day cannot become a booking however
+    // the request was made.
+    const dateCheck = await checkBookingDate({
+      itemId: body.itemId || body.tripId,
+      itemType: body.itemType || body.type,
+      date: body.date || body.bookingDate,
+    });
+    if (!dateCheck.ok) {
+      return NextResponse.json({ error: dateCheck.reason, code: dateCheck.code }, { status: 400 });
     }
 
     // Canonical pre-discount amount in EUR — never the client-supplied value

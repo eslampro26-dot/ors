@@ -283,6 +283,13 @@ export default async function TripPage({ params, searchParams }) {
     allowedRequests: JSON.stringify(extras),
     // The paid extras the operator ticked for this service.
     allowedAddons: JSON.stringify(paidAddonIds),
+    // The days this service may be booked on, so the checkout can refuse a closed
+    // day before the customer reaches payment.
+    availDays: availableDays.join(','),
+    availDates: (Array.isArray(trip.availableDates) ? trip.availableDates : []).join(','),
+    stopOn: trip.stopSale?.on === true ? '1' : '0',
+    stopFrom: trip.stopSale?.from || '',
+    stopTo: trip.stopSale?.to || '',
     policy: trip.customCancellationPolicy || '',
   });
   const checkoutHref = `/checkout?${checkoutParams.toString()}`;
