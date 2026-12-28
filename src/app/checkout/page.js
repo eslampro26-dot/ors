@@ -462,6 +462,12 @@ function CheckoutContent() {
     .every(id => breakdown.extrasLines?.some(line => line.id === id));
   const originalTotal = quoteReady ? Number(currentQuote.originalAmount) : 0;
 
+  // Group pricing: the server quote carries the per-booking capacity, so the
+  // plus buttons stop at the same number the server enforces.
+  const groupMax = Number(currentQuote?.groupPricing?.maxPerBooking) || 0;
+  const groupPassengers = Number(currentQuote?.groupPricing?.passengers) || (travelers + children + infants);
+  const atCapacity = groupMax > 0 && groupPassengers >= groupMax;
+
   // Every money figure below comes from the server quote, which runs the same
   // functions the bookings route runs. The browser no longer recomputes the
   // discount or the hotel tax, so the total on screen is the total the server
@@ -3525,7 +3531,8 @@ function CheckoutContent() {
                     <span style={{ fontSize: '1.2rem', fontWeight: 'bold', width: '30px', textAlign: 'center', fontFamily: 'var(--font-en)' }}>{travelers}</span>
                     <button 
                       type="button" 
-                      onClick={() => setTravelers(prev => prev + 1)}
+                      onClick={() => setTravelers(prev => (groupMax > 0 && prev + children + infants >= groupMax ? prev : prev + 1))}
+                      disabled={atCapacity}
                       style={{
                         width: '40px', height: '40px',
                         borderRadius: '50%',
@@ -3550,7 +3557,7 @@ function CheckoutContent() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', justifyContent: 'flex-start', flexDirection: isAr ? 'row-reverse' : 'row' }}>
                   <button type="button" onClick={() => setChildren(prev => Math.max(0, prev - 1))} style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'var(--bg-tertiary)', border: '1px solid var(--border-medium)', fontSize: '1.2rem', fontWeight: 'bold', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>-</button>
                   <span style={{ fontSize: '1.2rem', fontWeight: 'bold', width: '30px', textAlign: 'center', fontFamily: 'var(--font-en)' }}>{children}</span>
-                  <button type="button" onClick={() => setChildren(prev => prev + 1)} style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'var(--bg-tertiary)', border: '1px solid var(--border-medium)', fontSize: '1.2rem', fontWeight: 'bold', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>+</button>
+                  <button type="button" onClick={() => setChildren(prev => (groupMax > 0 && travelers + prev + infants >= groupMax ? prev : prev + 1))} disabled={atCapacity} style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'var(--bg-tertiary)', border: '1px solid var(--border-medium)', fontSize: '1.2rem', fontWeight: 'bold', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: atCapacity ? 'not-allowed' : 'pointer', opacity: atCapacity ? 0.45 : 1 }}>+</button>
                 </div>
               </div>
 
@@ -3560,7 +3567,7 @@ function CheckoutContent() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', justifyContent: 'flex-start', flexDirection: isAr ? 'row-reverse' : 'row' }}>
                   <button type="button" onClick={() => setInfants(prev => Math.max(0, prev - 1))} style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'var(--bg-tertiary)', border: '1px solid var(--border-medium)', fontSize: '1.2rem', fontWeight: 'bold', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>-</button>
                   <span style={{ fontSize: '1.2rem', fontWeight: 'bold', width: '30px', textAlign: 'center', fontFamily: 'var(--font-en)' }}>{infants}</span>
-                  <button type="button" onClick={() => setInfants(prev => prev + 1)} style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'var(--bg-tertiary)', border: '1px solid var(--border-medium)', fontSize: '1.2rem', fontWeight: 'bold', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>+</button>
+                  <button type="button" onClick={() => setInfants(prev => (groupMax > 0 && travelers + children + prev >= groupMax ? prev : prev + 1))} disabled={atCapacity} style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'var(--bg-tertiary)', border: '1px solid var(--border-medium)', fontSize: '1.2rem', fontWeight: 'bold', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: atCapacity ? 'not-allowed' : 'pointer', opacity: atCapacity ? 0.45 : 1 }}>+</button>
                 </div>
               </div>
 

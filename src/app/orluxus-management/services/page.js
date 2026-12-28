@@ -155,6 +155,63 @@ function matrixFromRecord(rec) {
   };
 }
 
+// Group-based per-person pricing as the form holds it: one mode and one table
+// per age band, plus the capacity for a single booking.
+function emptyGroupBand(mode = 'fixed') {
+  return { mode, fixedPrice: '', table: [] };
+}
+
+function groupPricingFromRecord(rec) {
+  const g = rec && rec.groupPricing;
+  if (!g || g.enabled !== true) {
+    return {
+      enabled: false,
+      maxPerBooking: '',
+      bands: { adult: emptyGroupBand('group'), child: emptyGroupBand('fixed'), infant: emptyGroupBand('free') },
+    };
+  }
+  const band = (key, fallbackMode) => {
+    const b = g.bands?.[key] || {};
+    return {
+      mode: ['free', 'fixed', 'group'].includes(b.mode) ? b.mode : fallbackMode,
+      fixedPrice: b.fixedPrice === undefined || b.fixedPrice === null ? '' : String(b.fixedPrice),
+      table: Array.isArray(b.table)
+        ? b.table.map((row) => ({ size: String(row.size ?? ''), price: String(row.price ?? '') }))
+        : [],
+    };
+  };
+  return {
+    enabled: true,
+    maxPerBooking: g.maxPerBooking ? String(g.maxPerBooking) : '',
+    bands: {
+      adult: band('adult', 'group'),
+      child: band('child', 'fixed'),
+      infant: band('infant', 'free'),
+    },
+  };
+}
+
+function groupPricingPayload(group) {
+  if (!group || group.enabled !== true) return null;
+  const cleanBand = (b) => ({
+    mode: ['free', 'fixed', 'group'].includes(b?.mode) ? b.mode : 'fixed',
+    fixedPrice: b?.fixedPrice === '' || b?.fixedPrice === undefined || b?.fixedPrice === null ? 0 : (parseFloat(b.fixedPrice) || 0),
+    table: (Array.isArray(b?.table) ? b.table : [])
+      .map((row) => ({ size: parseInt(row.size, 10) || 0, price: parseFloat(row.price) }))
+      .filter((row) => row.size > 0 && Number.isFinite(row.price) && row.price >= 0)
+      .sort((a, b2) => a.size - b2.size),
+  });
+  return {
+    enabled: true,
+    maxPerBooking: parseInt(group.maxPerBooking, 10) || 0,
+    bands: {
+      adult: cleanBand(group.bands?.adult),
+      child: cleanBand(group.bands?.child),
+      infant: cleanBand(group.bands?.infant),
+    },
+  };
+}
+
 export default function AdminServices() {
   const { settings } = useSettings();
   const specialRequestsOptions = settings?.specialRequestsList?.length > 0 ? settings.specialRequestsList : PRESET_SPECIAL_REQUESTS;
@@ -228,6 +285,7 @@ export default function AdminServices() {
     commissionTier3: '20',
     commissionTier4: '25',
     commissionByTier: { economy: ['', '', '', ''], business: ['', '', '', ''], vip: ['', '', '', ''] },
+    groupPricing: groupPricingFromRecord(null),
     duration: '',
     category: '',
     city: '',
@@ -558,6 +616,44 @@ export default function AdminServices() {
     return { economy: clean(m.economy), business: clean(m.business), vip: clean(m.vip) };
   };
 
+  // Group-based per-person pricing: the switch, the capacity, and one table per
+  // age band.
+  const setGroupField = (patch) => {
+    setFormData((prev) => ({ ...prev, groupPricing: { ...(prev.groupPricing || groupPricingFromRecord(null)), ...patch } }));
+  };
+  const setGroupBand = (key, patch) => {
+    setFormData((prev) => {
+      const g = prev.groupPricing || groupPricingFromRecord(null);
+      return {
+        ...prev,
+        groupPricing: { ...g, bands: { ...g.bands, [key]: { ...g.bands[key], ...patch } } },
+      };
+    });
+  };
+  const setGroupRow = (key, index, field, value) => {
+    setFormData((prev) => {
+      const g = prev.groupPricing || groupPricingFromRecord(null);
+      const rows = [...(g.bands[key].table || [])];
+      rows[index] = { ...(rows[index] || { size: '', price: '' }), [field]: value };
+      return { ...prev, groupPricing: { ...g, bands: { ...g.bands, [key]: { ...g.bands[key], table: rows } } } };
+    });
+  };
+  const addGroupRow = (key) => {
+    setFormData((prev) => {
+      const g = prev.groupPricing || groupPricingFromRecord(null);
+      const rows = [...(g.bands[key].table || [])];
+      rows.push({ size: String(rows.length + 1), price: '' });
+      return { ...prev, groupPricing: { ...g, bands: { ...g.bands, [key]: { ...g.bands[key], table: rows } } } };
+    });
+  };
+  const removeGroupRow = (key, index) => {
+    setFormData((prev) => {
+      const g = prev.groupPricing || groupPricingFromRecord(null);
+      const rows = (g.bands[key].table || []).filter((_, i) => i !== index);
+      return { ...prev, groupPricing: { ...g, bands: { ...g.bands, [key]: { ...g.bands[key], table: rows } } } };
+    });
+  };
+
   // One translated field of one room category (nameRu, descriptionDe, ...).
   const setRoomField = (rIdx, field, value) => {
     setFormData(prev => {
@@ -647,6 +743,7 @@ export default function AdminServices() {
       commissionTier3: String(item.commissionTier3 ?? '20'),
       commissionTier4: String(item.commissionTier4 ?? '25'),
       commissionByTier: matrixFromRecord(item),
+      groupPricing: groupPricingFromRecord(item),
       hotelRating: String(item.hotelRating || '5'),
       hotelCity: item.hotelCity || 'hurghada',
       hotelAddress: item.hotelAddress || '',
@@ -730,6 +827,7 @@ export default function AdminServices() {
       commissionTier3: String(trip.commissionTier3 ?? '20'),
       commissionTier4: String(trip.commissionTier4 ?? '25'),
       commissionByTier: matrixFromRecord(trip),
+      groupPricing: groupPricingFromRecord(trip),
       duration: trip.duration || '',
       category: catId,
       city: cityId,
@@ -834,6 +932,7 @@ export default function AdminServices() {
         commissionTier3: parseFloat(formData.commissionTier3) || 0,
         commissionTier4: parseFloat(formData.commissionTier4) || 0,
         commissionByTier: useTierPrices ? commissionMatrixPayload(formData.commissionByTier) : null,
+        groupPricing: groupPricingPayload(formData.groupPricing),
         economyAdditionalPersonPrice: useTierPrices ? (parseFloat(economyAdditionalPersonPrice) || parseFloat(additionalPersonPrice) || 0) : (parseFloat(additionalPersonPrice) || 0),
         businessAdditionalPersonPrice: useTierPrices ? (parseFloat(businessAdditionalPersonPrice) || 0) : 0,
         vipAdditionalPersonPrice: useTierPrices ? (parseFloat(vipAdditionalPersonPrice) || 0) : 0,
@@ -1080,6 +1179,7 @@ export default function AdminServices() {
         commissionTier3: parseFloat(formData.commissionTier3) || 0,
         commissionTier4: parseFloat(formData.commissionTier4) || 0,
         commissionByTier: pkgHadTiers ? commissionMatrixPayload(formData.commissionByTier) : null,
+        groupPricing: groupPricingPayload(formData.groupPricing),
           economyAdditionalPersonPrice: pkgHadTiers ? (parseFloat(economyAdditionalPersonPrice) || parseFloat(additionalPersonPrice) || 0) : (parseFloat(additionalPersonPrice) || 0),
           businessAdditionalPersonPrice: pkgHadTiers ? (parseFloat(businessAdditionalPersonPrice) || 0) : 0,
           vipAdditionalPersonPrice: pkgHadTiers ? (parseFloat(vipAdditionalPersonPrice) || 0) : 0,
@@ -2613,6 +2713,115 @@ export default function AdminServices() {
                   ))}
                 </div>
               )}
+
+              {/* Group-based per-person pricing */}
+              <div style={{ padding: '1rem', background: 'rgba(168,85,247,0.06)', borderRadius: '10px', border: '1px solid rgba(168,85,247,0.3)', marginBottom: '0.8rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                  <input
+                    type="checkbox"
+                    checked={formData.groupPricing?.enabled === true}
+                    onChange={(e) => setGroupField({ enabled: e.target.checked })}
+                  />
+                  <h4 style={{ margin: 0, color: '#c084fc', fontSize: '0.95rem' }}>
+                    👥 Group-Based Per-Person Pricing
+                  </h4>
+                </div>
+                <p style={{ margin: '0.35rem 0 0.7rem 0', fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
+                  One price per person for the whole party, decided by how many people are in that age band. Each band is free, a fixed price, or its own size table. The per-person prices above stay as they are and are not used while this is on.
+                </p>
+
+                {formData.groupPricing?.enabled && (
+                  <>
+                    <div className={styles.formGroup} style={{ maxWidth: '260px', marginBottom: '0.8rem' }}>
+                      <label style={{ fontSize: '0.82rem' }}>Maximum capacity per booking</label>
+                      <input
+                        type="number"
+                        min="0"
+                        className={styles.input}
+                        value={formData.groupPricing?.maxPerBooking ?? ''}
+                        onChange={(e) => setGroupField({ maxPerBooking: e.target.value })}
+                        placeholder="e.g. 10"
+                      />
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
+                        0 = no limit. Adults + children + infants count together.
+                      </span>
+                    </div>
+
+                    {[
+                      { key: 'adult', label: 'Adults' },
+                      { key: 'child', label: 'Children' },
+                      { key: 'infant', label: 'Infants' },
+                    ].map(({ key, label }) => {
+                      const band = formData.groupPricing?.bands?.[key] || emptyGroupBand();
+                      return (
+                        <div key={key} style={{ border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '0.7rem', marginBottom: '0.6rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                            <strong style={{ fontSize: '0.85rem', minWidth: '70px' }}>{label}</strong>
+                            <select
+                              className={styles.input}
+                              style={{ maxWidth: '190px' }}
+                              value={band.mode}
+                              onChange={(e) => setGroupBand(key, { mode: e.target.value })}
+                            >
+                              <option value="free">Free</option>
+                              <option value="fixed">Fixed price per person</option>
+                              <option value="group">Price by group size</option>
+                            </select>
+                            {band.mode === 'fixed' && (
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.5"
+                                className={styles.input}
+                                style={{ maxWidth: '140px' }}
+                                value={band.fixedPrice ?? ''}
+                                onChange={(e) => setGroupBand(key, { fixedPrice: e.target.value })}
+                                placeholder="price per person"
+                              />
+                            )}
+                          </div>
+
+                          {band.mode === 'group' && (
+                            <div style={{ marginTop: '0.6rem' }}>
+                              {(band.table || []).map((row, idx) => (
+                                <div key={idx} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '0.35rem' }}>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    className={styles.input}
+                                    style={{ maxWidth: '100px' }}
+                                    value={row.size ?? ''}
+                                    onChange={(e) => setGroupRow(key, idx, 'size', e.target.value)}
+                                    placeholder="people"
+                                  />
+                                  <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>people →</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="0.5"
+                                    className={styles.input}
+                                    style={{ maxWidth: '120px' }}
+                                    value={row.price ?? ''}
+                                    onChange={(e) => setGroupRow(key, idx, 'price', e.target.value)}
+                                    placeholder="per person"
+                                  />
+                                  <button type="button" className="btn btn-secondary" style={{ padding: '0.3rem 0.6rem' }} onClick={() => removeGroupRow(key, idx)}>✕</button>
+                                </div>
+                              ))}
+                              <button type="button" className="btn btn-secondary" style={{ padding: '0.35rem 0.8rem', marginTop: '0.2rem' }} onClick={() => addGroupRow(key)}>
+                                ➕ Add a size row
+                              </button>
+                              <span style={{ marginLeft: '0.6rem', fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
+                                A party between two rows pays the lower row; above the table pays the last row.
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </>
+                )}
+              </div>
 
               {modalType === 'package' ? (
                 <>
