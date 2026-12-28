@@ -308,6 +308,12 @@ export async function POST(request) {
     if (!result) {
       return NextResponse.json({ error: 'Failed to add booking' }, { status: 500 });
     }
+    // A request waits for the admin; tell him it arrived. A mail failure never
+    // fails the booking.
+    if (onRequest) {
+      const { sendBookingRequestNotice } = await import('@/lib/serverEmail');
+      sendBookingRequestNotice({ ...clean, id: result.id || clean.id }).catch(() => {});
+    }
     revalidateTag(ADMIN_TAGS.bookings);
     return NextResponse.json(result, { status: 201 });
   } catch (e) {

@@ -179,6 +179,25 @@ export async function POST(request) {
     return NextResponse.json({ success: true, refundStatus: 'refunded-manual' });
   }
 
+  // ── Ask the customer for a change, keeping the request open ───────────────
+  if (action === 'ask-change') {
+    if (normalizeBookingStatus(booking.status) !== BOOKING_STATUS.REQUESTED) {
+      return NextResponse.json({ success: false, error: 'Only a request can be sent back for a change' }, { status: 409 });
+    }
+    const entry = statusLogEntry({
+      from: BOOKING_STATUS.REQUESTED,
+      to: BOOKING_STATUS.REQUESTED,
+      by: approvedBy,
+      at: now,
+      note: note || 'Change requested from the customer',
+    });
+    entry.kind = 'change-request';
+    await ref.set({ statusLog: [...log, entry], changeRequestedAt: now, changeNote: note }, { merge: true });
+    const { sendRequestAnswerNotice } = await import('@/lib/serverEmail');
+    sendRequestAnswerNotice({ ...booking, changeNote: note }, 'change').catch(() => {});
+    return NextResponse.json({ success: true });
+  }
+
   // ── Status moves ─────────────────────────────────────────────────────────
   const target = ACTION_TARGET[action];
   if (!target) {
@@ -221,6 +240,12 @@ export async function POST(request) {
         ? 'xPay payment without a stored payment reference'
         : `Nothing captured by a gateway (${paymentType || 'unknown'})`;
     }
+  }
+
+  // Tell the customer the answer, once. Never blocks the status change.
+  if (target === BOOKING_STATUS.CONFIRMED || target === BOOKING_STATUS.DECLINED) {
+    const { sendRequestAnswerNotice } = await import('@/lib/serverEmail');
+    sendRequestAnswerNotice(booking, target).catch(() => {});
   }
 
   const entry = statusLogEntry({ from, to: target, by: approvedBy, at: now, note });

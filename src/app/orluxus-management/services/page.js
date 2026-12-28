@@ -2748,18 +2748,14 @@ export default function AdminServices() {
                     <label style={{ fontSize: '0.82rem' }}>When the customer pays</label>
                     <select
                       className={styles.input}
-                      value={formData.collectPayment || 'before'}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, collectPayment: e.target.value }))}
-                      disabled={(formData.confirmationType || 'instant') !== 'on-request'}
+                      value="before"
+                      disabled
                     >
                       <option value="before">Before the answer (pay then wait)</option>
-                      <option value="after">After you accept (request first, then pay)</option>
                     </select>
-                    {(formData.confirmationType || 'instant') !== 'on-request' && (
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
-                        Only used when the booking is on request.
-                      </span>
-                    )}
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
+                      Paying after you accept is not switched on yet: it needs its own payment step, and until that exists a request takes the payment up front like today.
+                    </span>
                   </div>
                 </div>
               </div>

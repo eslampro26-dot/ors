@@ -4045,12 +4045,22 @@ function CheckoutContent() {
               )}
 
               {/* Pay Button */}
+              {currentQuote?.confirmationType === 'on-request' && (
+                <div style={{
+                  marginTop: '1rem', padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)',
+                  background: 'rgba(56,189,248,0.10)', border: '1px solid rgba(56,189,248,0.35)',
+                  color: 'var(--text-primary)', fontSize: '0.88rem', lineHeight: 1.6
+                }}>
+                  <strong style={{ display: 'block', marginBottom: '0.25rem' }}>This is a request, not a confirmed booking</strong>
+                  We check availability and come back to you by email. Nothing is confirmed until you hear from us.
+                </div>
+              )}
               <button 
                 type="submit" 
                 className="btn btn-primary"
                 style={{ width: '100%', padding: '1.1rem', marginTop: '1rem', display: 'flex', justifyContent: 'center', gap: '0.5rem', fontSize: '1.05rem', cursor: 'pointer', border: 'none' }}
               >
-                {translate('submitBtn')}
+                {currentQuote?.confirmationType === 'on-request' ? 'Send request' : translate('submitBtn')}
               </button>
 
             </form>

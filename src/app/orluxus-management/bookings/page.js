@@ -174,6 +174,28 @@ export default function AdminBookings() {
     }
   };
 
+  // Ask the customer for one change, keeping the request open.
+  const askForChange = async (id) => {
+    const note = window.prompt('What should the customer change? This goes into the email to them.');
+    if (!note) return;
+    try {
+      const res = await fetch('/api/admin/booking-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, action: 'ask-change', note }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success === false) {
+        alert(data.error || 'Could not send the message.');
+        return;
+      }
+      alert('Sent to the customer. The request stays open.');
+      await loadData();
+    } catch (e) {
+      alert(e?.message || 'Could not send the message.');
+    }
+  };
+
   // The refund he approves: this is the only path that calls the gateway.
   const approveRefund = async (booking) => {
     const amount = Number(booking.refundAmountEgp || booking.final_egp_amount || 0);
@@ -782,10 +804,11 @@ export default function AdminBookings() {
     const matchesCity = cityFilter === 'All Cities' || b.city === cityFilter;
 
     // Support both Arabic (DB stored) and English status values in filter
-    const matchesStatus = statusFilter === 'All Statuses' || 
-      b.status === statusFilter || 
-      b.status === toArStatus(statusFilter) ||
-      toEnStatus(b.status) === statusFilter;
+    const matchesStatus = statusFilter === 'All Statuses'
+      || (statusFilter === 'On request' && normalizeBookingStatus(b.status) === 'requested')
+      || b.status === statusFilter
+      || b.status === toArStatus(statusFilter)
+      || toEnStatus(b.status) === statusFilter;
 
     let matchesAgent = true;
     if (agentFilter !== 'All Agents') {
@@ -889,6 +912,7 @@ export default function AdminBookings() {
             <option value="Awaiting Bank Confirmation">⏳ Awaiting Bank Confirmation</option>
             <option value="Confirmed">Confirmed</option>
             <option value="Pending">Pending</option>
+            <option value="On request">⏳ On request (waiting for you)</option>
             <option value="Completed">Completed</option>
             <option value="Cancelled">Cancelled</option>
             <option value="Rejected">Rejected</option>
@@ -954,8 +978,14 @@ export default function AdminBookings() {
                       <span>{b.customer || b.customerName}</span>
                       <span style={{ color: 'var(--text-secondary)' }}>{b.service}</span>
                       <span style={{ color: 'var(--text-secondary)' }}>{b.date}</span>
+                      {Array.isArray(b.statusLog) && b.statusLog.length > 0 && (
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', maxWidth: '280px' }}>
+                          {b.statusLog.length} change(s) · last: {b.statusLog[b.statusLog.length - 1].note || b.statusLog[b.statusLog.length - 1].to}
+                        </span>
+                      )}
                       <span style={{ marginLeft: 'auto', display: 'flex', gap: '0.4rem' }}>
                         <button className="btn btn-primary btn-sm" onClick={() => answerRequest(b.id, 'accept')} style={{ padding: '4px 12px' }}>✓ Accept</button>
+                        <button className="btn btn-secondary btn-sm" onClick={() => askForChange(b.id)} style={{ padding: '4px 12px' }}>✎ Ask for a change</button>
                         <button className="btn btn-secondary btn-sm" onClick={() => answerRequest(b.id, 'decline')} style={{ padding: '4px 12px', borderColor: 'rgba(239,68,68,0.5)', color: '#f87171' }}>✕ Refuse</button>
                       </span>
                     </div>
@@ -989,7 +1019,7 @@ export default function AdminBookings() {
                         )}
                         {state === 'manual-required' && (
                           <>
-                            <span style={{ color: 'var(--text-secondary)' }}>Nothing captured by a gateway — refund it yourself</span>
+                            <span style={{ color: 'var(--text-secondary)' }}>Cash / bank transfer / PayPal / Dafah: nothing captured by a gateway. Send it back yourself, then mark it here — no gateway call is made for these.</span>
                             <button className="btn btn-secondary btn-sm" onClick={() => markManualRefund(b)} style={{ marginLeft: 'auto', padding: '4px 12px' }}>
                               Mark refunded
                             </button>

@@ -443,7 +443,14 @@ export default async function TripPage({ params, searchParams }) {
                     {money(price)}
                   </p>
                 ) : null}
-                <Link href={checkoutHref} className="btn btn-primary" style={{ display: 'block', textAlign: 'center' }}>{t('bookThisTrip')}</Link>
+                <Link href={checkoutHref} className="btn btn-primary" style={{ display: 'block', textAlign: 'center' }}>
+                  {trip.confirmationType === 'on-request' ? 'Request to book' : t('bookThisTrip')}
+                </Link>
+                {trip.confirmationType === 'on-request' && (
+                  <p style={{ margin: '0.5rem 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
+                    Not confirmed yet: we check availability and come back to you.
+                  </p>
+                )}
                 <ul style={{ listStyle: 'none', margin: '0.9rem 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
                   {duration && <li>{t('duration')}: {duration}</li>}
                   {availabilityText && <li>{t('availability')}: {availabilityText}</li>}

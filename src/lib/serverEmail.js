@@ -213,6 +213,120 @@ export function buildBookingInvoiceHTML(data) {
 }
 
 /**
+ * One small transactional notice, sent with the same account the booking mail
+ * uses. Used for the on-request flow: the admin hears that a request arrived,
+ * the customer hears the answer. A failure is logged and never blocks the
+ * booking.
+ */
+export async function sendSimpleMail({ to, subject, html }) {
+  const address = String(to || '').trim();
+  if (!address) return { success: false, error: 'No recipient' };
+  try {
+    const settings = await getSettings().catch(() => ({}));
+    let storedSmtp = null;
+    try {
+      const { getAdminDb } = await import('@/lib/firebaseAdmin');
+      storedSmtp = await loadStoredSmtp(getAdminDb());
+    } catch (e) {
+      console.warn('[serverEmail] serverConfig/smtp unreadable:', e?.message);
+    }
+    const smtp = resolveSmtp({ stored: storedSmtp, env: process.env, settings: settings || {} });
+    if (!smtp || !smtp.user || !smtp.pass) {
+      return { success: false, error: 'SMTP credentials missing' };
+    }
+    const transporter = nodemailer.createTransport({
+      host: smtp.host,
+      port: smtp.port,
+      secure: smtp.secure === true,
+      auth: { user: smtp.user, pass: smtp.pass },
+      tls: { rejectUnauthorized: false },
+    });
+    const info = await transporter.sendMail({
+      from: `"${smtp.fromName || 'ORLUXUS'}" <${smtp.user}>`,
+      to: address,
+      replyTo: settings?.companyEmail || COMPANY_EMAIL_DEFAULT,
+      subject,
+      html,
+    });
+    return { success: true, messageId: info.messageId };
+  } catch (e) {
+    console.error('[serverEmail] notice failed:', e?.message);
+    return { success: false, error: e?.message };
+  }
+}
+
+function noticeShell(title, bodyHtml) {
+  return `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#0d1117;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#e6edf3">
+  <div style="max-width:600px;margin:0 auto;background:#161b22;border:1px solid #30363d;border-radius:12px;overflow:hidden">
+    <div style="padding:22px 24px;border-bottom:2px solid #d4af37">
+      <div style="color:#d4af37;font-size:20px;letter-spacing:2px;font-weight:bold">ORLUXUS</div>
+    </div>
+    <div style="padding:24px">
+      <h2 style="margin:0 0 14px;font-size:18px;color:#f0f6fc">${title}</h2>
+      ${bodyHtml}
+    </div>
+    <div style="padding:16px 24px;border-top:1px solid #21262d;color:#8b949e;font-size:12px">
+      ORLUXUS Marketing and Branding Tourism LLC
+    </div>
+  </div></body></html>`;
+}
+
+/** Tell the admin a request is waiting for an answer. */
+export async function sendBookingRequestNotice(booking) {
+  try {
+    const settings = await getSettings().catch(() => ({}));
+    const to = settings?.companyEmail || COMPANY_EMAIL_DEFAULT;
+    const ref = String(booking?.txId || booking?.id || '').toUpperCase();
+    const rows = [
+      ['Booking', ref],
+      ['Customer', booking?.customer || booking?.customerName || ''],
+      ['Service', booking?.service || booking?.serviceName || ''],
+      ['Date', booking?.date || ''],
+      ['Travellers', booking?.travelers || ''],
+      ['Total', booking?.finalAmount ? `${booking.finalAmount} EUR` : ''],
+      ['Payment', booking?.paymentType || ''],
+    ].filter(([, v]) => v !== '' && v !== undefined && v !== null);
+    const html = noticeShell(
+      'A new request is waiting for your answer',
+      `<p style="margin:0 0 12px;color:#8b949e;line-height:1.6">This service takes bookings on request. Confirm the availability in the admin panel; nothing is confirmed to the customer yet.</p>
+       <table style="width:100%;border-collapse:collapse">${rows
+         .map(([k, v]) => `<tr><td style="padding:6px 0;color:#8b949e">${k}</td><td style="padding:6px 0;text-align:right;font-weight:600">${String(v)}</td></tr>`)
+         .join('')}</table>`
+    );
+    return await sendSimpleMail({ to, subject: `[ORLUXUS] Request to confirm — ${booking?.service || 'Booking'} (${ref})`, html });
+  } catch (e) {
+    console.error('[serverEmail] request notice failed:', e?.message);
+    return { success: false, error: e?.message };
+  }
+}
+
+/** Tell the customer what the answer was. */
+export async function sendRequestAnswerNotice(booking, outcome) {
+  try {
+    const to = booking?.email || booking?.customerEmail;
+    if (!to) return { success: false, error: 'No customer email' };
+    const ref = String(booking?.txId || booking?.id || '').toUpperCase();
+    const accepted = outcome === 'confirmed';
+    const change = outcome === 'change';
+    const title = accepted
+      ? 'Your booking is confirmed'
+      : change
+        ? 'One detail to change before we confirm'
+        : 'We could not confirm availability';
+    const body = accepted
+      ? `<p style="margin:0 0 12px;color:#8b949e;line-height:1.6">Availability is confirmed for <strong style="color:#f0f6fc">${booking?.service || 'your booking'}</strong> on ${booking?.date || 'the requested date'}.</p>`
+      : change
+        ? `<p style="margin:0 0 12px;color:#8b949e;line-height:1.6">We are holding your request for <strong style="color:#f0f6fc">${booking?.service || 'your booking'}</strong> on ${booking?.date || 'the requested date'}, and we need one change before we can confirm it.</p><p style="margin:0 0 12px;color:#8b949e;line-height:1.6">${String(booking?.changeNote || '')}</p>`
+        : `<p style="margin:0 0 12px;color:#8b949e;line-height:1.6">We could not confirm availability for <strong style="color:#f0f6fc">${booking?.service || 'your booking'}</strong> on ${booking?.date || 'the requested date'}. If any payment was taken it is being returned to you.</p>`;
+    const html = noticeShell(title, `${body}<p style="margin:0;color:#8b949e">Booking reference <strong style="color:#d4af37">${ref}</strong></p>`);
+    return await sendSimpleMail({ to, subject: `[ORLUXUS] ${title} — ${ref}`, html });
+  } catch (e) {
+    console.error('[serverEmail] answer notice failed:', e?.message);
+    return { success: false, error: e?.message };
+  }
+}
+
+/**
  * Dispatch booking confirmation email to Guest and Company
  */
 export async function sendBookingEmailServer(bookingData) {
