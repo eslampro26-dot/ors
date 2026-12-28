@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import Navbar from '@/components/navigation/Navbar';
 import { getBoats } from '@/lib/db.admin';
 import { boatSectionLabel, publicBoat, boatPath, isBoatKind } from '@/lib/boatPublic';
+import { boatCitySlugs } from '@/lib/boatCities';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,9 +14,13 @@ export async function generateMetadata({ params }) {
   return { title: `${boatSectionLabel(kind)} | ORLUXUS` };
 }
 
-export default async function BoatSectionPage({ params }) {
+export default async function BoatSectionPage({ params, searchParams }) {
   const { kind } = await params;
   if (!isBoatKind(kind)) notFound();
+
+  const query = (await searchParams) || {};
+  const citySlug = String(query.city || '').trim().toLowerCase();
+  const cityName = citySlug ? citySlug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : '';
 
   let boats = [];
   try {
@@ -25,6 +30,9 @@ export default async function BoatSectionPage({ params }) {
   }
   const list = (boats || [])
     .filter((b) => b.active !== false && String(b.kind) === kind)
+    // A city link keeps the visitor in that city here too, so the section never
+    // drops the context the menu gave it.
+    .filter((b) => (citySlug ? boatCitySlugs(b).includes(citySlug) : true))
     .map(publicBoat)
     .sort((a, b) => a.nameEn.localeCompare(b.nameEn));
 
@@ -32,14 +40,20 @@ export default async function BoatSectionPage({ params }) {
     <>
       <Navbar />
       <main style={{ maxWidth: '1100px', margin: '0 auto', padding: '7.5rem 1.25rem 4rem' }}>
-        <Link href="/boats" style={{ color: '#1d4ed8', fontSize: '0.9rem' }}>All boats</Link>
-        <h1 style={{ fontSize: '2rem', fontWeight: 800, margin: '0.4rem 0' }}>{boatSectionLabel(kind)}</h1>
+        <Link href={citySlug ? `/boats?city=${encodeURIComponent(citySlug)}` : '/boats'} style={{ color: '#1d4ed8', fontSize: '0.9rem' }}>
+          {citySlug ? `Boats from ${cityName}` : 'All boats'}
+        </Link>
+        <h1 style={{ fontSize: '2rem', fontWeight: 800, margin: '0.4rem 0' }}>
+          {cityName ? `${boatSectionLabel(kind)} from ${cityName}` : boatSectionLabel(kind)}
+        </h1>
         <p style={{ color: 'var(--text-secondary)', marginTop: 0 }}>
           {kind === 'liveaboard' ? 'The diving fleet, sold by the trip or on its own.' : 'Nile cruise ships, sold by the trip or on its own.'}
         </p>
 
         {list.length === 0 ? (
-          <p style={{ marginTop: '2rem' }}>No boats in this section yet.</p>
+          <p style={{ marginTop: '2rem' }}>
+            {cityName ? `No ${boatSectionLabel(kind).toLowerCase()} boats from ${cityName} yet.` : 'No boats in this section yet.'}
+          </p>
         ) : (
           <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', marginTop: '1.5rem' }}>
             {list.map((boat) => (

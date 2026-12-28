@@ -86,14 +86,22 @@ export default function Navbar() {
 
   // Cities that have at least one boat, read from the boat records (ports and
   // route departure ports). A city with no boat gets no Boats branch.
-  const [boatCities, setBoatCities] = useState([]);
+  //
+  // The cities that will carry a fleet are known before the first boat is entered,
+  // so those get the branch from the start; anything else appears by itself the
+  // moment a boat record names it.
+  const DEFAULT_BOAT_CITIES = ['hurghada', 'sharm-el-sheikh', 'marsa-alam', 'luxor', 'aswan', 'cairo'];
+  const [boatCities, setBoatCities] = useState(DEFAULT_BOAT_CITIES);
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const res = await fetch('/api/boats/cities', { cache: 'no-store' });
         const data = await res.json().catch(() => ({}));
-        if (!cancelled && data?.success) setBoatCities(Array.isArray(data.cities) ? data.cities : []);
+        if (!cancelled && data?.success) {
+          const fromData = Array.isArray(data.cities) ? data.cities : [];
+          setBoatCities([...new Set([...DEFAULT_BOAT_CITIES, ...fromData])]);
+        }
       } catch {
         /* the menu works without it */
       }
