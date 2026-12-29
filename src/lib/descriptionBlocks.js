@@ -59,7 +59,8 @@ function repairFlattenedLists(text) {
     if (!trimmed || breaks < 2) { out.push(line); continue; }
     const parts = trimmed.split(FLATTENED_ITEM).map((part) => part.trim()).filter(Boolean);
     if (parts.length < 3) { out.push(line); continue; }
-    for (const part of parts) out.push(`- ${part.replace(/[.\u2026]$/, '')}`);
+    // A part the translator already marked with its own dash keeps one marker.
+    for (const part of parts) out.push(`- ${part.replace(/^[-\u2013\u2014\u2022*]\s+/, '').replace(/[.\u2026]$/, '')}`);
   }
   const repaired = [];
   for (let i = 0; i < out.length; i += 1) {
