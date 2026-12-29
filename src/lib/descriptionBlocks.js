@@ -42,6 +42,45 @@ const RULE_LINE = /^\s*[-_–—]{3,}\s*$/;
 
 const clean = (value) => String(value == null ? '' : value).replace(/\r\n?/g, '\n');
 
+// A description translated from a formatted one used to be flattened before it
+// was translated: the list items came back joined by ".- " ("Hoteltransfers.-
+// Stadtrundfahrt.- ..."), and the label that introduced the next section was
+// glued to the end of the paragraph above it ("... Getränke. Was nicht
+// enthalten ist"). The words are the translator's; only where the breaks fall is
+// restored here, so an already-stored translation reads as the list it was.
+const FLATTENED_ITEM = /\.\s*[-–—]\s+/g;
+
+function repairFlattenedLists(text) {
+  const lines = String(text).split('\n');
+  const out = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const breaks = (trimmed.match(FLATTENED_ITEM) || []).length;
+    if (!trimmed || breaks < 2) { out.push(line); continue; }
+    const parts = trimmed.split(FLATTENED_ITEM).map((part) => part.trim()).filter(Boolean);
+    if (parts.length < 3) { out.push(line); continue; }
+    for (const part of parts) out.push(`- ${part.replace(/[.\u2026]$/, '')}`);
+  }
+  const repaired = [];
+  for (let i = 0; i < out.length; i += 1) {
+    const line = out[i];
+    const next = out[i + 1];
+    const isItem = BULLET.test(line);
+    const nextIsItem = Boolean(next) && BULLET.test(next);
+    const match = isItem && !nextIsItem ? line.match(/\.\s+([^.!?\u2026]{3,60})$/) : null;
+    if (match && !/[.!?\u2026]$/.test(match[1].trim())) {
+      repaired.push(line.slice(0, match.index + 1).trim());
+      // The label belongs to the section after the list, not to the list: a
+      // blank line keeps it out of the items above it.
+      repaired.push('');
+      repaired.push(match[1].trim());
+      continue;
+    }
+    repaired.push(line);
+  }
+  return repaired.join('\n');
+}
+
 function blocksFromLines(text) {
   const blocks = [];
   let current = [];
@@ -124,7 +163,7 @@ export function splitProseParagraphs(body, maxChars = 380) {
  */
 export function descriptionBlocks(raw, options = {}) {
   const { prose = false, splitParagraphs = true } = options;
-  const text = clean(raw).trim();
+  const text = repairFlattenedLists(clean(raw).trim());
   if (!text) return [];
   let blocks;
   // On the prose page the day markers are the strongest structure in the text,
