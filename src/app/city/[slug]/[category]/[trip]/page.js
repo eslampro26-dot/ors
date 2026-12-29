@@ -189,7 +189,10 @@ export default async function TripPage({ params, searchParams }) {
         { key: 'infant', label: detailLabel(locale, 'groupBandInfants') },
       ].map(({ key, label }) => {
         const band = groupConfig.bands[key];
-        if (!band || band.mode === 'free') return { key, label, value: detailLabel(locale, 'groupFree') };
+        // A band the operator left at zero is free, not a price of zero.
+        if (!band || band.mode === 'free' || (band.mode === 'fixed' && !(band.fixedPrice > 0))) {
+          return { key, label, value: detailLabel(locale, 'groupFree') };
+        }
         if (band.mode === 'group' && band.table.length) {
           return {
             key,
