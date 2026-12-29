@@ -149,6 +149,13 @@ const INLINE_LABEL = /(^|[.!?…]\s+)([^.!?…:\n]{2,72}:)\s*(?=\n|[-•*]\s|\d+
 // A line of only dashes or underscores is a divider the admin typed, not words.
 const RULE_LINE = /^\s*[-_–—]{3,}\s*$/;
 
+// The panel's own title line. The English record keeps it as a real heading in
+// the editor ("Standard Class, Program Description"), and the stored
+// translation of that value comes back as plain text whose first line is the
+// same title. It is a name, not a sentence: short, and closed with no full stop.
+const TITLE_LINE = /^[^.!?…]{2,90}$/;
+const TITLE_MAX_WORDS = 10;
+
 const clean = (value) => String(value == null ? '' : value).replace(/\r\n?/g, '\n');
 
 function blocksFromLines(text) {
@@ -231,6 +238,24 @@ export function splitProseParagraphs(body, maxChars = 380) {
  * bodies become several paragraphs and a short line ending in a colon becomes a
  * heading. Without it the blocks are exactly what they always were.
  */
+// The first block of a description is the panel's title when it is a single
+// short line carrying no sentence punctuation of its own. The English records
+// hold that line as a heading in the editor, so a translation that arrives as
+// plain text has to give its first line the same treatment; otherwise the panel
+// opens with a grey paragraph where the English opens with a heading.
+function promoteTitle(blocks) {
+  if (blocks.length < 2) return blocks;
+  const first = blocks[0];
+  if (!first || first.heading) return blocks;
+  if ((first.list || []).length) return blocks;
+  const paragraphs = first.paragraphs || [];
+  if (paragraphs.length !== 1) return blocks;
+  const line = paragraphs[0].trim();
+  if (!TITLE_LINE.test(line)) return blocks;
+  if (line.split(/\s+/).filter(Boolean).length > TITLE_MAX_WORDS) return blocks;
+  return [{ heading: line, body: '', paragraphs: [], list: [] }, ...blocks.slice(1)];
+}
+
 export function descriptionBlocks(raw, options = {}) {
   const { prose = false, splitParagraphs = true } = options;
   const text = repairFlattenedLists(clean(raw).trim());
@@ -377,5 +402,5 @@ export function descriptionBlocks(raw, options = {}) {
     }
     merged.push(block);
   }
-  return merged;
+  return promoteTitle(merged);
 }
