@@ -59,15 +59,30 @@ function cleanBand(band) {
  * The stored group-pricing configuration, normalised, or null when the record
  * does not use it. Callers must treat null as "use the existing pricing".
  */
-export function normalizeGroupPricing(record) {
+export function normalizeGroupPricing(record, category = '') {
   const raw = record?.groupPricing;
   if (!raw || typeof raw !== 'object') return null;
   if (raw.enabled !== true) return null;
+
+  // A service sold in the three categories can carry its own table per category.
+  // The category the customer booked wins when it has a table; otherwise the one
+  // table above prices the party, which is exactly the behaviour before
+  // per-category tables existed. A service without the three categories never
+  // reads them.
+  const key = String(category || '').trim().toLowerCase();
+  const perCategory = record?.enableTiers === true && raw.categories && typeof raw.categories === 'object'
+    ? raw.categories[key]
+    : null;
+  const source = perCategory && typeof perCategory === 'object' && perCategory.enabled !== false && perCategory.bands
+    ? perCategory
+    : raw;
+
   const bands = {};
-  for (const key of GROUP_BANDS) bands[key] = cleanBand(raw.bands?.[key]);
-  const max = toCount(raw.maxPerBooking);
+  for (const bandKey of GROUP_BANDS) bands[bandKey] = cleanBand(source.bands?.[bandKey]);
+  const max = toCount(source.maxPerBooking ?? raw.maxPerBooking);
   return {
     enabled: true,
+    perCategory: source !== raw,
     maxPerBooking: max || 0, // 0 = no limit
     bands,
   };
@@ -108,8 +123,8 @@ export function groupRateFor(band, count) {
  * @returns {null|{bands:Array<{key:string,count:number,mode:string,rate:number,total:number}>,
  *   passengers:number,total:number,maxPerBooking:number,overCapacity:boolean,capacityLeft:number|null}}
  */
-export function quoteGroup({ record, adults = 0, children = 0, infants = 0 } = {}) {
-  const config = normalizeGroupPricing(record);
+export function quoteGroup({ record, adults = 0, children = 0, infants = 0, category = '' } = {}) {
+  const config = normalizeGroupPricing(record, category);
   if (!config) return null;
 
   const counts = { adult: toCount(adults), child: toCount(children), infant: toCount(infants) };
@@ -145,8 +160,8 @@ export function quoteGroup({ record, adults = 0, children = 0, infants = 0 } = {
  *
  * @returns {{ok:boolean, code?:string, error?:string}}
  */
-export function validateGroupQuote({ record, adults = 0, children = 0, infants = 0 } = {}) {
-  const quote = quoteGroup({ record, adults, children, infants });
+export function validateGroupQuote({ record, adults = 0, children = 0, infants = 0, category = '' } = {}) {
+  const quote = quoteGroup({ record, adults, children, infants, category });
   if (!quote) return { ok: true }; // service does not use group pricing
   if (quote.passengers < 1) {
     return { ok: false, code: 'no-passengers', error: 'At least one traveller is required' };
@@ -166,8 +181,8 @@ export function validateGroupQuote({ record, adults = 0, children = 0, infants =
  * table can reach, so a card never advertises a price the checkout will not
  * charge. Null when the record does not use group pricing.
  */
-export function lowestGroupRate(record) {
-  const config = normalizeGroupPricing(record);
+export function lowestGroupRate(record, category = '') {
+  const config = normalizeGroupPricing(record, category);
   if (!config) return null;
   let lowest = null;
   for (const key of GROUP_BANDS) {

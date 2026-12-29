@@ -9,6 +9,7 @@ import RichText from '@/components/RichText';
 import { cleanTitle, tripTierExcerpt, plainText } from '@/lib/text';
 import { fromPriceOf, unitPriceFor } from '@/lib/pricing';
 import { storedPriceLadder } from '@/lib/personPricing';
+import { normalizeGroupPricing, lowestGroupRate } from '@/lib/groupPricing';
 import { getServerLocale, localizedField } from '@/lib/serverLocale';
 import { tripDescriptionSource, tripDescriptionText } from '@/lib/tripDescription';
 import { getServerCurrency, getManagedRates } from '@/lib/serverRates';
@@ -175,6 +176,32 @@ export default async function TripPage({ params, searchParams }) {
   const rateTable = await getManagedRates();
   const displayRates = ratesOf(rateTable);
   const money = (amountEur) => formatMoney(convertFromEur(amountEur, displayCurrency, displayRates), displayCurrency);
+  // Group pricing, when the operator turned it on for the category being shown:
+  // the page states the group price and the table behind it, the same numbers
+  // the checkout charges. Nothing here runs for a service without the switch,
+  // and the ladder below stays the page's price for every other service.
+  const groupConfig = isVenue ? null : normalizeGroupPricing(trip, tier?.id);
+  const groupLowest = groupConfig ? lowestGroupRate(trip, tier?.id) : null;
+  const groupBandRows = groupConfig
+    ? [
+        { key: 'adult', label: detailLabel(locale, 'groupBandAdults') },
+        { key: 'child', label: detailLabel(locale, 'groupBandChildren') },
+        { key: 'infant', label: detailLabel(locale, 'groupBandInfants') },
+      ].map(({ key, label }) => {
+        const band = groupConfig.bands[key];
+        if (!band || band.mode === 'free') return { key, label, value: detailLabel(locale, 'groupFree') };
+        if (band.mode === 'group' && band.table.length) {
+          return {
+            key,
+            label,
+            value: band.table
+              .map((row) => `${detailLabel(locale, 'groupPeople', { count: row.size })}: ${detailLabel(locale, 'groupPerPerson', { price: money(row.price) })}`)
+              .join(' · '),
+          };
+        }
+        return { key, label, value: detailLabel(locale, 'groupPerPerson', { price: money(band.fixedPrice) }) };
+      })
+    : [];
   // The per-person prices the operator stored for this category: 1st person at
   // the category price, the 2nd at the category's extra-person price, then each
   // price of its own list. Same numbers the checkout charges, nothing filled in.
@@ -183,9 +210,11 @@ export default async function TripPage({ params, searchParams }) {
   const priceLines = multiPerson
     ? personRows.map((row) => `${personLabel(locale, row.person)}: ${money(row.rate)}`)
     : [];
-  const priceSummary = priceLines.length
-    ? priceLines.join(' · ')
-    : (price > 0 ? `${money(price)} ${t('perPerson')}` : '');
+  const priceSummary = groupConfig
+    ? groupBandRows.map((row) => `${row.label}: ${row.value}`).join(' · ')
+    : priceLines.length
+      ? priceLines.join(' · ')
+      : (price > 0 ? `${money(price)} ${t('perPerson')}` : '');
   const description = tripDescriptionSource(trip, locale, { tierId: tier?.id });
   const meetingPoint = trip.locationUrl || '';
   const extras = Array.isArray(trip.specialRequests) ? trip.specialRequests : [];
@@ -267,7 +296,7 @@ export default async function TripPage({ params, searchParams }) {
 
   const checkoutParams = new URLSearchParams({
     tripId: String(trip.id || ''),
-    price: String(price),
+    price: String(groupConfig ? (groupLowest || price) : price),
     titleEn: title,
     titleAr: trip.titleAr || title,
     type: 'trip',
@@ -368,13 +397,26 @@ export default async function TripPage({ params, searchParams }) {
                 {tiers.length > 1 && tierName ? (
                   <li style={{ listStyle: 'none', marginLeft: '-1.2rem', fontWeight: 700 }}>{tierName}</li>
                 ) : null}
-                {multiPerson
-                  ? priceLines.map((line) => <li key={line}>{line}</li>)
-                  : (price > 0 ? <li>{`${money(price)} ${t('perPerson')}`}</li> : null)}
+                {groupConfig ? (
+                  <>
+                    <li style={{ listStyle: 'none', marginLeft: '-1.2rem', fontWeight: 700 }}>{detailLabel(locale, 'groupPrice')}</li>
+                    {groupBandRows.map((row) => <li key={row.key}>{row.label}: {row.value}</li>)}
+                    {groupConfig.maxPerBooking > 0 && (
+                      <li>{detailLabel(locale, 'groupMaxPeople', { count: groupConfig.maxPerBooking })}</li>
+                    )}
+                    <li>{detailLabel(locale, 'groupNote')}</li>
+                  </>
+                ) : (
+                  <>
+                    {multiPerson
+                      ? priceLines.map((line) => <li key={line}>{line}</li>)
+                      : (price > 0 ? <li>{`${money(price)} ${t('perPerson')}`}</li> : null)}
+                    {tier?.childPrice > 0 && <li>{t('childPrice', { price: money(tier.childPrice) })}</li>}
+                    {tier?.infantPrice > 0 && <li>{t('infantPrice', { price: money(tier.infantPrice) })}</li>}
+                  </>
+                )}
                 {duration && <li>{t('duration')}: {duration}</li>}
                 {availabilityText && <li>{t('availability')}: {availabilityText}</li>}
-                {tier?.childPrice > 0 && <li>{t('childPrice', { price: money(tier.childPrice) })}</li>}
-                {tier?.infantPrice > 0 && <li>{t('infantPrice', { price: money(tier.infantPrice) })}</li>}
                 {extraNames.length > 0
                   ? <li>{t('optionalExtrasTitle')}: {extraNames.join(' · ')}</li>
                   : (extras.length > 0 ? <li>{t('optionalExtras')}</li> : null)}
@@ -430,6 +472,7 @@ export default async function TripPage({ params, searchParams }) {
                   <nav aria-label="Price tiers" className="trip-rail-tiers" style={{ marginBottom: '0.9rem' }}>
                     {tiers.map(choice => {
                       const choiceUnit = unitPriceFor({ tiers, record: trip, optionId: choice.id });
+                      const choiceGroup = lowestGroupRate(trip, choice.id);
                       return (
                         <Link
                           key={choice.id}
@@ -437,7 +480,7 @@ export default async function TripPage({ params, searchParams }) {
                           aria-current={choice.id === tier?.id ? 'true' : undefined}
                           className={choice.id === tier?.id ? 'btn btn-primary' : 'btn btn-secondary'}>
                           <span>{choice.names?.[locale] || choice.names?.en || choice.id}</span>
-                          <span>{money(choiceUnit?.price || 0)}</span>
+                          <span>{money(choiceGroup || choiceUnit?.price || 0)}</span>
                         </Link>
                       );
                     })}
@@ -445,7 +488,11 @@ export default async function TripPage({ params, searchParams }) {
                 )}
                 {/* One price for the selected category. The per-person ladder is
                     stated once, in the block on the left. */}
-                {price > 0 ? (
+                {groupConfig ? (
+                  <p style={{ margin: '0 0 0.9rem', fontFamily: 'var(--font-title)', fontSize: '1.2rem', fontWeight: 800, color: 'var(--emerald-600)', lineHeight: 1.3 }}>
+                    {detailLabel(locale, 'groupFrom', { price: money(groupLowest || 0) })}
+                  </p>
+                ) : price > 0 ? (
                   <p style={{ margin: '0 0 0.9rem', fontFamily: 'var(--font-title)', fontSize: '1.45rem', fontWeight: 800, color: 'var(--emerald-600)', lineHeight: 1.2 }}>
                     {money(price)}
                   </p>
@@ -461,8 +508,11 @@ export default async function TripPage({ params, searchParams }) {
                 <ul style={{ listStyle: 'none', margin: '0.9rem 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
                   {duration && <li>{t('duration')}: {duration}</li>}
                   {availabilityText && <li>{t('availability')}: {availabilityText}</li>}
-                  {tier?.childPrice > 0 && <li>{t('childPrice', { price: money(tier.childPrice) })}</li>}
-                  {tier?.infantPrice > 0 && <li>{t('infantPrice', { price: money(tier.infantPrice) })}</li>}
+                  {!groupConfig && tier?.childPrice > 0 && <li>{t('childPrice', { price: money(tier.childPrice) })}</li>}
+                  {!groupConfig && tier?.infantPrice > 0 && <li>{t('infantPrice', { price: money(tier.infantPrice) })}</li>}
+                  {groupConfig && groupConfig.maxPerBooking > 0 && (
+                    <li>{detailLabel(locale, 'groupMaxPeople', { count: groupConfig.maxPerBooking })}</li>
+                  )}
                   {meetingPoint && (
                     <li>
                       <a href={meetingPoint} target="_blank" rel="noopener noreferrer">{t('openMeetingPoint')}</a>

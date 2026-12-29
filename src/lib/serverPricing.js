@@ -350,13 +350,13 @@ export async function computeBookingQuote(input = {}) {
   // rate per person for the band, decided by the party size in that band. Hotels
   // keep their room pricing, and a service without the switch falls through to
   // the per-person ladder below exactly as before.
-  const groupConfig = isHotel ? null : normalizeGroupPricing(item);
+  const groupConfig = isHotel ? null : normalizeGroupPricing(item, itemTierId);
   if (groupConfig) {
-    const check = validateGroupQuote({ record: item, adults: travelers, children, infants });
+    const check = validateGroupQuote({ record: item, adults: travelers, children, infants, category: itemTierId });
     if (!check.ok) {
       return { ok: false, error: check.error, code: check.code };
     }
-    const gq = quoteGroup({ record: item, adults: travelers, children, infants });
+    const gq = quoteGroup({ record: item, adults: travelers, children, infants, category: itemTierId });
     const adultBand = gq.bands.find(b => b.key === 'adult');
     const childBand = gq.bands.find(b => b.key === 'child');
     const infantBand = gq.bands.find(b => b.key === 'infant');
