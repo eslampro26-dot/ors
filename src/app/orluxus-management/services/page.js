@@ -3001,12 +3001,12 @@ export default function AdminServices() {
                 {formData.groupPricing?.enabled && (
                   <>
                     {useTierPrices && (
-                      <div style={{ marginBottom: '0.9rem', padding: '0.7rem', background: 'rgba(168,85,247,0.07)', borderRadius: '8px', border: '1px solid rgba(168,85,247,0.25)' }}>
+                      <div dir="ltr" style={{ marginBottom: '0.9rem', padding: '0.7rem', background: 'rgba(168,85,247,0.07)', borderRadius: '8px', border: '1px solid rgba(168,85,247,0.25)', textAlign: 'left' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                           <strong style={{ fontSize: '0.82rem' }}>Which table am I editing?</strong>
                           <select
                             className={styles.input}
-                            style={{ maxWidth: '260px', minWidth: '190px' }}
+                            style={{ maxWidth: '340px', minWidth: '260px' }}
                             value={groupCategory}
                             onChange={(e) => setGroupCategory(e.target.value)}
                           >
