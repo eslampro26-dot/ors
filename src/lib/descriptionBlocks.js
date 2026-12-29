@@ -2,7 +2,16 @@ const FLATTENED_ITEM = /[.\u3002\uff0e]\s*[-\u2013\u2014]\s+/g;
 // Japanese keeps the items apart with a spaced dash and no full stop at all
 // ("... ホテルへの往復送迎 - ラグーン ツアー - ..."), and uses "・" for a list of
 // things to bring. Both are only read this way inside CJK text.
-const SPACED_DASH = /\s+-\s+/g;
+const SPACED_DASH = /\s+[-\u2013\u2014]\s+/g;
+// The same list, but the provider glued each dash to the word before it and left
+// the space after it ("l'hôtel- Entrée au spectacle- Séance photo"). Read as a
+// separator only when the word after it starts with a capital or a digit, so a
+// German compound ("Hin- und Rücktransfer") is never torn in two.
+const GLUED_DASH = /(?<=[\p{Ll}\d])[-\u2013\u2014]\s+(?=[\p{Lu}\d])/gu;
+// Two items the provider joined with one dash ("Getränke - Fotografie"): read as
+// a list only when the part before the dash is short and the part after it
+// starts a new word, so a sentence carrying a dash is left alone.
+const SHORT_SPLIT = /^[-\u2022*]\s+[^.\u3002!?\u2026]{1,60}\s+[-\u2013\u2014]\s+[\p{Lu}\d]/u;
 const JP_MIDDLE_DOT = /\u30fb/g;
 const CJK = /[\u3040-\u30ff\u3400-\u9fff]/;
 const LATIN_WORD = /[A-Za-z]{4}/;
@@ -21,18 +30,56 @@ function repairFlattenedLists(text) {
   const lines = String(text).split('\n');
   const out = [];
   for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed) { out.push(line); continue; }
+    const trimmed0 = line.trim();
+    if (!trimmed0) { out.push(line); continue; }
+    const glued = (trimmed0.match(GLUED_DASH) || []).length;
+    const trimmed = glued && (BULLET.test(trimmed0) || glued >= 2) ? trimmed0.replace(GLUED_DASH, ' - ') : trimmed0;
     const isBullet = BULLET.test(trimmed);
     const dotDash = (trimmed.match(FLATTENED_ITEM) || []).length;
+    const dashCount = (trimmed.match(SPACED_DASH) || []).length;
     let parts = null;
+    let leadLabel = '';
     if (dotDash >= 1 && (isBullet || dotDash >= 2)) {
       parts = splitItems(trimmed, FLATTENED_ITEM);
+    } else if (dashCount >= 2 || (isBullet && dashCount === 1 && SHORT_SPLIT.test(trimmed))) {
+      // The same flattening in a Latin or Cyrillic language: the items are joined
+      // with a spaced dash and no full stop ("... Hotel - Eintritt zur Show -
+      // Steuern"). Inside a bullet the whole line is the list; outside one the
+      // first part is the label the list belongs to ("Wichtige Informationen -
+      // ... - ..."), so it is lifted out as its own line.
+      const dashParts = splitItems(trimmed, SPACED_DASH);
+      if (dashParts) {
+        const head = dashParts[0];
+        const headIsLabel = !isBullet && head.length <= 72 && !/[.!?\u2026\u3002]$/.test(head);
+        if (headIsLabel) { leadLabel = head; parts = dashParts.slice(1); }
+        else parts = dashParts;
+      }
     } else if (CJK.test(trimmed) && !LATIN_WORD.test(trimmed)) {
-      if ((trimmed.match(SPACED_DASH) || []).length >= 2) parts = splitItems(trimmed, SPACED_DASH);
-      else if ((trimmed.match(JP_MIDDLE_DOT) || []).length >= 2) parts = splitItems(trimmed, JP_MIDDLE_DOT);
+      if ((trimmed.match(JP_MIDDLE_DOT) || []).length >= 2) parts = splitItems(trimmed, JP_MIDDLE_DOT);
     }
-    if (!parts) { out.push(line); continue; }
+    if (!parts) {
+      // A label the flattening left a full stop on (".Not Included", ".Не
+      // включено") is a label, not a sentence: drop the stray mark so the page
+      // reads it as the heading of the list under it.
+      const dotLabel = trimmed.match(/^[.\u3002]\s*(\S.*)$/);
+      if (!isBullet && dotLabel && dotLabel[1].length <= 72 && !/[.!?\u2026\u3002]$/.test(dotLabel[1])) {
+        out.push(dotLabel[1].trim());
+        continue;
+      }
+      out.push(line);
+      continue;
+    }
+    // The label can also sit at the head of the first item ("Wichtige
+    // Informationen - Ihre Abholzeit ... - Bier ist ..."), so it is lifted out
+    // here too, whichever separator split the rest of the line.
+    if (!isBullet && !leadLabel && parts.length) {
+      const inner = splitItems(parts[0], SPACED_DASH);
+      if (inner && inner[0].length <= 72 && !/[.!?\u2026\u3002]$/.test(inner[0])) {
+        leadLabel = inner[0];
+        parts = [...inner.slice(1), ...parts.slice(1)];
+      }
+    }
+    if (leadLabel) { out.push(leadLabel); out.push(''); }
     // A part the translator already marked with its own dash keeps one marker.
     for (const part of parts) out.push(`- ${part.replace(/^[-\u2013\u2014\u2022*\u30fb]\s+/, '').replace(/[.\u2026\u3002]$/, '')}`);
   }
