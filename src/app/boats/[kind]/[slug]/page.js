@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import DescriptionBlocks from '@/components/DescriptionBlocks';
 import { notFound } from 'next/navigation';
 import Navbar from '@/components/navigation/Navbar';
 import { getBoats } from '@/lib/db.admin';
@@ -137,7 +138,7 @@ export default async function BoatPage({ params }) {
         {view.descriptionEn ? (
           <section style={{ marginTop: '2.5rem' }}>
             <h2 style={{ fontSize: '1.3rem', fontWeight: 800 }}>About the boat</h2>
-            {view.descriptionEn ? <p style={{ whiteSpace: 'pre-line' }}>{view.descriptionEn}</p> : null}
+            <DescriptionBlocks text={view.descriptionEn} />
           </section>
         ) : null}
 
@@ -148,7 +149,7 @@ export default async function BoatPage({ params }) {
               {view.itinerary.map((day) => (
                 <li key={day.day} style={{ marginBottom: '0.6rem' }}>
                   <strong>Day {day.day}: {day.titleEn}</strong>
-                  {day.textEn ? <div style={{ whiteSpace: 'pre-line' }}>{day.textEn}</div> : null}
+                  {day.textEn ? <DescriptionBlocks text={day.textEn} /> : null}
                 </li>
               ))}
             </ol>

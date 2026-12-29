@@ -18,35 +18,40 @@ const LANG_MAP = {
   ar: 'ar'
 };
 
-// Split long text into chunks at sentence/line boundaries
+// Split long text into chunks at sentence/line boundaries.
+//
+// Each chunk carries the whitespace that followed it, so joining the translated
+// chunks gives back the line breaks of the original. The old join(' ') flattened
+// every description into one paragraph, which is why a page that formats blocks
+// in English showed plain run-together text in every other language.
 function splitIntoChunks(text, maxChars = 350) {
-  if (!text || text.length <= maxChars) return [text];
-  
+  if (!text || text.length <= maxChars) return [{ text, sep: '' }];
+
   const chunks = [];
-  let remaining = text.trim();
-  
-  while (remaining.length > 0) {
-    if (remaining.length <= maxChars) {
-      chunks.push(remaining);
-      break;
-    }
-    
+  let remaining = text;
+
+  while (remaining.length > maxChars) {
     let splitAt = maxChars;
-    const lastNewline  = remaining.lastIndexOf('\n', maxChars);
-    const lastPeriod   = remaining.lastIndexOf('.', maxChars);
-    const lastDash     = remaining.lastIndexOf('-', maxChars);
-    const lastSpace    = remaining.lastIndexOf(' ', maxChars);
-    
-    if (lastNewline > maxChars * 0.3)      splitAt = lastNewline + 1;
-    else if (lastPeriod > maxChars * 0.3)  splitAt = lastPeriod + 1;
-    else if (lastDash > maxChars * 0.3)    splitAt = lastDash;
-    else if (lastSpace > maxChars * 0.3)   splitAt = lastSpace;
-    
-    chunks.push(remaining.substring(0, splitAt).trim());
-    remaining = remaining.substring(splitAt).trim();
+    const lastNewline = remaining.lastIndexOf('\n', maxChars);
+    const lastPeriod = remaining.lastIndexOf('.', maxChars);
+    const lastDash = remaining.lastIndexOf('-', maxChars);
+    const lastSpace = remaining.lastIndexOf(' ', maxChars);
+
+    if (lastNewline > maxChars * 0.3) splitAt = lastNewline;
+    else if (lastPeriod > maxChars * 0.3) splitAt = lastPeriod + 1;
+    else if (lastDash > maxChars * 0.3) splitAt = lastDash;
+    else if (lastSpace > maxChars * 0.3) splitAt = lastSpace;
+
+    const head = remaining.slice(0, splitAt);
+    const tail = remaining.slice(splitAt);
+    const space = (tail.match(/^\s*/) || [''])[0];
+    const body = head.trim();
+    if (body) chunks.push({ text: body, sep: space || ' ' });
+    remaining = tail.slice(space.length);
   }
-  
-  return chunks.filter(c => c.length > 0);
+
+  if (remaining.trim()) chunks.push({ text: remaining.trim(), sep: '' });
+  return chunks;
 }
 
 // The brand name must never be translated/transliterated (Google mangles it
@@ -133,15 +138,13 @@ export async function POST(request) {
     }
 
     const chunks = splitIntoChunks(text, 350);
-    
-    const translatedChunks = [];
+
+    let translatedText = '';
     for (const chunk of chunks) {
-      const translated = await translateChunk(chunk, targetCode);
-      translatedChunks.push(translated);
+      translatedText += (await translateChunk(chunk.text, targetCode)) + chunk.sep;
     }
-    
-    const translatedText = translatedChunks.join(' ');
-    return NextResponse.json({ translatedText });
+
+    return NextResponse.json({ translatedText: translatedText.trim() });
 
   } catch (error) {
     console.error('[Translation API Error]:', error);

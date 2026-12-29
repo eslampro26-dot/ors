@@ -753,7 +753,7 @@ export default function AdminServices() {
               type="number"
               min="0"
               className={styles.input}
-              style={{ width: '74px' }}
+              style={{ width: '112px', minWidth: '112px', boxSizing: 'border-box', textAlign: 'center' }}
               value={target.maxPerBooking ?? ''}
               onChange={(e) => setGroupField(targetKey, { maxPerBooking: e.target.value })}
               placeholder="none"
@@ -785,7 +785,7 @@ export default function AdminServices() {
                     min="0"
                     step="0.5"
                     className={styles.input}
-                    style={{ maxWidth: '110px' }}
+                    style={{ width: '150px', minWidth: '150px', boxSizing: 'border-box' }}
                     value={band.fixedPrice ?? ''}
                     onChange={(e) => setGroupBand(targetKey, key, { fixedPrice: e.target.value })}
                     placeholder="per person"
@@ -800,18 +800,18 @@ export default function AdminServices() {
                         type="number"
                         min="1"
                         className={styles.input}
-                        style={{ maxWidth: '80px' }}
+                        style={{ width: '92px', minWidth: '92px', boxSizing: 'border-box', textAlign: 'center' }}
                         value={row.size ?? ''}
                         onChange={(e) => setGroupRow(targetKey, key, idx, 'size', e.target.value)}
                         placeholder="people"
                       />
-                      <span style={{ fontSize: '0.74rem', color: 'var(--text-tertiary)' }}>people &rarr;</span>
+                      <span style={{ fontSize: '0.74rem', color: 'var(--text-tertiary)', whiteSpace: 'nowrap' }}>people &rarr;</span>
                       <input
                         type="number"
                         min="0"
                         step="0.5"
                         className={styles.input}
-                        style={{ maxWidth: '100px' }}
+                        style={{ width: '128px', minWidth: '128px', boxSizing: 'border-box' }}
                         value={row.price ?? ''}
                         onChange={(e) => setGroupRow(targetKey, key, idx, 'price', e.target.value)}
                         placeholder="per person"

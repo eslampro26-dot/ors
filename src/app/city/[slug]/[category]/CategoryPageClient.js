@@ -821,13 +821,11 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                         📋 {lbl('tripDetails')}
                       </h4>
                       <div style={{ color: 'var(--text-secondary)', lineHeight: '1.85', fontSize: '0.95rem', textAlign: isAr ? 'right' : 'left' }}>
-                        {looksLikeHtml(modalDesc || fallbackTripDesc) ? (
-                          <RichText content={modalDesc || fallbackTripDesc} prose />
-                        ) : (
-                          <span style={{ whiteSpace: 'pre-wrap' }}>
-                            {modalDesc || fallbackTripDesc}
-                          </span>
-                        )}
+                        {/* Both branches render through the same block builder: a
+                            description translated in the browser arrives as plain
+                            text, and it has to keep the same headings, paragraphs
+                            and list items the English record has. */}
+                        <RichText content={modalDesc || fallbackTripDesc} prose />
                       </div>
                     </div>
                   );
