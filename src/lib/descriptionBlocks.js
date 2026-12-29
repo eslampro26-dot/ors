@@ -1,3 +1,65 @@
+const FLATTENED_ITEM = /[.\u3002\uff0e]\s*[-\u2013\u2014]\s+/g;
+// Japanese keeps the items apart with a spaced dash and no full stop at all
+// ("... ホテルへの往復送迎 - ラグーン ツアー - ..."), and uses "・" for a list of
+// things to bring. Both are only read this way inside CJK text.
+const SPACED_DASH = /\s+-\s+/g;
+const JP_MIDDLE_DOT = /\u30fb/g;
+const CJK = /[\u3040-\u30ff\u3400-\u9fff]/;
+const LATIN_WORD = /[A-Za-z]{4}/;
+// A label the translator glued to the end of the line it followed, with no
+// full stop of its own ("... hot drinks. What's not included", "... 热饮。 不包括什么").
+const GLUED_LABEL = /[.\u3002]\s+([^.!\u2026\u3002]{3,60})$/;
+// The Japanese form has no full stop between them, only a space.
+const GLUED_LABEL_CJK = /\s([\u3040-\u30ff\u3400-\u9fff]{4,14})$/;
+
+function splitItems(line, separator) {
+  const parts = line.split(separator).map((part) => part.trim()).filter(Boolean);
+  return parts.length >= 2 ? parts : null;
+}
+
+function repairFlattenedLists(text) {
+  const lines = String(text).split('\n');
+  const out = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) { out.push(line); continue; }
+    const isBullet = BULLET.test(trimmed);
+    const dotDash = (trimmed.match(FLATTENED_ITEM) || []).length;
+    let parts = null;
+    if (dotDash >= 1 && (isBullet || dotDash >= 2)) {
+      parts = splitItems(trimmed, FLATTENED_ITEM);
+    } else if (CJK.test(trimmed) && !LATIN_WORD.test(trimmed)) {
+      if ((trimmed.match(SPACED_DASH) || []).length >= 2) parts = splitItems(trimmed, SPACED_DASH);
+      else if ((trimmed.match(JP_MIDDLE_DOT) || []).length >= 2) parts = splitItems(trimmed, JP_MIDDLE_DOT);
+    }
+    if (!parts) { out.push(line); continue; }
+    // A part the translator already marked with its own dash keeps one marker.
+    for (const part of parts) out.push(`- ${part.replace(/^[-\u2013\u2014\u2022*\u30fb]\s+/, '').replace(/[.\u2026\u3002]$/, '')}`);
+  }
+
+  const repaired = [];
+  for (let i = 0; i < out.length; i += 1) {
+    const line = out[i];
+    const next = out[i + 1];
+    const isItem = BULLET.test(line);
+    const nextIsItem = Boolean(next) && BULLET.test(next);
+    if (!isItem || nextIsItem) { repaired.push(line); continue; }
+    const cjkLine = CJK.test(line) && !LATIN_WORD.test(line);
+    const match = line.match(GLUED_LABEL) || (cjkLine ? line.match(GLUED_LABEL_CJK) : null);
+    const label = match ? match[1].trim() : '';
+    // The label has to have words before it on the line: a short CJK item on its
+    // own ("- 换洗衣物") is an item, not a label that lost its section.
+    const before = match ? line.slice(0, match.index).replace(/^[-\u2022*]\s*/, '').trim() : '';
+    if (!label || !before || /[.!\u2026\u3002]$/.test(label)) { repaired.push(line); continue; }
+    repaired.push(line.slice(0, match.index + 1).trim());
+    // The label belongs to the section after the list, not to the list: a blank
+    // line keeps it out of the items above it.
+    repaired.push('');
+    repaired.push(label);
+  }
+  return repaired.join('\n');
+}
+
 // Turns a stored description into readable blocks.
 //
 // The admin writes descriptions as prose, sometimes with day markers inside one
@@ -41,46 +103,6 @@ const INLINE_LABEL = /(^|[.!?…]\s+)([^.!?…:\n]{2,72}:)\s*(?=\n|[-•*]\s|\d+
 const RULE_LINE = /^\s*[-_–—]{3,}\s*$/;
 
 const clean = (value) => String(value == null ? '' : value).replace(/\r\n?/g, '\n');
-
-// A description translated from a formatted one used to be flattened before it
-// was translated: the list items came back joined by ".- " ("Hoteltransfers.-
-// Stadtrundfahrt.- ..."), and the label that introduced the next section was
-// glued to the end of the paragraph above it ("... Getränke. Was nicht
-// enthalten ist"). The words are the translator's; only where the breaks fall is
-// restored here, so an already-stored translation reads as the list it was.
-const FLATTENED_ITEM = /\.\s*[-–—]\s+/g;
-
-function repairFlattenedLists(text) {
-  const lines = String(text).split('\n');
-  const out = [];
-  for (const line of lines) {
-    const trimmed = line.trim();
-    const breaks = (trimmed.match(FLATTENED_ITEM) || []).length;
-    if (!trimmed || breaks < 2) { out.push(line); continue; }
-    const parts = trimmed.split(FLATTENED_ITEM).map((part) => part.trim()).filter(Boolean);
-    if (parts.length < 3) { out.push(line); continue; }
-    // A part the translator already marked with its own dash keeps one marker.
-    for (const part of parts) out.push(`- ${part.replace(/^[-\u2013\u2014\u2022*]\s+/, '').replace(/[.\u2026]$/, '')}`);
-  }
-  const repaired = [];
-  for (let i = 0; i < out.length; i += 1) {
-    const line = out[i];
-    const next = out[i + 1];
-    const isItem = BULLET.test(line);
-    const nextIsItem = Boolean(next) && BULLET.test(next);
-    const match = isItem && !nextIsItem ? line.match(/\.\s+([^.!?\u2026]{3,60})$/) : null;
-    if (match && !/[.!?\u2026]$/.test(match[1].trim())) {
-      repaired.push(line.slice(0, match.index + 1).trim());
-      // The label belongs to the section after the list, not to the list: a
-      // blank line keeps it out of the items above it.
-      repaired.push('');
-      repaired.push(match[1].trim());
-      continue;
-    }
-    repaired.push(line);
-  }
-  return repaired.join('\n');
-}
 
 function blocksFromLines(text) {
   const blocks = [];

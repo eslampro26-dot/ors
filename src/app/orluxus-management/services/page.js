@@ -162,10 +162,30 @@ function emptyGroupBand(mode = 'fixed') {
 }
 
 const GROUP_CATEGORIES = [
-  { key: 'economy', label: 'Economy' },
-  { key: 'business', label: 'Business' },
+  { key: 'economy', label: 'Standard' },
+  { key: 'business', label: 'Business Class' },
   { key: 'vip', label: 'VIP' },
 ];
+
+const GROUP_BAND_LABELS = [
+  { key: 'adult', label: 'Adults' },
+  { key: 'child', label: 'Children' },
+  { key: 'infant', label: 'Infants' },
+];
+
+// A category's own table counts only when the admin put something in it. An
+// empty card is not a table of zeros: it falls back to the shared table, which
+// is what keeps every existing price where it is.
+function groupCategoryHasData(table) {
+  if (!table || typeof table !== 'object') return false;
+  const bands = table.bands || {};
+  const adult = bands.adult || {};
+  const child = bands.child || {};
+  const infant = bands.infant || {};
+  const priced = (band) => Number(band.fixedPrice) > 0;
+  return (adult.table || []).length > 0 || priced(adult) || priced(child)
+    || (infant.mode && infant.mode !== 'free');
+}
 
 function emptyGroupTable() {
   return {
@@ -232,7 +252,7 @@ function groupPricingPayload(group) {
   const categories = {};
   for (const { key } of GROUP_CATEGORIES) {
     const c = group.categories?.[key];
-    if (!c || c.enabled !== true) continue;
+    if (!c || !groupCategoryHasData(c)) continue;
     categories[key] = { enabled: true, ...cleanTable(c) };
   }
   return {
@@ -670,61 +690,149 @@ export default function AdminServices() {
     return { economy: clean(m.economy), business: clean(m.business), vip: clean(m.vip) };
   };
 
-  // Group-based per-person pricing: the switch, the capacity, and one table per
-  // age band. A service sold in the three categories can carry a table per
-  // category; the edits below land on whichever table the admin picked.
-  const [groupCategory, setGroupCategory] = useState('all');
-  const patchGroup = (patchFn) => {
+  // Group-based per-person pricing: the switch, then one table for the service
+  // and, when it sells in the three categories, one table per category beside
+  // it. All of them are on the form at once, so the whole price list is filled
+  // in one pass. A category left empty falls back to the shared table.
+  const groupTableFor = (prev, targetKey) => {
+    const g = prev.groupPricing || groupPricingFromRecord(null);
+    if (targetKey === 'all') return { maxPerBooking: g.maxPerBooking, bands: g.bands };
+    return g.categories?.[targetKey] || emptyGroupTable();
+  };
+  const patchGroupTable = (targetKey, patchFn) => {
     setFormData((prev) => {
       const g = prev.groupPricing || groupPricingFromRecord(null);
-      if (groupCategory === 'all') {
-        return { ...prev, groupPricing: { ...g, ...patchFn({ maxPerBooking: g.maxPerBooking, bands: g.bands }) } };
-      }
+      const next = patchFn(groupTableFor(prev, targetKey));
+      if (targetKey === 'all') return { ...prev, groupPricing: { ...g, ...next } };
       const categories = { ...(g.categories || {}) };
-      const current = categories[groupCategory] || emptyGroupTable();
-      categories[groupCategory] = { ...current, ...patchFn(current) };
+      categories[targetKey] = { ...(categories[targetKey] || emptyGroupTable()), ...next };
       return { ...prev, groupPricing: { ...g, categories } };
     });
   };
-  const setGroupField = (patch) => {
-    setFormData((prev) => {
-      const g = prev.groupPricing || groupPricingFromRecord(null);
-      if (groupCategory !== 'all') {
-        const categories = { ...(g.categories || {}) };
-        categories[groupCategory] = { ...(categories[groupCategory] || emptyGroupTable()), ...patch };
-        return { ...prev, groupPricing: { ...g, categories } };
-      }
-      return { ...prev, groupPricing: { ...g, ...patch } };
-    });
+  const setGroupField = (targetKey, patch) => {
+    if (targetKey === 'all') {
+      setFormData((prev) => ({ ...prev, groupPricing: { ...(prev.groupPricing || groupPricingFromRecord(null)), ...patch } }));
+      return;
+    }
+    patchGroupTable(targetKey, () => patch);
   };
-  const setGroupBand = (key, patch) => {
-    patchGroup((t) => ({ bands: { ...t.bands, [key]: { ...t.bands[key], ...patch } } }));
+  const setGroupBand = (targetKey, key, patch) => {
+    patchGroupTable(targetKey, (t) => ({ bands: { ...t.bands, [key]: { ...t.bands[key], ...patch } } }));
   };
-  const setGroupRow = (key, index, field, value) => {
-    patchGroup((t) => {
+  const setGroupRow = (targetKey, key, index, field, value) => {
+    patchGroupTable(targetKey, (t) => {
       const rows = [...(t.bands[key].table || [])];
       rows[index] = { ...(rows[index] || { size: '', price: '' }), [field]: value };
       return { bands: { ...t.bands, [key]: { ...t.bands[key], table: rows } } };
     });
   };
-  const addGroupRow = (key) => {
-    patchGroup((t) => {
+  const addGroupRow = (targetKey, key) => {
+    patchGroupTable(targetKey, (t) => {
       const rows = [...(t.bands[key].table || [])];
       rows.push({ size: String(rows.length + 1), price: '' });
       return { bands: { ...t.bands, [key]: { ...t.bands[key], table: rows } } };
     });
   };
-  const removeGroupRow = (key, index) => {
-    patchGroup((t) => {
+  const removeGroupRow = (targetKey, key, index) => {
+    patchGroupTable(targetKey, (t) => {
       const rows = (t.bands[key].table || []).filter((_, i) => i !== index);
       return { bands: { ...t.bands, [key]: { ...t.bands[key], table: rows } } };
     });
   };
 
-  // The table the group editor is showing: the single one, or a category's own.
-  const groupEditTarget = groupCategory === 'all'
-    ? (formData.groupPricing || groupPricingFromRecord(null))
-    : ((formData.groupPricing?.categories?.[groupCategory]) || emptyGroupTable());
+  // One table of the group editor: the shared one, or one category's own.
+  const groupTableEditor = (targetKey, title, note) => {
+    const target = groupTableFor(formData, targetKey);
+    return (
+      <div key={targetKey} dir="ltr" style={{ border: '1px solid rgba(168,85,247,0.3)', borderRadius: '10px', padding: '0.75rem', background: targetKey === 'all' ? 'rgba(168,85,247,0.10)' : 'rgba(255,255,255,0.02)', textAlign: 'left' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+          <strong style={{ fontSize: '0.88rem', color: '#c084fc' }}>{title}</strong>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.74rem', color: 'var(--text-tertiary)' }}>
+            Max per booking
+            <input
+              type="number"
+              min="0"
+              className={styles.input}
+              style={{ width: '74px' }}
+              value={target.maxPerBooking ?? ''}
+              onChange={(e) => setGroupField(targetKey, { maxPerBooking: e.target.value })}
+              placeholder="none"
+            />
+          </label>
+        </div>
+        {note && (
+          <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>{note}</p>
+        )}
+        {GROUP_BAND_LABELS.map(({ key, label }) => {
+          const band = target.bands?.[key] || emptyGroupBand();
+          return (
+            <div key={key} style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.45rem', marginTop: '0.45rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                <strong style={{ fontSize: '0.8rem', minWidth: '62px' }}>{label}</strong>
+                <select
+                  className={styles.input}
+                  style={{ maxWidth: '190px', minWidth: '140px' }}
+                  value={band.mode}
+                  onChange={(e) => setGroupBand(targetKey, key, { mode: e.target.value })}
+                >
+                  <option value="free">Free</option>
+                  <option value="fixed">Fixed price per person</option>
+                  <option value="group">Price by group size</option>
+                </select>
+                {band.mode === 'fixed' && (
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    className={styles.input}
+                    style={{ maxWidth: '110px' }}
+                    value={band.fixedPrice ?? ''}
+                    onChange={(e) => setGroupBand(targetKey, key, { fixedPrice: e.target.value })}
+                    placeholder="per person"
+                  />
+                )}
+              </div>
+              {band.mode === 'group' && (
+                <div style={{ marginTop: '0.4rem' }}>
+                  {(band.table || []).map((row, idx) => (
+                    <div key={idx} style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', marginBottom: '0.3rem' }}>
+                      <input
+                        type="number"
+                        min="1"
+                        className={styles.input}
+                        style={{ maxWidth: '80px' }}
+                        value={row.size ?? ''}
+                        onChange={(e) => setGroupRow(targetKey, key, idx, 'size', e.target.value)}
+                        placeholder="people"
+                      />
+                      <span style={{ fontSize: '0.74rem', color: 'var(--text-tertiary)' }}>people &rarr;</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.5"
+                        className={styles.input}
+                        style={{ maxWidth: '100px' }}
+                        value={row.price ?? ''}
+                        onChange={(e) => setGroupRow(targetKey, key, idx, 'price', e.target.value)}
+                        placeholder="per person"
+                      />
+                      <button type="button" className="btn btn-secondary" style={{ padding: '0.25rem 0.5rem' }} onClick={() => removeGroupRow(targetKey, key, idx)}>✕</button>
+                    </div>
+                  ))}
+                  <button type="button" className="btn btn-secondary" style={{ padding: '0.3rem 0.7rem', marginTop: '0.1rem' }} onClick={() => addGroupRow(targetKey, key)}>
+                    ➕ Add a size row
+                  </button>
+                  <span style={{ marginLeft: '0.5rem', fontSize: '0.7rem', color: 'var(--text-tertiary)' }}>
+                    A party between two rows pays the lower row; above the table pays the last row.
+                  </span>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
 
   // One translated field of one room category (nameRu, descriptionDe, ...).
   const setRoomField = (rIdx, field, value) => {
@@ -741,7 +849,6 @@ export default function AdminServices() {
     setEditingPackage({ pkgId, itemId: item.id });
     setModalType('package');
     setUseTierPrices(false);
-    setGroupCategory('all');
     setFormData(prev => ({
       ...prev,
       category: pkgId,
@@ -848,7 +955,6 @@ export default function AdminServices() {
     setEditingPackage(null);
     setEditingTrip({ cityId, catId, tripId: trip.id });
     setModalType('trip');
-    setGroupCategory('all');
     const hasTiers = trip.enableTiers !== undefined ? trip.enableTiers === true : !!(trip.economyPrice && trip.businessPrice && trip.vipPrice && Number(trip.businessPrice) !== Number(trip.economyPrice));
     setUseTierPrices(hasTiers);
     setFormData({
@@ -2988,7 +3094,7 @@ export default function AdminServices() {
                   <input
                     type="checkbox"
                     checked={formData.groupPricing?.enabled === true}
-                    onChange={(e) => setGroupField({ enabled: e.target.checked })}
+                    onChange={(e) => setGroupField('all', { enabled: e.target.checked })}
                   />
                   <h4 style={{ margin: 0, color: '#c084fc', fontSize: '0.95rem' }}>
                     👥 Group-Based Per-Person Pricing
@@ -2999,133 +3105,12 @@ export default function AdminServices() {
                 </p>
 
                 {formData.groupPricing?.enabled && (
-                  <>
-                    {useTierPrices && (
-                      <div dir="ltr" style={{ marginBottom: '0.9rem', padding: '0.7rem', background: 'rgba(168,85,247,0.07)', borderRadius: '8px', border: '1px solid rgba(168,85,247,0.25)', textAlign: 'left' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                          <strong style={{ fontSize: '0.82rem' }}>Which table am I editing?</strong>
-                          <select
-                            className={styles.input}
-                            style={{ maxWidth: '340px', minWidth: '260px' }}
-                            value={groupCategory}
-                            onChange={(e) => setGroupCategory(e.target.value)}
-                          >
-                            <option value="all">One table for every category</option>
-                            {GROUP_CATEGORIES.map(({ key, label }) => (
-                              <option key={key} value={key}>
-                                {label}{formData.groupPricing?.categories?.[key]?.enabled ? ' ✓ has its own table' : ''}
-                              </option>
-                            ))}
-                          </select>
-                          {groupCategory !== 'all' && (
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}>
-                              <input
-                                type="checkbox"
-                                checked={groupEditTarget.enabled === true}
-                                onChange={(e) => setGroupField({ enabled: e.target.checked })}
-                              />
-                              Use a separate table for {GROUP_CATEGORIES.find((c) => c.key === groupCategory)?.label}
-                            </label>
-                          )}
-                        </div>
-                        <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.74rem', color: 'var(--text-tertiary)' }}>
-                          {groupCategory === 'all'
-                            ? 'This table prices a booking in any category that has no table of its own.'
-                            : groupEditTarget.enabled
-                              ? 'A booking in this category is priced by this table instead of the shared one. The category price ladder above is not used for it.'
-                              : 'Off: a booking in this category is priced by the shared table.'}
-                        </p>
-                      </div>
-                    )}
-
-                    <div className={styles.formGroup} style={{ maxWidth: '260px', marginBottom: '0.8rem' }}>
-                      <label style={{ fontSize: '0.82rem' }}>Maximum capacity per booking</label>
-                      <input
-                        type="number"
-                        min="0"
-                        className={styles.input}
-                        value={groupEditTarget.maxPerBooking ?? ''}
-                        onChange={(e) => setGroupField({ maxPerBooking: e.target.value })}
-                        placeholder="e.g. 10"
-                      />
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
-                        Leave it empty for no limit. Adults, children and infants count together.
-                      </span>
-                    </div>
-
-                    {[
-                      { key: 'adult', label: 'Adults' },
-                      { key: 'child', label: 'Children' },
-                      { key: 'infant', label: 'Infants' },
-                    ].map(({ key, label }) => {
-                      const band = groupEditTarget.bands?.[key] || emptyGroupBand();
-                      return (
-                        <div key={key} style={{ border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '0.7rem', marginBottom: '0.6rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                            <strong style={{ fontSize: '0.85rem', minWidth: '70px' }}>{label}</strong>
-                            <select
-                              className={styles.input}
-                              style={{ maxWidth: '240px', minWidth: '170px' }}
-                              value={band.mode}
-                              onChange={(e) => setGroupBand(key, { mode: e.target.value })}
-                            >
-                              <option value="free">Free</option>
-                              <option value="fixed">Fixed price per person</option>
-                              <option value="group">Price by group size</option>
-                            </select>
-                            {band.mode === 'fixed' && (
-                              <input
-                                type="number"
-                                min="0"
-                                step="0.5"
-                                className={styles.input}
-                                style={{ maxWidth: '140px' }}
-                                value={band.fixedPrice ?? ''}
-                                onChange={(e) => setGroupBand(key, { fixedPrice: e.target.value })}
-                                placeholder="price per person"
-                              />
-                            )}
-                          </div>
-
-                          {band.mode === 'group' && (
-                            <div style={{ marginTop: '0.6rem' }}>
-                              {(band.table || []).map((row, idx) => (
-                                <div key={idx} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '0.35rem' }}>
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    className={styles.input}
-                                    style={{ maxWidth: '100px' }}
-                                    value={row.size ?? ''}
-                                    onChange={(e) => setGroupRow(key, idx, 'size', e.target.value)}
-                                    placeholder="people"
-                                  />
-                                  <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>people →</span>
-                                  <input
-                                    type="number"
-                                    min="0"
-                                    step="0.5"
-                                    className={styles.input}
-                                    style={{ maxWidth: '120px' }}
-                                    value={row.price ?? ''}
-                                    onChange={(e) => setGroupRow(key, idx, 'price', e.target.value)}
-                                    placeholder="per person"
-                                  />
-                                  <button type="button" className="btn btn-secondary" style={{ padding: '0.3rem 0.6rem' }} onClick={() => removeGroupRow(key, idx)}>✕</button>
-                                </div>
-                              ))}
-                              <button type="button" className="btn btn-secondary" style={{ padding: '0.35rem 0.8rem', marginTop: '0.2rem' }} onClick={() => addGroupRow(key)}>
-                                ➕ Add a size row
-                              </button>
-                              <span style={{ marginLeft: '0.6rem', fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
-                                A party between two rows pays the lower row; above the table pays the last row.
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.7rem', alignItems: 'start' }}>
+                    {groupTableEditor('all', 'All categories', 'Used by any category that has no table of its own below.')}
+                    {useTierPrices && GROUP_CATEGORIES.map(({ key, label }) => (
+                      groupTableEditor(key, label, `Leave this empty to use the shared table for ${label}.`)
+                    ))}
+                  </div>
                 )}
               </div>
 
