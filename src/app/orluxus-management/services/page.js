@@ -771,7 +771,7 @@ export default function AdminServices() {
                 <strong style={{ fontSize: '0.8rem', minWidth: '62px' }}>{label}</strong>
                 <select
                   className={styles.input}
-                  style={{ flex: '1 1 150px', minWidth: 0, maxWidth: '100%' }}
+                  style={{ flex: '1 1 170px', minWidth: '150px', maxWidth: '100%' }}
                   value={band.mode}
                   onChange={(e) => setGroupBand(targetKey, key, { mode: e.target.value })}
                 >
@@ -779,19 +779,22 @@ export default function AdminServices() {
                   <option value="fixed">Fixed price per person</option>
                   <option value="group">Price by group size</option>
                 </select>
-                {band.mode === 'fixed' && (
+              </div>
+              {band.mode === 'fixed' && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.35rem', paddingLeft: '66px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)', whiteSpace: 'nowrap' }}>Price per person</span>
                   <input
                     type="number"
                     min="0"
                     step="0.5"
                     className={styles.input}
-                    style={{ width: '150px', minWidth: '150px', boxSizing: 'border-box' }}
+                    style={{ width: '128px', minWidth: '128px', boxSizing: 'border-box' }}
                     value={band.fixedPrice ?? ''}
                     onChange={(e) => setGroupBand(targetKey, key, { fixedPrice: e.target.value })}
-                    placeholder="per person"
+                    placeholder="0"
                   />
-                )}
-              </div>
+                </div>
+              )}
               {band.mode === 'group' && (
                 <div style={{ marginTop: '0.4rem' }}>
                   {(band.table || []).map((row, idx) => (
