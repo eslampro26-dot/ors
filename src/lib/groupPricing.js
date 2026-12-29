@@ -56,8 +56,28 @@ function cleanBand(band) {
 }
 
 /**
+ * Whether one band can actually price a person.
+ *
+ * A free band is a real price (nothing), but it cannot price a party on its
+ * own, so only a band that yields a positive rate counts. A group band with no
+ * rows, or rows whose prices are all zero, has not been filled in yet.
+ */
+function bandHasUsableRate(band) {
+  if (!band) return false;
+  if (band.mode === 'group') return (band.table || []).some((row) => row.price > 0);
+  if (band.mode === 'fixed') return band.fixedPrice > 0;
+  return false;
+}
+
+/**
  * The stored group-pricing configuration, normalised, or null when the record
  * does not use it. Callers must treat null as "use the existing pricing".
+ *
+ * Two fallbacks live here, and both exist so a half-filled table can never make
+ * a service unbookable:
+ *   - a category with no usable adult table falls back to the shared table;
+ *   - when neither has one, this returns null and the normal per-person ladder
+ *     prices the booking exactly as it did before group pricing existed.
  */
 export function normalizeGroupPricing(record, category = '') {
   const raw = record?.groupPricing;
@@ -73,19 +93,29 @@ export function normalizeGroupPricing(record, category = '') {
   const perCategory = record?.enableTiers === true && raw.categories && typeof raw.categories === 'object'
     ? raw.categories[key]
     : null;
-  const source = perCategory && typeof perCategory === 'object' && perCategory.enabled !== false && perCategory.bands
-    ? perCategory
-    : raw;
 
-  const bands = {};
-  for (const bandKey of GROUP_BANDS) bands[bandKey] = cleanBand(source.bands?.[bandKey]);
-  const max = toCount(source.maxPerBooking ?? raw.maxPerBooking);
-  return {
-    enabled: true,
-    perCategory: source !== raw,
-    maxPerBooking: max || 0, // 0 = no limit
-    bands,
-  };
+  const sources = [];
+  if (perCategory && typeof perCategory === 'object' && perCategory.enabled !== false && perCategory.bands) {
+    sources.push(perCategory);
+  }
+  sources.push(raw);
+
+  for (const source of sources) {
+    const bands = {};
+    for (const bandKey of GROUP_BANDS) bands[bandKey] = cleanBand(source.bands?.[bandKey]);
+    // No usable adult rate means this table cannot price anybody. Skip it and
+    // let the next source try, rather than pricing the party at zero.
+    if (!bandHasUsableRate(bands.adult)) continue;
+    const max = toCount(source.maxPerBooking ?? raw.maxPerBooking);
+    return {
+      enabled: true,
+      perCategory: source !== raw,
+      maxPerBooking: max || 0, // 0 = no limit
+      bands,
+    };
+  }
+
+  return null;
 }
 
 /**

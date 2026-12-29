@@ -364,76 +364,79 @@ export async function computeBookingQuote(input = {}) {
     const groupChildrenTotal = round2(childBand.total);
     const groupInfantsTotal = round2(infantBand.total);
     const groupOriginal = round2(groupBase + groupChildrenTotal + groupInfantsTotal + extrasTotal);
-    if (!Number.isFinite(groupOriginal) || groupOriginal <= 0) {
-      return { ok: false, error: 'Could not compute a valid price for this item.' };
-    }
-    const groupLines = [{
-      kind: 'adults',
-      label: 'Adults',
-      unit: 'person',
-      qty: travelers,
-      unitPrice: round2(adultBand.rate),
-      total: groupBase,
-    }];
-    if (groupChildrenTotal > 0) {
-      groupLines.push({
-        kind: 'children',
-        label: 'Children',
+    // A group table that prices this party at zero is not a refusal. The party
+    // falls through to the normal per-person ladder below, exactly as the site
+    // priced bookings before group pricing existed: a missing or half-filled
+    // table must never make a service unbookable.
+    if (Number.isFinite(groupOriginal) && groupOriginal > 0) {
+      const groupLines = [{
+        kind: 'adults',
+        label: 'Adults',
         unit: 'person',
-        qty: children,
-        unitPrice: round2(childBand.rate),
-        total: groupChildrenTotal,
-      });
+        qty: travelers,
+        unitPrice: round2(adultBand.rate),
+        total: groupBase,
+      }];
+      if (groupChildrenTotal > 0) {
+        groupLines.push({
+          kind: 'children',
+          label: 'Children',
+          unit: 'person',
+          qty: children,
+          unitPrice: round2(childBand.rate),
+          total: groupChildrenTotal,
+        });
+      }
+      if (groupInfantsTotal > 0) {
+        groupLines.push({
+          kind: 'infants',
+          label: 'Infants',
+          unit: 'person',
+          qty: infants,
+          unitPrice: round2(infantBand.rate),
+          total: groupInfantsTotal,
+        });
+      }
+      for (const extra of extrasLines) {
+        groupLines.push({
+          kind: 'extra',
+          id: extra.id,
+          label: extra.name,
+          unit: extra.unit,
+          qty: extra.qty,
+          unitPrice: extra.rate,
+          total: extra.total,
+        });
+      }
+      return {
+        ok: true,
+        isHotel: false,
+        pricingMode: 'group',
+        confirmationType: String(item.confirmationType || 'instant'),
+        collectPayment: String(item.collectPayment || 'before'),
+        originalAmount: groupOriginal,
+        basePrice: groupBase,
+        promotionDiscount: 0,
+        appliedPromotions: [],
+        stay: null,
+        lines: groupLines,
+        unit: null,
+        groupPricing: {
+          passengers: gq.passengers,
+          maxPerBooking: gq.maxPerBooking,
+          capacityLeft: gq.capacityLeft,
+          overCapacity: gq.overCapacity,
+          bands: gq.bands,
+        },
+        breakdown: {
+          travelers, children, infants, tierId, itemTierId, occupancy, nights,
+          childPrice: round2(childBand.rate), childPrice2: round2(childBand.rate),
+          infantPrice: round2(infantBand.rate), extrasTotal: round2(extrasTotal),
+          childrenTotal: groupChildrenTotal, infantsTotal: groupInfantsTotal, extrasLines,
+          adultsExtraTotal: 0,
+        },
+      };
     }
-    if (groupInfantsTotal > 0) {
-      groupLines.push({
-        kind: 'infants',
-        label: 'Infants',
-        unit: 'person',
-        qty: infants,
-        unitPrice: round2(infantBand.rate),
-        total: groupInfantsTotal,
-      });
-    }
-    for (const extra of extrasLines) {
-      groupLines.push({
-        kind: 'extra',
-        id: extra.id,
-        label: extra.name,
-        unit: extra.unit,
-        qty: extra.qty,
-        unitPrice: extra.rate,
-        total: extra.total,
-      });
-    }
-    return {
-      ok: true,
-      isHotel: false,
-      pricingMode: 'group',
-      confirmationType: String(item.confirmationType || 'instant'),
-      collectPayment: String(item.collectPayment || 'before'),
-      originalAmount: groupOriginal,
-      basePrice: groupBase,
-      promotionDiscount: 0,
-      appliedPromotions: [],
-      stay: null,
-      lines: groupLines,
-      unit: null,
-      groupPricing: {
-        passengers: gq.passengers,
-        maxPerBooking: gq.maxPerBooking,
-        capacityLeft: gq.capacityLeft,
-        overCapacity: gq.overCapacity,
-        bands: gq.bands,
-      },
-      breakdown: {
-        travelers, children, infants, tierId, itemTierId, occupancy, nights,
-        childPrice: round2(childBand.rate), childPrice2: round2(childBand.rate),
-        infantPrice: round2(infantBand.rate), extrasTotal: round2(extrasTotal),
-        childrenTotal: groupChildrenTotal, infantsTotal: groupInfantsTotal, extrasLines,
-        adultsExtraTotal: 0,
-      },
-    };
   }
 
 
@@ -605,8 +608,18 @@ export async function computeBookingQuote(input = {}) {
         ? basePrice + childrenTotal + infantsTotal + extrasTotal
         : basePrice + adultsExtraTotal + childrenTotal + infantsTotal + extrasTotal);
 
+  // Say what actually went wrong. A zero total means the catalogue holds no
+  // price for this service in this category, so the guest is told that instead
+  // of a vague failure they cannot act on.
   if (!Number.isFinite(originalAmount) || originalAmount <= 0) {
-    return { ok: false, error: 'Could not compute a valid price for this item.' };
+    const tierLabel = activeTier?.names?.en || activeTier?.id || itemTierId || 'this category';
+    return {
+      ok: false,
+      code: 'no-price',
+      error: basePrice > 0
+        ? `The total for this booking works out at zero. Check the prices set for ${tierLabel} on this service.`
+        : `This service has no price set for ${tierLabel} yet.`,
+    };
   }
 
   if (childrenTotal > 0) {
