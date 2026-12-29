@@ -771,7 +771,7 @@ export default function AdminServices() {
                 <strong style={{ fontSize: '0.8rem', minWidth: '62px' }}>{label}</strong>
                 <select
                   className={styles.input}
-                  style={{ maxWidth: '190px', minWidth: '140px' }}
+                  style={{ flex: '1 1 150px', minWidth: 0, maxWidth: '100%' }}
                   value={band.mode}
                   onChange={(e) => setGroupBand(targetKey, key, { mode: e.target.value })}
                 >
