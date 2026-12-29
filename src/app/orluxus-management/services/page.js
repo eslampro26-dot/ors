@@ -2825,35 +2825,43 @@ export default function AdminServices() {
                   <p style={{ margin: '0 0 0.7rem 0', fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
                     With the three categories on, every category pays its own four rates: a Standard booking uses the Standard row, Business the Business row, VIP the VIP row. An empty cell falls back to the single rate above for that tier.
                   </p>
-                  <div style={{ display: 'grid', gridTemplateColumns: '110px repeat(4, minmax(0, 1fr))', gap: '0.5rem', alignItems: 'center', marginBottom: '0.4rem' }}>
-                    <span />
-                    <span style={{ fontSize: '0.72rem', color: '#fb923c' }}>🥉 Bronze</span>
-                    <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>🥈 Silver</span>
-                    <span style={{ fontSize: '0.72rem', color: '#fbbf24' }}>🥇 Gold</span>
-                    <span style={{ fontSize: '0.72rem', color: '#38bdf8' }}>💎 Platinum</span>
+                  {/* One card per category, its four rates in a 2 x 2 grid. A single
+                      row of five columns squeezed the inputs to nothing inside the
+                      form panel, which is how they came out invisible. */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.6rem' }}>
+                    {[
+                      { key: 'economy', label: 'Standard' },
+                      { key: 'business', label: 'Business' },
+                      { key: 'vip', label: 'VIP' },
+                    ].map(({ key, label }) => (
+                      <div key={key} style={{ border: '1px solid rgba(59,130,246,0.25)', borderRadius: '8px', padding: '0.6rem', background: 'rgba(255,255,255,0.02)' }}>
+                        <div style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.45rem' }}>{label} %</div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.45rem' }}>
+                          {[
+                            { i: 0, name: 'Bronze', color: '#fb923c' },
+                            { i: 1, name: 'Silver', color: '#94a3b8' },
+                            { i: 2, name: 'Gold', color: '#fbbf24' },
+                            { i: 3, name: 'Platinum', color: '#38bdf8' },
+                          ].map(({ i, name, color }) => (
+                            <label key={i} style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', minWidth: 0 }}>
+                              <span style={{ fontSize: '0.7rem', color }}>{name}</span>
+                              <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="0.5"
+                                className={styles.input}
+                                aria-label={`${label} commission for tier ${i + 1}`}
+                                value={formData.commissionByTier?.[key]?.[i] ?? ''}
+                                onChange={(e) => setCommissionRate(key, i, e.target.value)}
+                                style={{ minWidth: 0, width: '100%', boxSizing: 'border-box' }}
+                              />
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  {[
-                    { key: 'economy', label: 'Standard' },
-                    { key: 'business', label: 'Business' },
-                    { key: 'vip', label: 'VIP' },
-                  ].map(({ key, label }) => (
-                    <div key={key} style={{ display: 'grid', gridTemplateColumns: '110px repeat(4, minmax(0, 1fr))', gap: '0.5rem', alignItems: 'center', marginBottom: '0.5rem' }}>
-                      <label style={{ fontSize: '0.82rem', fontWeight: '700', color: 'var(--text-primary)' }}>{label} %</label>
-                      {[0, 1, 2, 3].map((i) => (
-                        <input
-                          key={i}
-                          type="number"
-                          min="0"
-                          max="100"
-                          step="0.5"
-                          className={styles.input}
-                          aria-label={`${label} commission for tier ${i + 1}`}
-                          value={formData.commissionByTier?.[key]?.[i] ?? ''}
-                          onChange={(e) => setCommissionRate(key, i, e.target.value)}
-                        />
-                      ))}
-                    </div>
-                  ))}
                 </div>
               )}
 
