@@ -232,6 +232,68 @@ export async function translateText(text, locale, { from = SOURCE_LOCALE, provid
   return { ok: true, text: restoreBrand(out.join(' ')) };
 }
 
+// A description the operator formatted is stored as markup: headings, the
+// schedule line, the two inclusion lists. Translating its words as one flat
+// string loses that shape, and the page in every other language then has to
+// guess where the blocks are. So the markup is kept and only the words inside
+// it are translated, which is what makes German, French and Russian render the
+// same blocks, in the same order, as English.
+const SEGMENT = (index) => `\u2980${index}\u2980`;
+const SEGMENT_RE = /\u2980(\d+)\u2980/g;
+const SEGMENTS_PER_CALL = 6;
+
+/** Put the translated words back into the markup they came from. */
+function splitSegments(text, count) {
+  const raw = String(text);
+  const marks = [...raw.matchAll(SEGMENT_RE)];
+  const parts = new Array(count).fill(null);
+  marks.forEach((match, position) => {
+    const index = Number(match[1]);
+    if (!(index >= 0 && index < count)) return;
+    const start = match.index + match[0].length;
+    const end = position + 1 < marks.length ? marks[position + 1].index : raw.length;
+    const value = raw.slice(start, end).trim();
+    if (value) parts[index] = value;
+  });
+  if (parts.some((part) => part === null)) return null;
+  return parts;
+}
+
+/**
+ * Translate a stored description without losing its formatting.
+ *
+ * @returns {Promise<{ok:boolean, text?:string, error?:string, skipped?:boolean}>}
+ */
+export async function translateHtml(html, locale, options = {}) {
+  const raw = String(html || '');
+  if (!looksLikeHtml(raw)) return translateText(raw, locale, options);
+  const tokens = raw.match(/<[^>]*>|[^<]+/g) || [];
+  const textTokens = tokens
+    .map((token, index) => (token.startsWith('<') || !token.trim() ? -1 : index))
+    .filter((index) => index >= 0);
+  if (!textTokens.length) return { ok: true, text: raw, skipped: true };
+
+  for (let start = 0; start < textTokens.length; start += SEGMENTS_PER_CALL) {
+    const group = textTokens.slice(start, start + SEGMENTS_PER_CALL);
+    const joined = group
+      .map((index, position) => `${SEGMENT(position)}${tokens[index].trim()}`)
+      .join('\n');
+    const result = await translateText(joined, locale, options);
+    if (!result.ok) return result;
+    const parts = splitSegments(result.text, group.length);
+    // A provider that eats the markers would scramble the page; fall back to
+    // the plain text it did return rather than write the markers into a record.
+    if (!parts) return { ok: false, error: 'structure_lost' };
+    group.forEach((index, position) => {
+      const original = tokens[index];
+      const leading = original.match(/^\s*/)[0];
+      const trailing = original.match(/\s*$/)[0];
+      tokens[index] = `${leading}${parts[position]}${trailing}`;
+    });
+  }
+  return { ok: true, text: tokens.join('') };
+}
+
 /** The English source a field is translated from, with its provenance. */
 export function sourceOf(doc, base) {
   if (!doc) return { text: '', field: '' };
@@ -355,7 +417,11 @@ export async function enrichRecord({ kind, incoming, stored = {}, budgetMs = BUD
   const jobs = [];
 
   const planField = ({ base, sourceDoc, target, storedTarget, meta, resetPrefix = '' }) => {
-    const { text: sourceText } = sourceOf(sourceDoc, base);
+    const found = sourceOf(sourceDoc, base);
+    // A description may be markup. It is translated word by word inside its
+    // own tags, so every language keeps the blocks the operator formatted.
+    const rich = !resetPrefix && (RICH_FIELDS[kind] || []).includes(base);
+    const sourceText = rich && looksLikeHtml(found.text) ? sanitizeHtml(found.text) : found.text;
     const sourceHash = sourceText ? hashSource(sourceText) : '';
     for (const locale of TARGET_LOCALES) {
       const field = fieldName(base, locale);
@@ -393,7 +459,7 @@ export async function enrichRecord({ kind, incoming, stored = {}, budgetMs = BUD
         continue;
       }
 
-      const key = `${locale}::${sourceText}`;
+      const key = `${locale}::${rich && looksLikeHtml(sourceText) ? 'html' : 'text'}::${sourceText}`;
       jobs.push(async () => {
         if (Date.now() - started > budgetMs) {
           report.pending.push({ field, locale, reason: 'budget' });
@@ -401,7 +467,9 @@ export async function enrichRecord({ kind, incoming, stored = {}, budgetMs = BUD
         }
         let result = cache.get(key);
         if (!result) {
-          result = await translateText(sourceText, locale);
+          result = rich && looksLikeHtml(sourceText)
+            ? await translateHtml(sourceText, locale)
+            : await translateText(sourceText, locale);
           cache.set(key, result);
         }
         if (result.ok) {
