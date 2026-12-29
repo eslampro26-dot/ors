@@ -3000,7 +3000,7 @@ export default function AdminServices() {
 
                 {formData.groupPricing?.enabled && (
                   <>
-                    {formData.enableTiers === true && (
+                    {useTierPrices && (
                       <div style={{ marginBottom: '0.9rem', padding: '0.7rem', background: 'rgba(168,85,247,0.07)', borderRadius: '8px', border: '1px solid rgba(168,85,247,0.25)' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                           <strong style={{ fontSize: '0.82rem' }}>Which table am I editing?</strong>
