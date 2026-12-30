@@ -693,21 +693,33 @@ export default function Home() {
                     paddingTop: '56.25%', /* 16:9 Aspect Ratio */
                     overflow: 'hidden',
                   }}>
+                    {/* The whole city photo, not a crop of it: a blurred copy of
+                        the same photo fills the 16:9 frame, and the photo itself
+                        sits inside it uncropped. */}
                     <div style={{
                       position: 'absolute',
                       inset: 0,
+                      background: 'var(--bg-tertiary, #f1f5f9)',
                     }}>
                       <OptimizedImage
                         src={dynamicCity.image}
-                        alt={locCity.name}
-                        width={400}
-                        height={225}
-                        style={{ 
-                          objectFit: 'cover',
-                          width: '100%',
-                          height: '100%',
-                          transition: 'transform 300ms ease',
+                        alt=""
+                        fill
+                        sizes="(max-width: 768px) 100vw, 400px"
+                        objectFit="cover"
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          filter: 'blur(18px) saturate(1.05)',
+                          transform: 'scale(1.12)',
                         }}
+                      />
+                      <OptimizedImage
+                        src={dynamicCity.image}
+                        alt={locCity.name}
+                        fill
+                        objectFit="contain"
+                        style={{ position: 'absolute', inset: 0 }}
                         className="card-image-hover"
                         sizes="(max-width: 768px) 100vw, 400px"
                       />

@@ -76,13 +76,35 @@ export default function CityPage() {
         justifyContent: 'center',
         textAlign: 'center',
         position: 'relative',
-        backgroundImage: `linear-gradient(to bottom, rgba(9, 13, 22, 0.75) 0%, rgba(9, 13, 22, 0.4) 50%, rgba(9, 13, 22, 0.85) 100%), url(${dynamicCity.image})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
+        background: 'var(--bg-primary, #0f2942)',
         color: '#ffffff',
         overflow: 'hidden'
       }}>
+        {/* The city photo shows in full: a blurred copy fills the banner behind
+            it, and the photo itself sits inside, uncropped, under the same navy
+            gradient the banner always carried. */}
+        <div aria-hidden="true" style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundImage: `url(${dynamicCity.image})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          filter: 'blur(22px) saturate(1.05)',
+          transform: 'scale(1.12)'
+        }} />
+        <div aria-hidden="true" style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundImage: `url(${dynamicCity.image})`,
+          backgroundSize: 'contain',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat'
+        }} />
+        <div aria-hidden="true" style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundImage: 'linear-gradient(to bottom, rgba(9, 13, 22, 0.75) 0%, rgba(9, 13, 22, 0.4) 50%, rgba(9, 13, 22, 0.85) 100%)'
+        }} />
         {/* Glow Effects */}
         <div style={{
           position: 'absolute',
