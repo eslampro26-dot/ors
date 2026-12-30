@@ -286,26 +286,24 @@ export default async function PackageDetailPage({ params, searchParams }) {
       </header>
 
       <section className="container">
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.5fr) minmax(0, 1fr)', gap: 'var(--space-lg)', alignItems: 'start' }}>
+        {/* The same opening the trip page has: the section as a kicker above the
+            title, then the title, then the price card beside the photo. */}
+        <p style={{ margin: '0 0 0.4rem', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--gold-600, #9E7B14)' }}>
+          {categoryName}
+        </p>
+        <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.9rem, 4vw, 2.6rem)', margin: '0 0 1.1rem', color: 'var(--text-primary)' }}>
+          {name}
+        </h1>
+
+        <div className="pkg-layout">
           <div style={{ ...panel, overflow: 'hidden' }}>
             {/* Hero image plus the same play button and video section the trip
                 page uses, from the fields the admin form already saves. Renders
                 nothing extra when the package has no video. */}
             <PackageMedia image={image} name={name} videoUrl={pkg.videoUrl} videos={pkg.videos} />
-            <div style={{ padding: '20px 22px 26px' }}>
-              <span style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--gold-600, #9E7B14)' }}>
-                {categoryName}
-              </span>
-              <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.7rem, 3.4vw, 2.4rem)', margin: '0.35rem 0 0.7rem', color: 'var(--text-primary)' }}>
-                {name}
-              </h1>
-              {description ? (
-                <RichText content={description} prose />
-              ) : null}
-            </div>
           </div>
 
-          <aside style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <aside className="pkg-rail" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div className="trip-rail-card" style={{ padding: '20px 18px' }}>
             {(isHotel ? nightly : (total || roomOnlyNightly)) ? (
               <>
@@ -438,6 +436,12 @@ export default async function PackageDetailPage({ params, searchParams }) {
             ) : null}
           </aside>
         </div>
+
+        {description ? (
+          <section style={{ ...panel, padding: '20px 22px 26px', marginTop: 'var(--space-lg)' }}>
+            <RichText content={description} prose />
+          </section>
+        ) : null}
       </section>
     </main>
   );

@@ -2264,3 +2264,18 @@ html[data-chat-open="true"] aside[aria-label] {
     top: 8px !important;
   }
 }
+
+/* The package and hotel detail page takes the trip page shape: two columns on
+   a desktop, one column on a phone with the price card right under the title,
+   and the description below both. Without this the two columns were squeezed
+   side by side at 390px and the book button ran off the screen. */
+.pkg-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .pkg-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .pkg-rail { order: -1; }
+}
