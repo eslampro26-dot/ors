@@ -352,12 +352,13 @@ export default async function TripPage({ params, searchParams }) {
   // his availability, his group limit, his child and infant prices. Nothing new
   // is written for this line.
   const railPill = {
-    fontSize: '0.72rem', fontWeight: 500, color: 'var(--text-secondary)',
+    display: 'inline-block', fontSize: '0.72rem', fontWeight: 500, color: 'var(--text-secondary)',
     background: 'var(--bg-secondary, #fff)', border: '1px solid var(--border-medium)',
     borderRadius: '999px', padding: '5px 10px', whiteSpace: 'nowrap',
+    marginRight: '6px', marginBottom: '6px',
   };
   const railFacts = (duration || availabilityText || (!groupConfig && (tier?.childPrice > 0 || tier?.infantPrice > 0))) ? (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '0.9rem 0' }}>
+    <div style={{ margin: '0.9rem 0' }}>
       {duration && <span style={railPill}>{duration}</span>}
       {availabilityText && <span style={railPill}>{availabilityText}</span>}
       {!groupConfig && tier?.childPrice > 0 && <span style={railPill}>{t('childPrice', { price: money(tier.childPrice) })}</span>}
@@ -501,7 +502,7 @@ export default async function TripPage({ params, searchParams }) {
             <aside className="trip-rail" aria-label={t('priceAndWhatYouGet')}>
               <div className="trip-rail-card">
                 {tiers.length > 1 && (
-                  <nav aria-label="Price tiers" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+                  <nav aria-label="Price tiers" style={{ display: 'grid', gridTemplateColumns: `repeat(${tiers.length}, minmax(0, 1fr))`, gap: '6px', marginBottom: '0.9rem' }}>
                     {tiers.map((choice) => {
                       const active = choice.id === tier?.id;
                       return (
@@ -510,8 +511,8 @@ export default async function TripPage({ params, searchParams }) {
                           href={`?tier=${encodeURIComponent(choice.id)}`}
                           aria-current={active ? 'true' : undefined}
                           style={{
-                            flex: '1 1 0',
-                            minWidth: 0,
+                            display: 'block',
+                            width: '100%',
                             textAlign: 'center',
                             padding: '8px 4px',
                             borderRadius: '999px',
