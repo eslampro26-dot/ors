@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import DescriptionBlocks from '@/components/DescriptionBlocks';
+import GroupPriceGrid from '@/components/GroupPriceGrid';
+import { normalizeGroupPricing } from '@/lib/groupPricing';
 import { notFound } from 'next/navigation';
 import Navbar from '@/components/navigation/Navbar';
 import { getBoats } from '@/lib/db.admin';
@@ -39,6 +41,12 @@ export default async function BoatPage({ params }) {
   if (!boat) notFound();
 
   const view = publicBoat(boat);
+
+  // A boat that carries a group table gets the same card the trip page has: the
+  // tiles on top, then the price. A boat without one keeps exactly the card it
+  // shows today, so nothing changes for a record that prices a single person.
+  const groupConfig = normalizeGroupPricing(boat);
+  const boatCheckoutHref = boatCheckoutPath(boat, { nights: view.priceMode === 'per-person-per-night' ? 1 : 0 });
 
   // The departures that sail on this boat. Linking a departure to a boat is
   // optional, so an empty list is normal: the boat is still sold on its own.
@@ -104,29 +112,53 @@ export default async function BoatPage({ params }) {
             <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.9rem, 4vw, 2.6rem)', margin: 0 }}>{view.nameEn}</h1>
             {view.summaryEn ? <p style={{ margin: '0.5rem 0 0', color: 'var(--text-secondary)' }}>{view.summaryEn}</p> : null}
 
-            <div className="trip-rail-card" style={{ padding: '16px 16px 14px', marginTop: '1rem' }}>
-              <p style={{ fontFamily: 'var(--font-title)', fontSize: '1.5rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>{priceLine}</p>
-              {view.childPrice > 0 ? <p style={{ margin: '4px 0 0', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>Children €{view.childPrice}</p> : null}
-            </div>
-
-            {specs.length > 0 ? (
-              <div style={{ margin: '10px 0 0' }}>
-                {specs.map((s) => (
-                  <span key={s} style={{ display: 'inline-block', fontSize: '0.72rem', fontWeight: 500, color: 'var(--text-secondary)', background: 'var(--bg-secondary, #fff)', border: '1px solid var(--border-medium)', borderRadius: '999px', padding: '5px 10px', whiteSpace: 'nowrap', marginRight: '6px', marginBottom: '6px' }}>{s}</span>
-                ))}
+            {groupConfig ? (
+              <div style={{ marginTop: '1rem' }}>
+                <GroupPriceGrid
+                  bands={groupConfig.bands}
+                  maxPerBooking={groupConfig.maxPerBooking}
+                  checkoutHref={boatCheckoutHref}
+                  initial={{ adults: 1, children: 0, infants: 0 }}
+                  bookLabel="Book this boat"
+                  facts={specs.length > 0 ? (
+                    <div>
+                      {specs.map((s) => (
+                        <span key={s} style={{ display: 'inline-block', fontSize: '0.72rem', fontWeight: 500, color: 'var(--text-secondary)', background: 'var(--bg-secondary, #fff)', border: '1px solid var(--border-medium)', borderRadius: '999px', padding: '5px 10px', whiteSpace: 'nowrap', marginRight: '6px', marginBottom: '6px' }}>{s}</span>
+                      ))}
+                    </div>
+                  ) : null}
+                  wrapCard
+                  cardClassName="trip-rail-card"
+                  gridFirst
+                />
               </div>
-            ) : null}
-
-            {view.pricePerPerson > 0 ? (
-              <Link
-                href={boatCheckoutPath(boat, { nights: view.priceMode === 'per-person-per-night' ? 1 : 0 })}
-                className="btn btn-primary"
-                style={{ display: 'block', width: '100%', textAlign: 'center', padding: '0.9rem 1rem', marginTop: '6px' }}
-              >
-                Book this boat
-              </Link>
             ) : (
-              <p style={{ marginTop: '0.9rem', color: 'var(--text-secondary)' }}>Booking opens once the boat has a price.</p>
+              <>
+                <div className="trip-rail-card" style={{ padding: '16px 16px 14px', marginTop: '1rem' }}>
+                  <p style={{ fontFamily: 'var(--font-title)', fontSize: '1.5rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>{priceLine}</p>
+                  {view.childPrice > 0 ? <p style={{ margin: '4px 0 0', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>Children €{view.childPrice}</p> : null}
+                </div>
+
+                {specs.length > 0 ? (
+                  <div style={{ margin: '10px 0 0' }}>
+                    {specs.map((s) => (
+                      <span key={s} style={{ display: 'inline-block', fontSize: '0.72rem', fontWeight: 500, color: 'var(--text-secondary)', background: 'var(--bg-secondary, #fff)', border: '1px solid var(--border-medium)', borderRadius: '999px', padding: '5px 10px', whiteSpace: 'nowrap', marginRight: '6px', marginBottom: '6px' }}>{s}</span>
+                    ))}
+                  </div>
+                ) : null}
+
+                {view.pricePerPerson > 0 ? (
+                  <Link
+                    href={boatCheckoutHref}
+                    className="btn btn-primary"
+                    style={{ display: 'block', width: '100%', textAlign: 'center', padding: '0.9rem 1rem', marginTop: '6px' }}
+                  >
+                    Book this boat
+                  </Link>
+                ) : (
+                  <p style={{ marginTop: '0.9rem', color: 'var(--text-secondary)' }}>Booking opens once the boat has a price.</p>
+                )}
+              </>
             )}
           </div>
         </div>
