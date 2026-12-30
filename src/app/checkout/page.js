@@ -3184,9 +3184,6 @@ function CheckoutContent() {
                 )}
               </div>
 
-              <PriceSummary summary={summary} translate={translate} format={format} isAr={isAr} />
-            </div>
-
             {/* The party-size grid sits with the totals, at the top of the page:
                 the guest sees every group price before the form, on a phone
                 without scrolling. Same component and same look as on the trip
@@ -3209,6 +3206,9 @@ function CheckoutContent() {
                 />
               </div>
             ) : null}
+
+              <PriceSummary summary={summary} translate={translate} format={format} isAr={isAr} />
+            </div>
 
             <div style={{ marginTop: '2rem', display: 'flex', gap: '0.5rem', color: 'var(--text-tertiary)', fontSize: '0.8rem', lineHeight: '1.4' }}>
               <span>🔒</span>
