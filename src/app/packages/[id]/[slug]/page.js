@@ -245,6 +245,29 @@ export default async function PackageDetailPage({ params, searchParams }) {
     boxShadow: 'var(--shadow-sm)',
   };
 
+  // The facts row under the price card. Every pill is a value the record
+  // already carries: the operator's duration, his child and infant prices.
+  // Nothing is written for this row, and nothing that the card already states
+  // (the night count, the stay total) is repeated here.
+  const factPills = [
+    duration || '',
+    Number(pkg.childPrice) > 0 ? t('childPrice', { price: money(Number(pkg.childPrice)) }) : '',
+    Number(pkg.infantPrice) > 0 ? t('infantPrice', { price: money(Number(pkg.infantPrice)) }) : '',
+  ].filter(Boolean);
+  const factPillStyle = {
+    display: 'inline-block',
+    fontSize: '0.72rem',
+    fontWeight: 500,
+    color: 'var(--text-secondary)',
+    background: 'var(--bg-secondary, #fff)',
+    border: '1px solid var(--border-medium)',
+    borderRadius: '999px',
+    padding: '5px 10px',
+    whiteSpace: 'nowrap',
+    marginRight: '6px',
+    marginBottom: '6px',
+  };
+
   return (
     <main style={{ minHeight: '100vh', background: 'var(--bg-primary)', paddingBottom: '4rem' }}>
       <Navbar />
@@ -270,8 +293,8 @@ export default async function PackageDetailPage({ params, searchParams }) {
                 nothing extra when the package has no video. */}
             <PackageMedia image={image} name={name} videoUrl={pkg.videoUrl} videos={pkg.videos} />
             <div style={{ padding: '20px 22px 26px' }}>
-              <span style={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>
-                {duration}
+              <span style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--gold-600, #9E7B14)' }}>
+                {categoryName}
               </span>
               <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.7rem, 3.4vw, 2.4rem)', margin: '0.35rem 0 0.7rem', color: 'var(--text-primary)' }}>
                 {name}
@@ -282,7 +305,8 @@ export default async function PackageDetailPage({ params, searchParams }) {
             </div>
           </div>
 
-          <aside style={{ ...panel, padding: '22px' }}>
+          <aside style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div className="trip-rail-card" style={{ padding: '20px 18px' }}>
             {(isHotel ? nightly : (total || roomOnlyNightly)) ? (
               <>
                 {(() => {
@@ -393,20 +417,21 @@ export default async function PackageDetailPage({ params, searchParams }) {
               </div>
             ) : null}
 
+            </div>
+
+            {factPills.length > 0 ? (
+              <div style={{ margin: '2px 0' }}>
+                {factPills.map((pill) => (
+                  <span key={pill} style={factPillStyle}>{pill}</span>
+                ))}
+              </div>
+            ) : null}
+
             {(isHotel ? nightly : total) ? (
               <Link
                 href={bookHref}
-                style={{
-                  display: 'block',
-                  textAlign: 'center',
-                  padding: '14px 18px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--gradient-gold)',
-                  color: '#fff',
-                  fontWeight: 800,
-                  letterSpacing: '0.4px',
-                  textDecoration: 'none',
-                }}
+                className="btn btn-primary"
+                style={{ display: 'block', width: '100%', textAlign: 'center', padding: '0.9rem 1rem' }}
               >
                 {t('bookThisPackage')}
               </Link>

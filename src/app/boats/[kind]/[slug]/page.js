@@ -94,29 +94,39 @@ export default async function BoatPage({ params }) {
           </div>
 
           <div>
-            <h1 style={{ fontSize: '2rem', fontWeight: 800, margin: 0 }}>{view.nameEn}</h1>
-            {view.summaryEn ? <p>{view.summaryEn}</p> : null}
+            {/* The same shape the trip and package pages carry: the section as a
+                kicker above the title, the price card, the facts row on its own
+                line under it, then the full-width gold call to action. Every
+                value is the boat record's own. */}
+            <p style={{ margin: '0 0 0.4rem', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--gold-600, #9E7B14)' }}>
+              {boatSectionLabel(view.kind)}
+            </p>
+            <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.9rem, 4vw, 2.6rem)', margin: 0 }}>{view.nameEn}</h1>
+            {view.summaryEn ? <p style={{ margin: '0.5rem 0 0', color: 'var(--text-secondary)' }}>{view.summaryEn}</p> : null}
+
+            <div className="trip-rail-card" style={{ padding: '16px 16px 14px', marginTop: '1rem' }}>
+              <p style={{ fontFamily: 'var(--font-title)', fontSize: '1.5rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>{priceLine}</p>
+              {view.childPrice > 0 ? <p style={{ margin: '4px 0 0', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>Children €{view.childPrice}</p> : null}
+            </div>
 
             {specs.length > 0 ? (
-              <ul style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', listStyle: 'none', padding: 0, margin: '0.8rem 0' }}>
+              <div style={{ margin: '10px 0 0' }}>
                 {specs.map((s) => (
-                  <li key={s} style={{ border: '1px solid var(--border-subtle)', borderRadius: '999px', padding: '0.25rem 0.7rem', fontSize: '0.85rem' }}>{s}</li>
+                  <span key={s} style={{ display: 'inline-block', fontSize: '0.72rem', fontWeight: 500, color: 'var(--text-secondary)', background: 'var(--bg-secondary, #fff)', border: '1px solid var(--border-medium)', borderRadius: '999px', padding: '5px 10px', whiteSpace: 'nowrap', marginRight: '6px', marginBottom: '6px' }}>{s}</span>
                 ))}
-              </ul>
+              </div>
             ) : null}
-
-            <p style={{ fontSize: '1.4rem', fontWeight: 800, margin: '0.8rem 0 0.2rem' }}>{priceLine}</p>
-            {view.childPrice > 0 ? <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>Children €{view.childPrice}</p> : null}
 
             {view.pricePerPerson > 0 ? (
               <Link
                 href={boatCheckoutPath(boat, { nights: view.priceMode === 'per-person-per-night' ? 1 : 0 })}
-                style={{ display: 'inline-block', marginTop: '1rem', background: '#0f766e', color: '#fff', padding: '0.8rem 1.4rem', borderRadius: '0.7rem', fontWeight: 800, textDecoration: 'none' }}
+                className="btn btn-primary"
+                style={{ display: 'block', width: '100%', textAlign: 'center', padding: '0.9rem 1rem', marginTop: '6px' }}
               >
                 Book this boat
               </Link>
             ) : (
-              <p style={{ marginTop: '1rem', color: 'var(--text-secondary)' }}>Booking opens once the boat has a price.</p>
+              <p style={{ marginTop: '0.9rem', color: 'var(--text-secondary)' }}>Booking opens once the boat has a price.</p>
             )}
           </div>
         </div>
