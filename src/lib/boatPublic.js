@@ -60,6 +60,9 @@ export function boatCheckoutPath(boat, { nights = 0 } = {}) {
     category: 'boats',
     titleEn: boat?.nameEn || '',
     desc: boat?.summaryEn || '',
+    // The section name, so the checkout opens with the same kicker the boat
+    // page carries. A label only: nothing about the charge reads it.
+    section: boatSectionLabel(boat?.kind),
   });
   if (nights > 0) params.set('nights', String(nights));
   // A boat sold on its own carries its own bookable days, so the checkout can

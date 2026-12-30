@@ -17,6 +17,7 @@ import TranslatedText from '@/components/TranslatedText';
 import LegalPoliciesModal from '@/components/LegalPoliciesModal';
 import GroupPriceGrid from '@/components/GroupPriceGrid';
 import { normalizeGroupPricing } from '@/lib/groupPricing';
+import { detailLabel } from '@/lib/detailLabels';
 
 // One money panel for both checkout steps.
 //
@@ -201,6 +202,11 @@ function CheckoutContent() {
   const tier = searchParams.get('tier') || 'economy';
   const tierDesc = searchParams.get('tierDesc') || searchParams.get('desc') || '';
   const itemCustomPolicy = searchParams.get('policy') || searchParams.get('cancellationPolicy') || '';
+  // The trip page's own lines, handed over in the link: the operator's
+  // duration and the section name. A link that carries neither (an old
+  // bookmark, a direct visit) simply renders no facts row.
+  const durationParam = (searchParams.get('duration') || '').trim();
+  const sectionParam = (searchParams.get('section') || '').trim();
 
   // The days this service may be booked on, as the operator set them on the
   // service itself. An empty set means every day, which is the old behaviour.
@@ -3161,28 +3167,60 @@ function CheckoutContent() {
     </>
   );
 
+  // The two lines the trip page carries: the section as a kicker above the
+  // title, and the facts row under the price card. Both are built from values
+  // the link already carries - the operator's duration, the section name, the
+  // child price and the days the service runs on - and every word comes from
+  // the same label table the trip page reads. Nothing is invented, and no
+  // figure here is a price: the money stays in the server quote.
+  const dl = (key, values) => detailLabel(locale, key, values);
+  const sectionLabel = sectionParam || String(category || '').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  const checkoutCity = (searchParams.get('city') || '').trim();
+  const checkoutKicker = [checkoutCity, sectionLabel].filter(Boolean).join(' · ');
+  const runsEveryDay = availability.days.length === 7 && availability.dates.length === 0;
+  const checkoutFacts = [
+    durationParam,
+    runsEveryDay ? dl('everyDay') : '',
+    !checkoutGroupConfig && childPrice > 0 ? dl('childPrice', { price: format(childPrice) }) : '',
+  ].filter(Boolean);
+  const factPillStyle = {
+    display: 'inline-block',
+    fontSize: '0.72rem',
+    fontWeight: 500,
+    color: 'var(--text-secondary)',
+    background: 'var(--bg-secondary, #fff)',
+    border: '1px solid var(--border-medium)',
+    borderRadius: '999px',
+    padding: '5px 10px',
+    whiteSpace: 'nowrap',
+    marginRight: '6px',
+    marginBottom: '6px',
+  };
+
   // 4. DEFAULT INFO FORM STEP (Step 1: details)
   return (
     <main style={{ minHeight: '100vh', paddingBottom: '5rem', background: 'transparent' }}>
       <Navbar />
 
       <div className="container" style={{ paddingTop: 'calc(var(--nav-height) + 3rem)' }}>
+        {/* The page opens the way every detail page now opens: the section as a
+            kicker, then the service name. The figures below are untouched. */}
+        {checkoutKicker ? (
+          <p style={{ margin: '0 0 0.4rem', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--gold-600, #9E7B14)' }}>{checkoutKicker}</p>
+        ) : null}
+        <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.8rem, 4vw, 2.5rem)', margin: '0 0 1.25rem', color: 'var(--text-primary)' }}>
+          <TranslatedText text={titleEn || titleAr} fallback="Travel Excursion" />
+        </h1>
+
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2xl)', alignItems: 'flex-start' }}>
           
-          {/* Order Summary - Moved to top */}
-          <div className="glass-card animate-fade-in-up" style={{ flex: '1 1 320px', padding: '2.5rem', border: '1px solid var(--border-accent)', boxShadow: 'var(--shadow-glow-gold)', textAlign: 'left' }}>
+          {/* Order Summary - the trip page's own price card, with the facts row
+              under it. The figures inside are the server quote, unchanged. */}
+          <div style={{ flex: '1 1 320px', display: 'flex', flexDirection: 'column', gap: '10px', textAlign: 'left' }}>
+          <div className="trip-rail-card" style={{ padding: '1.5rem' }}>
             <h3 style={{ fontSize: 'var(--font-size-xl)', fontWeight: '700', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.8rem', color: 'var(--text-primary)' }}>{translate('summary')}</h3>
-            
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '2rem' }}>
-              <div>
-                <span style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>{translate('serviceRequested')}</span>
-                <h4 style={{ fontSize: '1.2rem', fontWeight: 'bold', color: 'var(--text-primary)', marginTop: '0.2rem' }}>
-                  <TranslatedText text={titleEn || titleAr} fallback="Travel Excursion" />
-                </h4>
-                {locale === 'ar' && titleEn && (
-                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontFamily: 'var(--font-en)', margin: 0 }}>{titleEn}</p>
-                )}
-              </div>
 
             {/* The party-size grid sits with the totals, at the top of the page:
                 the guest sees every group price before the form, on a phone
@@ -3214,6 +3252,15 @@ function CheckoutContent() {
               <span>🔒</span>
               <span>{translate('sslNotice')}</span>
             </div>
+          </div>
+
+          {checkoutFacts.length > 0 ? (
+            <div>
+              {checkoutFacts.map((fact) => (
+                <span key={fact} style={factPillStyle}>{fact}</span>
+              ))}
+            </div>
+          ) : null}
           </div>
 
           {/* Form */}

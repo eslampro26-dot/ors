@@ -221,6 +221,8 @@ export default async function PackageDetailPage({ params, searchParams }) {
     if (pkg.stopSale.from) bookParams.set('stopFrom', pkg.stopSale.from);
     if (pkg.stopSale.to) bookParams.set('stopTo', pkg.stopSale.to);
   }
+  bookParams.set('section', categoryName);
+  if (duration) bookParams.set('duration', duration);
   if (name) bookParams.set('titleEn', name);
   if (pkg.titleAr) bookParams.set('titleAr', pkg.titleAr);
   const bookHref = `/checkout?${bookParams.toString()}`;

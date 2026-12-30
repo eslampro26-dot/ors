@@ -307,6 +307,7 @@ export default async function TripPage({ params, searchParams }) {
     city: cityName,
     category,
     tier: tier?.id || 'economy',
+    section: categoryName,
     tierDesc: tiers.length > 1 ? tripTierExcerpt(trip, tier?.id) : '',
     childPrice: String(tier?.childPrice ?? trip.childPrice ?? 0),
     infantPrice: String(tier?.infantPrice ?? trip.infantPrice ?? 0),
@@ -325,6 +326,9 @@ export default async function TripPage({ params, searchParams }) {
     stopTo: trip.stopSale?.to || '',
     policy: trip.customCancellationPolicy || '',
   });
+  // The duration rides along so the checkout can show the same facts line the
+  // trip page shows. It is a label, never a price: the charge is the quote's.
+  if (duration) checkoutParams.set('duration', duration);
   const checkoutHref = `/checkout?${checkoutParams.toString()}`;
 
   const breadcrumbJson = {
