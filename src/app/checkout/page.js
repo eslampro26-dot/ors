@@ -3203,35 +3203,19 @@ function CheckoutContent() {
     marginBottom: '6px',
   };
 
-  // 4. DEFAULT INFO FORM STEP (Step 1: details)
-  return (
-    <main style={{ minHeight: '100vh', paddingBottom: '5rem', background: 'transparent' }}>
-      <Navbar />
-
-      <div className="container" style={{ paddingTop: 'calc(var(--nav-height) + 3rem)' }}>
-        {/* The page opens the way every detail page now opens: the section as a
-            kicker, then the service name. The figures below are untouched. */}
-        {checkoutKicker ? (
-          <p style={{ margin: '0 0 0.4rem', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--gold-600, #9E7B14)' }}>{checkoutKicker}</p>
-        ) : null}
-        <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.8rem, 4vw, 2.5rem)', margin: '0 0 1.25rem', color: 'var(--text-primary)' }}>
-          <TranslatedText text={titleEn || titleAr} fallback="Travel Excursion" />
-        </h1>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2xl)', alignItems: 'flex-start' }}>
-          
-          {/* Order Summary - the trip page's own price card, with the facts row
-              under it. The figures inside are the server quote, unchanged. */}
-          <div style={{ flex: '1 1 320px', display: 'flex', flexDirection: 'column', gap: '10px', textAlign: 'left' }}>
+  // The Order Summary card, with the facts row under it: the trip page's own
+  // price card, filled from the server quote. Rendered inside the form, after the
+  // customer details and before the payment methods, on every width.
+  const summaryBlock = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', textAlign: 'left' }}>
           <div className="trip-rail-card" style={{ padding: '1.5rem' }}>
             <h3 style={{ fontSize: 'var(--font-size-xl)', fontWeight: '700', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.8rem', color: 'var(--text-primary)' }}>{translate('summary')}</h3>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '2rem' }}>
 
-            {/* The party-size grid sits with the totals, at the top of the page:
-                the guest sees every group price before the form, on a phone
-                without scrolling. Same component and same look as on the trip
-                page; it writes the same traveller state the steppers use. */}
+            {/* The party-size grid opens the card, above the price, the way the
+                trip page card now does. Same component and same look; it writes
+                the same traveller state the steppers use. */}
             {checkoutGroupConfig ? (
               <div style={{ marginBottom: '1.5rem' }}>
                 <GroupPriceGrid
@@ -3267,10 +3251,28 @@ function CheckoutContent() {
               ))}
             </div>
           ) : null}
-          </div>
+    </div>
+  );
+
+  // 4. DEFAULT INFO FORM STEP (Step 1: details)
+  return (
+    <main style={{ minHeight: '100vh', paddingBottom: '5rem', background: 'transparent' }}>
+      <Navbar />
+
+      <div className="container" style={{ paddingTop: 'calc(var(--nav-height) + 3rem)' }}>
+        {/* The page opens the way every detail page now opens: the section as a
+            kicker, then the service name. The figures below are untouched. */}
+        {checkoutKicker ? (
+          <p style={{ margin: '0 0 0.4rem', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--gold-600, #9E7B14)' }}>{checkoutKicker}</p>
+        ) : null}
+        <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.8rem, 4vw, 2.5rem)', margin: '0 0 1.25rem', color: 'var(--text-primary)' }}>
+          <TranslatedText text={titleEn || titleAr} fallback="Travel Excursion" />
+        </h1>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2xl)', alignItems: 'stretch', maxWidth: '760px' }}>
 
           {/* Form */}
-          <div className="glass-card animate-fade-in-up" style={{ flex: '1 1 500px', textAlign: isAr ? 'right' : 'left' }}>
+          <div className="glass-card animate-fade-in-up" style={{ textAlign: isAr ? 'right' : 'left' }}>
             <h2 style={{ fontSize: 'var(--font-size-2xl)', fontWeight: '800', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>{translate('title')}</h2>
             <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem', fontSize: '0.9rem' }}>{translate('subtitle')}</p>
 
@@ -4020,6 +4022,10 @@ function CheckoutContent() {
                   </div>
                 );
               })()}
+
+              {/* The Order Summary, under the customer details and above the
+                  payment methods, on every width. */}
+              {summaryBlock}
 
               {/* Payment, at the end of the same page: methods, the chosen
                   method's own form, and the one button that commits. */}
