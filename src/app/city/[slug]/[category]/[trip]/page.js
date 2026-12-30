@@ -5,6 +5,7 @@ import { cities, getCategoryName, getTripTiers, displayDuration } from '@/lib/da
 import { getTripsCached, getSettingsCached, withFallback } from '@/lib/data-cache';
 import { findTripBySlug, tripPath, tripPageOutcome } from '@/lib/trip-url';
 import Navbar from '@/components/navigation/Navbar';
+import GroupPriceGrid from '@/components/GroupPriceGrid';
 import RichText from '@/components/RichText';
 import { cleanTitle, tripTierExcerpt, plainText } from '@/lib/text';
 import { fromPriceOf, unitPriceFor } from '@/lib/pricing';
@@ -492,17 +493,26 @@ export default async function TripPage({ params, searchParams }) {
                 {/* One price for the selected category. The per-person ladder is
                     stated once, in the block on the left. */}
                 {groupConfig ? (
-                  <p style={{ margin: '0 0 0.9rem', fontFamily: 'var(--font-title)', fontSize: '1.2rem', fontWeight: 800, color: 'var(--emerald-600)', lineHeight: 1.3 }}>
-                    {detailLabel(locale, 'groupFrom', { price: money(groupLowest || 0) })}
-                  </p>
-                ) : price > 0 ? (
-                  <p style={{ margin: '0 0 0.9rem', fontFamily: 'var(--font-title)', fontSize: '1.45rem', fontWeight: 800, color: 'var(--emerald-600)', lineHeight: 1.2 }}>
-                    {money(price)}
-                  </p>
-                ) : null}
-                <Link href={checkoutHref} className="btn btn-primary" style={{ display: 'block', textAlign: 'center' }}>
-                  {trip.confirmationType === 'on-request' ? 'Request to book' : t('bookThisTrip')}
-                </Link>
+                  <GroupPriceGrid
+                    locale={locale}
+                    bands={groupConfig.bands}
+                    maxPerBooking={groupConfig.maxPerBooking}
+                    checkoutHref={checkoutHref}
+                    initial={{ adults: 1, children: 0, infants: 0 }}
+                    bookLabel={trip.confirmationType === 'on-request' ? 'Request to book' : t('bookThisTrip')}
+                  />
+                ) : (
+                  <>
+                    {price > 0 ? (
+                      <p style={{ margin: '0 0 0.9rem', fontFamily: 'var(--font-title)', fontSize: '1.45rem', fontWeight: 800, color: 'var(--emerald-600)', lineHeight: 1.2 }}>
+                        {money(price)}
+                      </p>
+                    ) : null}
+                    <Link href={checkoutHref} className="btn btn-primary" style={{ display: 'block', textAlign: 'center' }}>
+                      {trip.confirmationType === 'on-request' ? 'Request to book' : t('bookThisTrip')}
+                    </Link>
+                  </>
+                )}
                 {trip.confirmationType === 'on-request' && (
                   <p style={{ margin: '0.5rem 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
                     Not confirmed yet: we check availability and come back to you.
@@ -513,9 +523,6 @@ export default async function TripPage({ params, searchParams }) {
                   {availabilityText && <li>{t('availability')}: {availabilityText}</li>}
                   {!groupConfig && tier?.childPrice > 0 && <li>{t('childPrice', { price: money(tier.childPrice) })}</li>}
                   {!groupConfig && tier?.infantPrice > 0 && <li>{t('infantPrice', { price: money(tier.infantPrice) })}</li>}
-                  {groupConfig && groupConfig.maxPerBooking > 0 && (
-                    <li>{detailLabel(locale, 'groupMaxPeople', { count: groupConfig.maxPerBooking })}</li>
-                  )}
                   {meetingPoint && (
                     <li>
                       <a href={meetingPoint} target="_blank" rel="noopener noreferrer">{t('openMeetingPoint')}</a>

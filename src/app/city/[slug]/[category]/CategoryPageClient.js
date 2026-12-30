@@ -22,6 +22,8 @@ import { tripTierExcerpt } from '@/lib/text';
 import { unitPriceFor } from '@/lib/pricing';
 import { storedPriceLadder } from '@/lib/personPricing';
 import { personLabel } from '@/lib/detailLabels';
+import GroupPriceGrid from '@/components/GroupPriceGrid';
+import { normalizeGroupPricing } from '@/lib/groupPricing';
 
 
 // Restaurants and cafes are places, not products: their stored 1 is a
@@ -628,6 +630,8 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
         const mdLadder = isVenue ? [] : storedPriceLadder({ tier: mdTier, record: mdTrip });
         const mdActivePrice = mdTier?.price || mdTrip.price;
         const mdChargePrice = mdActivePrice;
+        // The group-size grid, only for a record whose stored table can price a party.
+        const mdGroup = isVenue ? null : normalizeGroupPricing(mdTrip, mdTier?.id || 'economy');
         const capLocale = locale ? locale.charAt(0).toUpperCase() + locale.slice(1) : 'En';
         const tripTitle = mdTrip[`title${capLocale}`] || mdTrip.titleEn || mdTrip.titleAr || '';
         const tierLabel = mdTier ? (mdTier.names?.[locale] || mdTier.names?.en || '') : '';
@@ -644,6 +648,10 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
           watchYT:       { ar: 'مشاهدة على يوتيوب', de: 'Auf YouTube ansehen', fr: 'Voir sur YouTube', es: 'Ver en YouTube', it: 'Guarda su YouTube', ru: 'На YouTube', tr: "YouTube'da izle", zh: '在YouTube上观看', ja: 'YouTubeで見る', en: 'Watch on YouTube' },
         };
         const lbl = (key) => L[key]?.[locale] || L[key]?.en || '';
+
+        // The checkout handoff, built once: the grid appends the party size it
+        // chose, and the plain book button uses it unchanged.
+        const mdCheckoutHref = `/checkout?tripId=${mdTrip.id}&price=${mdChargePrice}&titleAr=${encodeURIComponent(mdTiers.length > 1 ? (mdTrip.titleAr + ' - ' + (mdTier?.names?.ar || '')) : mdTrip.titleAr)}&titleEn=${encodeURIComponent(mdTiers.length > 1 ? ((mdTrip.titleEn || mdTrip.titleAr) + ' - ' + (mdTier?.names?.en || '')) : (mdTrip.titleEn || mdTrip.titleAr))}&type=trip&city=${encodeURIComponent(locCityName)}&category=${category}&tier=${mdTier?.id || 'economy'}&tierDesc=${encodeURIComponent(mdTiers.length > 1 ? tripTierExcerpt(mdTrip, mdTier?.id, locale) : '')}&childPrice=${mdTier?.childPrice ?? mdTrip.childPrice ?? 0}&childPrice2=${mdTier?.childPrice2 ?? mdTrip.childPrice2 ?? ''}&infantPrice=${mdTier?.infantPrice ?? mdTrip.infantPrice ?? 0}&additionalPersonPrice=${mdTier?.additionalPersonPrice ?? mdTrip.additionalPersonPrice ?? 0}&extraPersonTiers=${encodeURIComponent(JSON.stringify(mdTrip.extraPersonTiers || []))}&allowedRequests=${encodeURIComponent(JSON.stringify(mdTrip.specialRequests || []))}&allowedAddons=${encodeURIComponent(JSON.stringify(mdTrip.allowedAddons || []))}&policy=${encodeURIComponent(mdTrip.customCancellationPolicy || '')}`;
 
         return (
           <div
@@ -898,14 +906,27 @@ export default function CategoryPageClient({ slug, category, initialTrips }) {
                   </div>
                 )}
 
-                {/* Book Now */}
-                <a
-                  href={`/checkout?tripId=${mdTrip.id}&price=${mdChargePrice}&titleAr=${encodeURIComponent(mdTiers.length > 1 ? (mdTrip.titleAr + ' - ' + (mdTier?.names?.ar || '')) : mdTrip.titleAr)}&titleEn=${encodeURIComponent(mdTiers.length > 1 ? ((mdTrip.titleEn || mdTrip.titleAr) + ' - ' + (mdTier?.names?.en || '')) : (mdTrip.titleEn || mdTrip.titleAr))}&type=trip&city=${encodeURIComponent(locCityName)}&category=${category}&tier=${mdTier?.id || 'economy'}&tierDesc=${encodeURIComponent(mdTiers.length > 1 ? tripTierExcerpt(mdTrip, mdTier?.id, locale) : '')}&childPrice=${mdTier?.childPrice ?? mdTrip.childPrice ?? 0}&childPrice2=${mdTier?.childPrice2 ?? mdTrip.childPrice2 ?? ''}&infantPrice=${mdTier?.infantPrice ?? mdTrip.infantPrice ?? 0}&additionalPersonPrice=${mdTier?.additionalPersonPrice ?? mdTrip.additionalPersonPrice ?? 0}&extraPersonTiers=${encodeURIComponent(JSON.stringify(mdTrip.extraPersonTiers || []))}&allowedRequests=${encodeURIComponent(JSON.stringify(mdTrip.specialRequests || []))}&allowedAddons=${encodeURIComponent(JSON.stringify(mdTrip.allowedAddons || []))}&policy=${encodeURIComponent(mdTrip.customCancellationPolicy || '')}`}
-                  className="btn btn-primary"
-                  style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.6rem', padding: '15px', fontSize: '1.05rem', fontWeight: '800', borderRadius: '12px', boxShadow: '0 4px 20px rgba(201,162,39,0.3)', textDecoration: 'none' }}
-                >
-                  🛒 {lbl('bookNow')}
-                </a>
+                {/* Book Now: a service with group pricing shows the party-size grid and
+                    the steppers, so the guest picks the size before booking; every
+                    other service keeps the single book button. */}
+                {mdGroup ? (
+                  <GroupPriceGrid
+                    locale={locale}
+                    bands={mdGroup.bands}
+                    maxPerBooking={mdGroup.maxPerBooking}
+                    checkoutHref={mdCheckoutHref}
+                    initial={{ adults: 1, children: 0, infants: 0 }}
+                    bookLabel={`🛒 ${lbl('bookNow')}`}
+                  />
+                ) : (
+                  <a
+                    href={`/checkout?tripId=${mdTrip.id}&price=${mdChargePrice}&titleAr=${encodeURIComponent(mdTiers.length > 1 ? (mdTrip.titleAr + ' - ' + (mdTier?.names?.ar || '')) : mdTrip.titleAr)}&titleEn=${encodeURIComponent(mdTiers.length > 1 ? ((mdTrip.titleEn || mdTrip.titleAr) + ' - ' + (mdTier?.names?.en || '')) : (mdTrip.titleEn || mdTrip.titleAr))}&type=trip&city=${encodeURIComponent(locCityName)}&category=${category}&tier=${mdTier?.id || 'economy'}&tierDesc=${encodeURIComponent(mdTiers.length > 1 ? tripTierExcerpt(mdTrip, mdTier?.id, locale) : '')}&childPrice=${mdTier?.childPrice ?? mdTrip.childPrice ?? 0}&childPrice2=${mdTier?.childPrice2 ?? mdTrip.childPrice2 ?? ''}&infantPrice=${mdTier?.infantPrice ?? mdTrip.infantPrice ?? 0}&additionalPersonPrice=${mdTier?.additionalPersonPrice ?? mdTrip.additionalPersonPrice ?? 0}&extraPersonTiers=${encodeURIComponent(JSON.stringify(mdTrip.extraPersonTiers || []))}&allowedRequests=${encodeURIComponent(JSON.stringify(mdTrip.specialRequests || []))}&allowedAddons=${encodeURIComponent(JSON.stringify(mdTrip.allowedAddons || []))}&policy=${encodeURIComponent(mdTrip.customCancellationPolicy || '')}`}
+                    className="btn btn-primary"
+                    style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.6rem', padding: '15px', fontSize: '1.05rem', fontWeight: '800', borderRadius: '12px', boxShadow: '0 4px 20px rgba(201,162,39,0.3)', textDecoration: 'none' }}
+                  >
+                    🛒 {lbl('bookNow')}
+                  </a>
+                )}
 
                 {/* Verified Reviews Section */}
                 <ServiceReviews serviceId={mdTrip.id} locale={locale} />

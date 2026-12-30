@@ -15,6 +15,8 @@ import { useSettings } from '@/hooks/useSettings';
 import DafahSimulatedGateway from '@/components/DafahSimulatedGateway';
 import TranslatedText from '@/components/TranslatedText';
 import LegalPoliciesModal from '@/components/LegalPoliciesModal';
+import GroupPriceGrid from '@/components/GroupPriceGrid';
+import { normalizeGroupPricing } from '@/lib/groupPricing';
 
 // One money panel for both checkout steps.
 //
@@ -246,14 +248,20 @@ function CheckoutContent() {
   const hotelNights = Math.max(1, parseInt(searchParams.get('nights') || '1', 10) || 1);
   const hotelCheckIn = searchParams.get('checkIn') || '';
   const hotelCheckOut = searchParams.get('checkOut') || '';
+  // A trip page hands the party size it already chose to the checkout, so the
+  // guest does not pick it twice. Adults default to 1 when the link carries
+  // nothing, exactly as before.
+  const initialAdultsParam = Math.max(1, parseInt(searchParams.get('adults') || searchParams.get('travelers') || '1', 10) || 1);
+  const initialChildrenParam = Math.max(0, parseInt(searchParams.get('children') || '0', 10) || 0);
+  const initialInfantsParam = Math.max(0, parseInt(searchParams.get('infants') || '0', 10) || 0);
   const initialTravelers = isHotelBooking
     ? (hotelOccupancy === 'single' ? 1 : hotelOccupancy === 'triple' ? 3 : 2)
-    : 1;
+    : initialAdultsParam;
 
   // Customer State
   const [travelers, setTravelers] = useState(initialTravelers);
-  const [children, setChildren] = useState(0);
-  const [infants, setInfants] = useState(0);
+  const [children, setChildren] = useState(initialChildrenParam);
+  const [infants, setInfants] = useState(initialInfantsParam);
   const [customerName, setCustomerName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -504,6 +512,11 @@ function CheckoutContent() {
 
   // Group pricing: the server quote carries the per-booking capacity, so the
   // plus buttons stop at the same number the server enforces.
+  // The stored table behind the grid. Read from the same catalogue record the
+  // quote is priced from, so the chips and the charge cannot disagree.
+  const checkoutGroupConfig = catalogRecord && !isHotelBooking
+    ? normalizeGroupPricing(catalogRecord, tier)
+    : null;
   const groupMax = Number(currentQuote?.groupPricing?.maxPerBooking) || 0;
   const groupPassengers = Number(currentQuote?.groupPricing?.passengers) || (travelers + children + infants);
   const atCapacity = groupMax > 0 && groupPassengers >= groupMax;
@@ -713,12 +726,13 @@ function CheckoutContent() {
 
   const [formErrors, setFormErrors] = useState({});
 
-  // Handle Details Form Submission
-  const handleProceedToPayment = (e) => {
-    e.preventDefault();
+  // Everything the checkout refuses to submit without: a live quote, a name, an
+  // email, a phone, a bookable date and the two agreements. Returns true when
+  // the details pass, so the single confirm button can call it before it pays.
+  const validateDetails = () => {
     if (!quoteCanProceed) {
       setFormErrors({ quote: 'We could not verify the price or a selected extra. Remove the unavailable extra or retry.' });
-      return;
+      return false;
     }
 
     const errors = {};
@@ -736,19 +750,19 @@ function CheckoutContent() {
     else if (!isHotelBooking && closedReason(bookingDate)) errors.date = closedReason(bookingDate);
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
-      return;
+      return false;
     }
     if (!cancellationAccepted) {
       setFormErrors({ policy: locale === 'ar'
         ? 'يرجى قراءة وتحديد الموافقة على سياسة الإلغاء والاسترداد الموضحة أعلاه للمتابعة.'
         : 'Please check and agree to the Cancellation & Refund Policy terms above to proceed.' });
-      return;
+      return false;
     }
     if (!termsAccepted) {
       setFormErrors({ terms: locale === 'ar'
         ? 'يرجى الموافقة على الشروط والأحكام وسياسة الخصوصية للمتابعة.'
         : (translate('termsAlert') || 'Please agree to the Terms & Conditions and Policies to proceed.') });
-      return;
+      return false;
     }
     setFormErrors({});
     // Generate electronic signature when proceeding to payment
@@ -768,8 +782,31 @@ function CheckoutContent() {
     };
     setElectronicSignature(signature);
     setSignatureTimestamp(new Date().toISOString());
-    setCheckoutStep('payment');
+    return true;
   };
+
+  // The one button at the end of the flow. It checks the details, then commits
+  // with whichever method is selected - the same handlers the method cards used
+  // to reach on the old second screen. PayPal is the one exception: its own
+  // button is the commit, because the PayPal SDK renders and owns that button.
+  const handleConfirmOrder = () => {
+    if (!validateDetails()) {
+      const firstError = document.querySelector('[role="alert"]');
+      if (firstError && firstError.scrollIntoView) firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (paymentTab === 'later') { handleCashPayment(); return; }
+    if (selectedPayMethod === 'apple_pay') { handleApplePayPayment(); return; }
+    if (showGooglePay && selectedPayMethod === 'google_pay') { handleGooglePayPayment(); return; }
+    if (PAYTABS_ENABLED && selectedPayMethod === 'paytabs') { handlePaytabsPayment(); return; }
+    handleXPayPayment();
+  };
+
+  const confirmOrderLabel = {
+    ar: 'تأكيد الطلب', en: 'Confirm order', de: 'Bestellung bestätigen', fr: 'Confirmer la commande',
+    es: 'Confirmar pedido', it: 'Conferma ordine', ru: 'Подтвердить заказ', tr: 'Siparişi onayla',
+    zh: '确认订单', ja: '注文を確定',
+  }[locale] || 'Confirm order';
 
   // Direct Visa / Card Payment (Custom Gateway)
   const handleSimulatedCardPayment = async () => {
@@ -1464,7 +1501,7 @@ function CheckoutContent() {
 
   // Load PayPal SDK Dynamically
   useEffect(() => {
-    if (checkoutStep !== 'payment' || window.paypal || selectedPayMethod !== 'paypal') {
+    if (window.paypal || selectedPayMethod !== 'paypal') {
       if (window.paypal) setPaypalLoaded(true);
       return;
     }
@@ -1484,7 +1521,7 @@ function CheckoutContent() {
 
   // Render PayPal Buttons once SDK is loaded
   useEffect(() => {
-    if (!paypalLoaded || !window.paypal || checkoutStep !== 'payment' || selectedPayMethod !== 'paypal') return;
+    if (!paypalLoaded || !window.paypal || selectedPayMethod !== 'paypal') return;
 
     const container = document.getElementById('paypal-button-container');
     if (container) container.innerHTML = '';
@@ -2340,108 +2377,13 @@ function CheckoutContent() {
   }
 
   // 3. SECURE GATEWAY / PAYMENT METHOD CHOICE (Step 2)
-  if (checkoutStep === 'payment') {
-    const isAr = locale === 'ar';
-    return (
-      <main style={{ minHeight: '100vh', paddingBottom: '5rem', background: 'transparent' }}>
-        <Navbar />
-        
-        {/* Processing overlay for simulated wallets */}
-        {isSimulatingPayment && (
-          <div style={{
-            position: 'fixed',
-            top: 0, left: 0, right: 0, bottom: 0,
-            background: 'var(--bg-glass-strong)',
-            backdropFilter: 'blur(8px)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '1.5rem',
-            zIndex: 9999,
-            textAlign: 'center',
-            padding: '2rem'
-          }}>
-            <div className="spinner" style={{
-              width: '50px',
-              height: '50px',
-              border: '4px solid var(--border-medium)',
-              borderTop: '4px solid var(--gold-500)',
-              borderRadius: '50%',
-              animation: 'spin 1s linear infinite'
-            }} />
-            <p style={{ fontWeight: 'bold', fontSize: '1.1rem', color: 'var(--text-primary)' }}>
-              {translate('simulatingMsg')}
-            </p>
-            <style jsx>{`
-              @keyframes spin {
-                0% { transform: rotate(0deg); }
-                100% { transform: rotate(360deg); }
-              }
-            `}</style>
-          </div>
-        )}
-
-        <div className="container" style={{ paddingTop: 'calc(var(--nav-height) + 3rem)' }}>
-          {submitError && (
-            <div style={{
-              marginBottom: '1.5rem',
-              padding: '1rem 1.2rem',
-              borderRadius: '10px',
-              background: 'rgba(239, 68, 68, 0.08)',
-              border: '1px solid rgba(239, 68, 68, 0.4)',
-              color: '#f87171',
-              fontWeight: 600,
-              fontSize: '0.95rem'
-            }}>
-              ⚠️ {submitError}
-            </div>
-          )}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2xl)' }}>
-            
-            {/* Top: Order Summary */}
-            <div className="glass-card animate-fade-in-up" style={{ padding: '2.5rem', border: '1px solid var(--border-accent)', boxShadow: 'var(--shadow-glow-gold)', textAlign: 'left' }}>
-              <h3 style={{ fontSize: 'var(--font-size-xl)', fontWeight: '700', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.8rem', color: 'var(--text-primary)' }}>{translate('summary')}</h3>
-              
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '2rem' }}>
-                <div>
-                  <span style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>{translate('serviceRequested')}</span>
-                  <h4 style={{ fontSize: '1.2rem', fontWeight: 'bold', color: 'var(--text-primary)', marginTop: '0.2rem' }}>
-                    <TranslatedText text={titleEn || titleAr} fallback="Travel Excursion" />
-                  </h4>
-                  {tier && (
-                    <div style={{ marginTop: '0.4rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <span style={{
-                        display: 'inline-block',
-                        padding: '2px 10px',
-                        borderRadius: '20px',
-                        fontSize: '0.75rem',
-                        fontWeight: '700',
-                        background: tier === 'vip' ? 'linear-gradient(135deg, #f59e0b, #d97706)' : (tier === 'business' ? 'linear-gradient(135deg, #3b82f6, #1d4ed8)' : 'rgba(255,255,255,0.1)'),
-                        color: '#ffffff',
-                        textTransform: 'uppercase'
-                      }}>
-                        {tier === 'vip' ? '👑 VIP' : (tier === 'business' ? '💼 Business' : '🎫 Economy')}
-                      </span>
-                      {tierDesc && (
-                        <p style={{ fontSize: '0.85rem', color: 'var(--gold-400)', margin: 0, fontWeight: '500' }}>
-                          {tierDesc}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <PriceSummary summary={summary} translate={translate} format={format} isAr={isAr} />
-              </div>
-
-              <div style={{ marginTop: '1.5rem', display: 'flex', gap: '0.5rem', color: 'var(--text-tertiary)', fontSize: '0.8rem', lineHeight: '1.4' }}>
-                <span>🔒</span>
-                <span>{translate('sslNotice')}</span>
-              </div>
-            </div>
-
-            {/* Bottom: Payment options & Tab control */}
+  // The payment panel: method selector, the chosen method's own form and its
+  // commit control. It renders inside the details step (see the form below),
+  // directly after the totals, so there is no second screen and no intermediate
+  // "proceed" click.
+  const paymentPanel = (
+    <>
+{/* Bottom: Payment options & Tab control */}
             <div className="glass-card animate-fade-in-up" style={{ padding: '2.5rem', textAlign: isAr ? 'right' : 'left' }}>
               <h2 style={{ fontSize: 'var(--font-size-2xl)', fontWeight: '800', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>{translate('secureGateways')}</h2>
               <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem', fontSize: '0.9rem' }}>{translate('paymentDesc')}</p>
@@ -2717,37 +2659,7 @@ function CheckoutContent() {
                             </div>
                           </div>
 
-                          {/* Pay with Card (Primary Live Gateway) */}
-                          <button
-                            type="button"
-                            onClick={() => handleXPayPayment()}
-                            disabled={isSimulatingPayment}
-                            className="btn btn-primary"
-                            style={{
-                              width: '100%',
-                              padding: '1.1rem',
-                              fontWeight: 'bold',
-                              fontSize: '1.05rem',
-                              borderRadius: '10px',
-                              background: isSimulatingPayment ? '#333' : 'linear-gradient(135deg, #10b981, #059669)',
-                              color: '#fff',
-                              boxShadow: '0 4px 18px rgba(16,185,129,0.35)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: '8px',
-                              cursor: isSimulatingPayment ? 'wait' : 'pointer'
-                            }}
-                          >
-                            {isSimulatingPayment ? (
-                              <span>⏳ Connecting to Secure Card Gateway...</span>
-                            ) : (
-                              <>
-                                <span>🔒</span>
-                                <span>{`Proceed to Secure Card Payment (${displayTotal})`}</span>
-                              </>
-                            )}
-                          </button>
+                          
                         </div>
                       );
                     })()}
@@ -3079,37 +2991,7 @@ function CheckoutContent() {
                         </div>
                       </div>
 
-                      {/* Apple Pay Button */}
-                      <button
-                        type="button"
-                        onClick={() => handleApplePayPayment()}
-                        disabled={isSimulatingPayment}
-                        style={{
-                          width: '100%',
-                          height: '56px',
-                          background: isSimulatingPayment ? '#333333' : '#000000',
-                          border: '1.5px solid rgba(255,255,255,0.25)',
-                          borderRadius: '10px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          cursor: isSimulatingPayment ? 'wait' : 'pointer',
-                          boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
-                          transition: 'all 0.2s ease',
-                          gap: '10px'
-                        }}
-                      >
-                        {isSimulatingPayment ? (
-                          <span style={{ color: '#fff', fontSize: '0.95rem' }}>{isAr ? '⏳ جارٍ المعالجة وتأكيد الدفع...' : '⏳ Processing payment...'}</span>
-                        ) : (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span style={{ color: '#fff', fontSize: '1.4rem', lineHeight: 1 }}></span>
-                            <span style={{ color: '#fff', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif', fontWeight: '700', fontSize: '1.1rem' }}>
-                              Pay {displayTotal}
-                            </span>
-                          </div>
-                        )}
-                      </button>
+                      
                     </div>
                   )}
 
@@ -3259,57 +3141,13 @@ function CheckoutContent() {
                     </div>
                   </div>
                   
-                  <button 
-                    onClick={handleCashPayment} 
-                    className="btn" 
-                    style={{ 
-                      width: '100%', 
-                      padding: '1.2rem', 
-                      fontWeight: '800', 
-                      fontSize: '1.1rem',
-                      background: 'var(--gradient-gold)',
-                      color: '#000000',
-                      border: 'none',
-                      borderRadius: '12px',
-                      cursor: 'pointer',
-                      boxShadow: 'var(--shadow-glow-gold)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.5rem'
-                    }}
-                  >
-                    <span>✅</span>
-                    <span>{translate('cashBtn')}</span>
-                  </button>
                 </div>
               )}
 
-              {/* Edit Back button */}
-              <button 
-                onClick={() => setCheckoutStep('details')} 
-                style={{ 
-                  marginTop: '2rem', 
-                  color: 'var(--text-tertiary)', 
-                  background: 'none', 
-                  border: 'none', 
-                  cursor: 'pointer', 
-                  display: 'flex', 
-                  gap: '0.5rem', 
-                  alignItems: 'center', 
-                  fontSize: '0.9rem',
-                  flexDirection: isAr ? 'row' : 'row-reverse' 
-                }}
-              >
-                {translate('editBtn')}
-              </button>
+              
             </div>
-
-          </div>
-        </div>
-      </main>
-    );
-  }
+    </>
+  );
 
   // 4. DEFAULT INFO FORM STEP (Step 1: details)
   return (
@@ -3348,7 +3186,7 @@ function CheckoutContent() {
             <h2 style={{ fontSize: 'var(--font-size-2xl)', fontWeight: '800', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>{translate('title')}</h2>
             <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem', fontSize: '0.9rem' }}>{translate('subtitle')}</p>
 
-            <form onSubmit={handleProceedToPayment} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            <form onSubmit={(e) => { e.preventDefault(); handleConfirmOrder(); }} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
               {formErrors.quote && <p role="alert" style={{ color: 'var(--coral-600)' }}>{formErrors.quote}</p>}
               
               {/* Full Name */}
@@ -3535,6 +3373,28 @@ function CheckoutContent() {
                   {isAr ? 'اختيار اللغة يساعدنا في توفير خدمة أفضل وتنسيق الرحلة بلغتك المفضلة' : 'Selecting your preferred language helps us coordinate the tour in your language'}
                 </p>
               </div>
+
+              {/* The party-size grid: the same table the server prices from, with the
+                  chip for the current party size lit. It writes the same traveller
+                  state the steppers below use, so the quote follows either control. */}
+              {checkoutGroupConfig ? (
+                <div style={{ padding: '0.9rem 1rem', borderRadius: '12px', background: 'rgba(201,162,39,0.06)', border: '1px solid rgba(201,162,39,0.28)' }}>
+                  <GroupPriceGrid
+                    locale={locale}
+                    bands={checkoutGroupConfig.bands}
+                    maxPerBooking={checkoutGroupConfig.maxPerBooking}
+                    counts={{ adults: travelers, children, infants }}
+                    onCountsChange={(next) => {
+                      setTravelers(Math.max(1, Number(next.adults) || 1));
+                      setChildren(Math.max(0, Number(next.children) || 0));
+                      setInfants(Math.max(0, Number(next.infants) || 0));
+                    }}
+                    showSteppers={false}
+                    showBook={false}
+                    compact
+                  />
+                </div>
+              ) : null}
 
               {/* Travelers count (synced & locked to Hotel Occupancy for Hotels; adjustable for Trips) */}
               {isHotelBooking ? (
@@ -4095,6 +3955,10 @@ function CheckoutContent() {
                 );
               })()}
 
+              {/* Payment, at the end of the same page: methods, the chosen
+                  method's own form, and the one button that commits. */}
+              {paymentPanel}
+
               {(formErrors.policy || formErrors.terms || formErrors.date) && (
                 <div style={{
                   padding: '0.8rem 1rem', borderRadius: 'var(--radius-md)',
@@ -4116,13 +3980,21 @@ function CheckoutContent() {
                   We check availability and come back to you by email. Nothing is confirmed until you hear from us.
                 </div>
               )}
-              <button 
-                type="submit" 
-                className="btn btn-primary"
-                style={{ width: '100%', padding: '1.1rem', marginTop: '1rem', display: 'flex', justifyContent: 'center', gap: '0.5rem', fontSize: '1.05rem', cursor: 'pointer', border: 'none' }}
-              >
-                {currentQuote?.confirmationType === 'on-request' ? 'Send request' : translate('submitBtn')}
-              </button>
+              {!(paymentTab === 'now' && selectedPayMethod === 'paypal') && (
+                <button
+                  type="button"
+                  onClick={handleConfirmOrder}
+                  disabled={isSimulatingPayment}
+                  className="btn btn-primary"
+                  style={{ width: '100%', padding: '1.1rem', marginTop: '1rem', display: 'flex', justifyContent: 'center', gap: '0.5rem', fontSize: '1.05rem', cursor: isSimulatingPayment ? 'wait' : 'pointer', border: 'none' }}
+                >
+                  {isSimulatingPayment
+                    ? (isAr ? '⏳ جارٍ تأكيد الطلب...' : '⏳ Confirming your order...')
+                    : (currentQuote?.confirmationType === 'on-request'
+                      ? (isAr ? 'إرسال الطلب' : 'Send request')
+                      : `${confirmOrderLabel}${displayTotal ? ` · ${displayTotal}` : ''}`)}
+                </button>
+              )}
 
             </form>
           </div>
