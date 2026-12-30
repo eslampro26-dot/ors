@@ -33,7 +33,11 @@ export function todayString(now = new Date()) {
  */
 export function normalizeAvailability(record = {}) {
   const rawDays = Array.isArray(record.availableDays) ? record.availableDays : [];
-  const days = [...new Set(rawDays.map(Number).filter((d) => WEEKDAYS.includes(d)))].sort((a, b) => a - b);
+  // The admin writes the week as 1 = Monday ... 7 = Sunday, and Date#getDay
+  // reads Sunday as 0. A stored 7 is Sunday, so it is folded to 0 here instead
+  // of being dropped: a service marked every day was losing Sunday, and a
+  // Sunday-only service had no open day at all.
+  const days = [...new Set(rawDays.map(Number).map((d) => (d === 7 ? 0 : d)).filter((d) => WEEKDAYS.includes(d)))].sort((a, b) => a - b);
 
   const dates = (Array.isArray(record.availableDates) ? record.availableDates : [])
     .map(asDay)

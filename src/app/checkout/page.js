@@ -214,6 +214,9 @@ function CheckoutContent() {
     days: (searchParams.get('availDays') || '')
       .split(',')
       .map((d) => Number(d))
+      // 7 is Sunday, the same folding the server does, so the form and the
+      // quote agree on which days are open.
+      .map((d) => (d === 7 ? 0 : d))
       .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6),
     dates: (searchParams.get('availDates') || '').split(',').map((d) => d.trim()).filter(Boolean),
     stopOn: searchParams.get('stopOn') === '1',
