@@ -3177,7 +3177,8 @@ function CheckoutContent() {
   const sectionLabel = sectionParam || String(category || '').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   const checkoutCity = (searchParams.get('city') || '').trim();
   const checkoutKicker = [checkoutCity, sectionLabel].filter(Boolean).join(' · ');
-  const runsEveryDay = availability.days.length === 7 && availability.dates.length === 0;
+  const linkedDays = (searchParams.get('availDays') || '').split(',').map((d) => d.trim()).filter(Boolean);
+  const runsEveryDay = linkedDays.length === 7 && !searchParams.get('availDates');
   const checkoutFacts = [
     durationParam,
     runsEveryDay ? dl('everyDay') : '',
@@ -3227,7 +3228,7 @@ function CheckoutContent() {
                 without scrolling. Same component and same look as on the trip
                 page; it writes the same traveller state the steppers use. */}
             {checkoutGroupConfig ? (
-              <div style={{ marginBottom: '1.5rem', padding: '0.9rem 1rem', borderRadius: '12px', background: 'rgba(201,162,39,0.06)', border: '1px solid rgba(201,162,39,0.28)' }}>
+              <div style={{ marginBottom: '1.5rem' }}>
                 <GroupPriceGrid
                   locale={locale}
                   bands={checkoutGroupConfig.bands}
