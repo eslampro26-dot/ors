@@ -3177,8 +3177,10 @@ function CheckoutContent() {
   const sectionLabel = sectionParam || String(category || '').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   const checkoutCity = (searchParams.get('city') || '').trim();
   const checkoutKicker = [checkoutCity, sectionLabel].filter(Boolean).join(' · ');
-  const linkedDays = (searchParams.get('availDays') || '').split(',').map((d) => d.trim()).filter(Boolean);
-  const runsEveryDay = linkedDays.length === 7 && !searchParams.get('availDates');
+  // "Every day" only when the days the checkout itself accepts cover the whole
+  // week, so the facts row can never contradict the availability sentence the
+  // form prints below it.
+  const runsEveryDay = availability.days.length === 7 && availability.dates.length === 0;
   const checkoutFacts = [
     durationParam,
     runsEveryDay ? dl('everyDay') : '',
