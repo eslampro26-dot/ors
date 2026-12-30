@@ -375,6 +375,11 @@ export default async function TripPage({ params, searchParams }) {
     </p>
   ) : null;
 
+  // The line under the title. It is the selected tier's own first line from the
+  // record (the same excerpt the category card prints), and the operator's
+  // duration when that record carries no tier text. Nothing is written here.
+  const railSubtitle = (tiers.length > 1 ? tripTierExcerpt(trip, tier?.id, locale) : '') || duration || '';
+
   const related = trips.filter((t) => String(t.id) !== String(trip.id)).slice(0, 4);
 
   return (
@@ -392,9 +397,12 @@ export default async function TripPage({ params, searchParams }) {
         <p style={{ margin: '0 0 0.4rem', fontSize: '0.72rem', letterSpacing: '0.16em', textTransform: 'uppercase', fontWeight: 600, color: 'var(--gold-600, #9E7B14)' }}>
           {cityName} · {categoryName}
         </p>
-        <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.9rem, 4vw, 3rem)', marginBottom: '1.5rem' }}>
+        <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.9rem, 4vw, 3rem)', marginBottom: railSubtitle ? '0.4rem' : '1.5rem' }}>
           {title}
         </h1>
+        {railSubtitle ? (
+          <p style={{ fontSize: '0.98rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 1.5rem' }}>{railSubtitle}</p>
+        ) : null}
 
         {images[0] && (
           // The photo keeps its own pixels. A blurred copy of it fills the frame
@@ -500,53 +508,55 @@ export default async function TripPage({ params, searchParams }) {
               record; nothing here is written copy. */}
           {!isVenue && (
             <aside className="trip-rail" aria-label={t('priceAndWhatYouGet')}>
-              <div className="trip-rail-card">
-                {tiers.length > 1 && (
-                  <nav aria-label="Price tiers" style={{ display: 'grid', gridTemplateColumns: `repeat(${tiers.length}, minmax(0, 1fr))`, gap: '6px', marginBottom: '0.9rem' }}>
-                    {tiers.map((choice) => {
-                      const active = choice.id === tier?.id;
-                      return (
-                        <Link
-                          key={choice.id}
-                          href={`?tier=${encodeURIComponent(choice.id)}`}
-                          aria-current={active ? 'true' : undefined}
-                          style={{
-                            display: 'block',
-                            width: '100%',
-                            textAlign: 'center',
-                            padding: '8px 4px',
-                            borderRadius: '999px',
-                            fontSize: '0.7rem',
-                            letterSpacing: 0,
-                            lineHeight: 1.15,
-                            fontWeight: active ? 600 : 500,
-                            textDecoration: 'none',
-                            whiteSpace: 'normal',
-                            background: active ? 'linear-gradient(135deg, #0F2942 0%, #163A5F 100%)' : 'var(--bg-secondary, #fff)',
-                            color: active ? '#fff' : 'var(--text-secondary)',
-                            border: active ? '1px solid #0F2942' : '1px solid var(--border-medium)',
-                            boxShadow: active ? '0 6px 16px rgba(15,41,66,0.18)' : 'none',
-                          }}>
-                          {choice.names?.[locale] || choice.names?.en || choice.id}
-                        </Link>
-                      );
-                    })}
-                  </nav>
-                )}
+              {tiers.length > 1 && (
+                <nav aria-label="Price tiers" style={{ display: 'grid', gridTemplateColumns: `repeat(${tiers.length}, minmax(0, 1fr))`, gap: '6px', marginBottom: '0.6rem' }}>
+                  {tiers.map((choice) => {
+                    const active = choice.id === tier?.id;
+                    return (
+                      <Link
+                        key={choice.id}
+                        href={`?tier=${encodeURIComponent(choice.id)}`}
+                        aria-current={active ? 'true' : undefined}
+                        style={{
+                          display: 'block',
+                          width: '100%',
+                          textAlign: 'center',
+                          padding: '8px 4px',
+                          borderRadius: '999px',
+                          fontSize: '0.7rem',
+                          letterSpacing: 0,
+                          lineHeight: 1.15,
+                          fontWeight: active ? 600 : 500,
+                          textDecoration: 'none',
+                          whiteSpace: 'normal',
+                          background: active ? 'linear-gradient(135deg, #0F2942 0%, #163A5F 100%)' : 'var(--bg-secondary, #fff)',
+                          color: active ? '#fff' : 'var(--text-secondary)',
+                          border: active ? '1px solid #0F2942' : '1px solid var(--border-medium)',
+                          boxShadow: active ? '0 6px 16px rgba(15,41,66,0.18)' : 'none',
+                        }}>
+                        {choice.names?.[locale] || choice.names?.en || choice.id}
+                      </Link>
+                    );
+                  })}
+                </nav>
+              )}
 
-                {groupConfig ? (
-                  <GroupPriceGrid
-                    locale={locale}
-                    bands={groupConfig.bands}
-                    maxPerBooking={groupConfig.maxPerBooking}
-                    checkoutHref={checkoutHref}
-                    initial={{ adults: 1, children: 0, infants: 0 }}
-                    bookLabel={trip.confirmationType === 'on-request' ? 'Request to book' : t('bookThisTrip')}
-                    facts={railFacts}
-                    note={railNote}
-                  />
-                ) : (
-                  <>
+              {groupConfig ? (
+                <GroupPriceGrid
+                  locale={locale}
+                  bands={groupConfig.bands}
+                  maxPerBooking={groupConfig.maxPerBooking}
+                  checkoutHref={checkoutHref}
+                  initial={{ adults: 1, children: 0, infants: 0 }}
+                  bookLabel={trip.confirmationType === 'on-request' ? 'Request to book' : t('bookThisTrip')}
+                  facts={railFacts}
+                  note={railNote}
+                  wrapCard
+                  cardClassName="trip-rail-card"
+                />
+              ) : (
+                <>
+                  <div className="trip-rail-card">
                     {price > 0 ? (
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', flexWrap: 'wrap' }}>
                         <span style={{ fontFamily: 'var(--font-title)', fontSize: '1.8rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.1 }}>
@@ -555,20 +565,20 @@ export default async function TripPage({ params, searchParams }) {
                         <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>{t('perPerson')}</span>
                       </div>
                     ) : null}
-                    {railFacts}
-                    <Link href={checkoutHref} className="btn btn-primary" style={{ display: 'block', width: '100%', textAlign: 'center', padding: '0.9rem 1rem' }}>
-                      {trip.confirmationType === 'on-request' ? 'Request to book' : t('bookThisTrip')}
-                    </Link>
-                    {railNote}
-                  </>
-                )}
+                  </div>
+                  {railFacts}
+                  <Link href={checkoutHref} className="btn btn-primary" style={{ display: 'block', width: '100%', textAlign: 'center', padding: '0.9rem 1rem' }}>
+                    {trip.confirmationType === 'on-request' ? 'Request to book' : t('bookThisTrip')}
+                  </Link>
+                  {railNote}
+                </>
+              )}
 
-                {meetingPoint && (
-                  <p style={{ margin: '0.9rem 0 0', fontSize: '0.8rem', textAlign: 'center' }}>
-                    <a href={meetingPoint} target="_blank" rel="noopener noreferrer">{t('openMeetingPoint')}</a>
-                  </p>
-                )}
-              </div>
+              {meetingPoint && (
+                <p style={{ margin: '0.9rem 0 0', fontSize: '0.8rem', textAlign: 'center' }}>
+                  <a href={meetingPoint} target="_blank" rel="noopener noreferrer">{t('openMeetingPoint')}</a>
+                </p>
+              )}
             </aside>
           )}
 

@@ -177,6 +177,8 @@ export default function GroupPriceGrid({
   compact = false,
   facts = null,
   note = null,
+  wrapCard = false,
+  cardClassName = '',
 }) {
   const { format } = useCurrency();
   const t = labelFor(locale);
@@ -313,8 +315,15 @@ export default function GroupPriceGrid({
     return band.fixedPrice > 0 ? `${format(band.fixedPrice)} ${t.perPerson}` : t.free;
   }
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? '10px' : '12px' }}>
+  const gap = compact ? '10px' : '12px';
+  const bookLink = showBook && bookHref ? (
+    <a href={bookHref} className="btn btn-primary" style={{ display: 'block', textAlign: 'center', width: '100%', padding: '0.9rem 1rem' }}>
+      {bookLabel || t.book}
+    </a>
+  ) : null;
+
+  const cardBlocks = (
+    <>
       {perPerson ? (
         <div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', flexWrap: 'wrap' }}>
@@ -350,15 +359,28 @@ export default function GroupPriceGrid({
       {maxPerBooking > 0 ? (
         <div style={{ fontSize: '0.75rem', color: 'var(--text-tertiary, #64748B)' }}>👥 {t.maxPeople.replace('{count}', String(maxPerBooking))}</div>
       ) : null}
+    </>
+  );
 
+  // The trip rail closes the card after the group limit, so the facts row, the
+  // book button and its note sit on the page under the card. The checkout and
+  // the category modal pass no wrapCard and keep every block inside their card.
+  if (wrapCard) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap }}>
+        <div className={cardClassName} style={{ display: 'flex', flexDirection: 'column', gap }}>{cardBlocks}</div>
+        {facts}
+        {bookLink}
+        {note}
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap }}>
+      {cardBlocks}
       {facts}
-
-      {showBook && bookHref ? (
-        <a href={bookHref} className="btn btn-primary" style={{ display: 'block', textAlign: 'center', width: '100%', padding: '0.9rem 1rem' }}>
-          {bookLabel || t.book}
-        </a>
-      ) : null}
-
+      {bookLink}
       {note}
     </div>
   );
