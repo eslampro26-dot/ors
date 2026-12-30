@@ -3261,6 +3261,10 @@ function CheckoutContent() {
       <Navbar />
 
       <div className="container" style={{ paddingTop: 'calc(var(--nav-height) + 3rem)' }}>
+        {/* One column at every width: title, the details form, the Order Summary
+            card, the payment methods, the button. Wide enough on a laptop to use
+            the content width, and untouched on a phone where it is full width. */}
+        <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
         {/* The page opens the way every detail page now opens: the section as a
             kicker, then the service name. The figures below are untouched. */}
         {checkoutKicker ? (
@@ -3270,7 +3274,7 @@ function CheckoutContent() {
           <TranslatedText text={titleEn || titleAr} fallback="Travel Excursion" />
         </h1>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2xl)', alignItems: 'stretch', maxWidth: '760px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2xl)', alignItems: 'stretch' }}>
 
           {/* Form */}
           <div className="glass-card animate-fade-in-up" style={{ textAlign: isAr ? 'right' : 'left' }}>
@@ -4072,6 +4076,7 @@ function CheckoutContent() {
             </form>
           </div>
 
+        </div>
         </div>
       </div>
 
