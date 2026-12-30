@@ -175,6 +175,8 @@ export default function GroupPriceGrid({
   showBook = true,
   bookLabel = '',
   compact = false,
+  facts = null,
+  note = null,
 }) {
   const { format } = useCurrency();
   const t = labelFor(locale);
@@ -349,11 +351,15 @@ export default function GroupPriceGrid({
         <div style={{ fontSize: '0.75rem', color: 'var(--text-tertiary, #64748B)' }}>👥 {t.maxPeople.replace('{count}', String(maxPerBooking))}</div>
       ) : null}
 
+      {facts}
+
       {showBook && bookHref ? (
         <a href={bookHref} className="btn btn-primary" style={{ display: 'block', textAlign: 'center', width: '100%', padding: '0.9rem 1rem' }}>
           {bookLabel || t.book}
         </a>
       ) : null}
+
+      {note}
     </div>
   );
 }

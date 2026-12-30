@@ -347,6 +347,33 @@ export default async function TripPage({ params, searchParams }) {
     })),
   } : null;
 
+  // The small facts line under the price card, and the one-line note under the
+  // button. Every value is one the page already holds: the operator's duration,
+  // his availability, his group limit, his child and infant prices. Nothing new
+  // is written for this line.
+  const railPill = {
+    fontSize: '0.72rem', fontWeight: 500, color: 'var(--text-secondary)',
+    background: 'var(--bg-secondary, #fff)', border: '1px solid var(--border-medium)',
+    borderRadius: '999px', padding: '5px 10px', whiteSpace: 'nowrap',
+  };
+  const railFacts = (duration || availabilityText || (!groupConfig && (tier?.childPrice > 0 || tier?.infantPrice > 0))) ? (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '0.9rem 0' }}>
+      {duration && <span style={railPill}>{duration}</span>}
+      {availabilityText && <span style={railPill}>{availabilityText}</span>}
+      {!groupConfig && tier?.childPrice > 0 && <span style={railPill}>{t('childPrice', { price: money(tier.childPrice) })}</span>}
+      {!groupConfig && tier?.infantPrice > 0 && <span style={railPill}>{t('infantPrice', { price: money(tier.infantPrice) })}</span>}
+    </div>
+  ) : null;
+  const railNote = groupConfig ? (
+    <p style={{ margin: '0.6rem 0 0', fontSize: '0.72rem', color: 'var(--text-tertiary)', textAlign: 'center', lineHeight: 1.5 }}>
+      {detailLabel(locale, 'groupNote')}
+    </p>
+  ) : trip.confirmationType === 'on-request' ? (
+    <p style={{ margin: '0.6rem 0 0', fontSize: '0.72rem', color: 'var(--text-tertiary)', textAlign: 'center', lineHeight: 1.5 }}>
+      Not confirmed yet: we check availability and come back to you.
+    </p>
+  ) : null;
+
   const related = trips.filter((t) => String(t.id) !== String(trip.id)).slice(0, 4);
 
   return (
@@ -361,13 +388,12 @@ export default async function TripPage({ params, searchParams }) {
           <Link href={`/city/${slug}/${category}`}>{categoryName}</Link>
         </nav>
 
-        <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.9rem, 4vw, 3rem)', marginBottom: '0.75rem' }}>
+        <p style={{ margin: '0 0 0.4rem', fontSize: '0.72rem', letterSpacing: '0.16em', textTransform: 'uppercase', fontWeight: 600, color: 'var(--gold-600, #9E7B14)' }}>
+          {cityName} · {categoryName}
+        </p>
+        <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.9rem, 4vw, 3rem)', marginBottom: '1.5rem' }}>
           {title}
         </h1>
-        <p style={{ fontSize: '1.05rem', marginBottom: '1.5rem', opacity: 0.9 }}>
-          {cityName} · {categoryName}
-          {duration ? ` · ${duration}` : ''}
-        </p>
 
         {images[0] && (
           // The photo keeps its own pixels. A blurred copy of it fills the frame
@@ -467,31 +493,43 @@ export default async function TripPage({ params, searchParams }) {
             )}
           </div>
 
-          {/* The price rail: the same numbers the page already states, put in the
-              column that used to be empty on a wide screen. */}
+          {/* The price rail: the approved layout. Tier pills above the card, the
+              price card with the group grid, the small facts line, the full-width
+              book button and one line under it. Every number comes from the
+              record; nothing here is written copy. */}
           {!isVenue && (
             <aside className="trip-rail" aria-label={t('priceAndWhatYouGet')}>
               <div className="trip-rail-card">
                 {tiers.length > 1 && (
-                  <nav aria-label="Price tiers" className="trip-rail-tiers" style={{ marginBottom: '0.9rem' }}>
-                    {tiers.map(choice => {
-                      const choiceUnit = unitPriceFor({ tiers, record: trip, optionId: choice.id });
-                      const choiceGroup = lowestGroupRate(trip, choice.id);
+                  <nav aria-label="Price tiers" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+                    {tiers.map((choice) => {
+                      const active = choice.id === tier?.id;
                       return (
                         <Link
                           key={choice.id}
                           href={`?tier=${encodeURIComponent(choice.id)}`}
-                          aria-current={choice.id === tier?.id ? 'true' : undefined}
-                          className={choice.id === tier?.id ? 'btn btn-primary' : 'btn btn-secondary'}>
-                          <span>{choice.names?.[locale] || choice.names?.en || choice.id}</span>
-                          <span>{money(choiceGroup || choiceUnit?.price || 0)}</span>
+                          aria-current={active ? 'true' : undefined}
+                          style={{
+                            flex: '1 1 auto',
+                            textAlign: 'center',
+                            padding: '8px 10px',
+                            borderRadius: '999px',
+                            fontSize: '0.8rem',
+                            fontWeight: active ? 600 : 500,
+                            textDecoration: 'none',
+                            whiteSpace: 'nowrap',
+                            background: active ? 'linear-gradient(135deg, #0F2942 0%, #163A5F 100%)' : 'var(--bg-secondary, #fff)',
+                            color: active ? '#fff' : 'var(--text-secondary)',
+                            border: active ? '1px solid #0F2942' : '1px solid var(--border-medium)',
+                            boxShadow: active ? '0 6px 16px rgba(15,41,66,0.18)' : 'none',
+                          }}>
+                          {choice.names?.[locale] || choice.names?.en || choice.id}
                         </Link>
                       );
                     })}
                   </nav>
                 )}
-                {/* One price for the selected category. The per-person ladder is
-                    stated once, in the block on the left. */}
+
                 {groupConfig ? (
                   <GroupPriceGrid
                     locale={locale}
@@ -500,38 +538,36 @@ export default async function TripPage({ params, searchParams }) {
                     checkoutHref={checkoutHref}
                     initial={{ adults: 1, children: 0, infants: 0 }}
                     bookLabel={trip.confirmationType === 'on-request' ? 'Request to book' : t('bookThisTrip')}
+                    facts={railFacts}
+                    note={railNote}
                   />
                 ) : (
                   <>
                     {price > 0 ? (
-                      <p style={{ margin: '0 0 0.9rem', fontFamily: 'var(--font-title)', fontSize: '1.45rem', fontWeight: 800, color: 'var(--emerald-600)', lineHeight: 1.2 }}>
-                        {money(price)}
-                      </p>
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', flexWrap: 'wrap' }}>
+                        <span style={{ fontFamily: 'var(--font-title)', fontSize: '1.8rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.1 }}>
+                          {money(price)}
+                        </span>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>{t('perPerson')}</span>
+                      </div>
                     ) : null}
-                    <Link href={checkoutHref} className="btn btn-primary" style={{ display: 'block', textAlign: 'center' }}>
+                    {railFacts}
+                    <Link href={checkoutHref} className="btn btn-primary" style={{ display: 'block', width: '100%', textAlign: 'center', padding: '0.9rem 1rem' }}>
                       {trip.confirmationType === 'on-request' ? 'Request to book' : t('bookThisTrip')}
                     </Link>
+                    {railNote}
                   </>
                 )}
-                {trip.confirmationType === 'on-request' && (
-                  <p style={{ margin: '0.5rem 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
-                    Not confirmed yet: we check availability and come back to you.
+
+                {meetingPoint && (
+                  <p style={{ margin: '0.9rem 0 0', fontSize: '0.8rem', textAlign: 'center' }}>
+                    <a href={meetingPoint} target="_blank" rel="noopener noreferrer">{t('openMeetingPoint')}</a>
                   </p>
                 )}
-                <ul style={{ listStyle: 'none', margin: '0.9rem 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
-                  {duration && <li>{t('duration')}: {duration}</li>}
-                  {availabilityText && <li>{t('availability')}: {availabilityText}</li>}
-                  {!groupConfig && tier?.childPrice > 0 && <li>{t('childPrice', { price: money(tier.childPrice) })}</li>}
-                  {!groupConfig && tier?.infantPrice > 0 && <li>{t('infantPrice', { price: money(tier.infantPrice) })}</li>}
-                  {meetingPoint && (
-                    <li>
-                      <a href={meetingPoint} target="_blank" rel="noopener noreferrer">{t('openMeetingPoint')}</a>
-                    </li>
-                  )}
-                </ul>
               </div>
             </aside>
           )}
+
         </div>
       </div>
     </main>
