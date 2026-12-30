@@ -375,11 +375,6 @@ export default async function TripPage({ params, searchParams }) {
     </p>
   ) : null;
 
-  // The line under the title. It is the selected tier's own first line from the
-  // record (the same excerpt the category card prints), and the operator's
-  // duration when that record carries no tier text. Nothing is written here.
-  const railSubtitle = (tiers.length > 1 ? tripTierExcerpt(trip, tier?.id, locale) : '') || duration || '';
-
   const related = trips.filter((t) => String(t.id) !== String(trip.id)).slice(0, 4);
 
   return (
@@ -397,12 +392,9 @@ export default async function TripPage({ params, searchParams }) {
         <p style={{ margin: '0 0 0.4rem', fontSize: '0.72rem', letterSpacing: '0.16em', textTransform: 'uppercase', fontWeight: 600, color: 'var(--gold-600, #9E7B14)' }}>
           {cityName} · {categoryName}
         </p>
-        <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.9rem, 4vw, 3rem)', marginBottom: railSubtitle ? '0.4rem' : '1.5rem' }}>
+        <h1 style={{ fontFamily: 'var(--font-title)', fontSize: 'clamp(1.9rem, 4vw, 3rem)', marginBottom: '1.5rem' }}>
           {title}
         </h1>
-        {railSubtitle ? (
-          <p style={{ fontSize: '0.98rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 1.5rem' }}>{railSubtitle}</p>
-        ) : null}
 
         {images[0] && (
           // The photo keeps its own pixels. A blurred copy of it fills the frame
