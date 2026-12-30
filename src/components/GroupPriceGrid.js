@@ -35,6 +35,7 @@ const LABELS = {
     maxPeople: 'Up to {count} people per booking',
     book: 'Book this trip',
     totalFor: 'Total for {count} guests',
+    totalForOne: 'Total for 1 guest',
   },
   ar: {
     perPerson: 'للفرد',
@@ -47,6 +48,7 @@ const LABELS = {
     maxPeople: 'حتى {count} أشخاص لكل حجز',
     book: 'احجز هذه الرحلة',
     totalFor: 'الإجمالي لـ {count} أشخاص',
+    totalForOne: 'الإجمالي لشخص واحد',
   },
   de: {
     perPerson: 'pro Person',
@@ -59,6 +61,7 @@ const LABELS = {
     maxPeople: 'Bis zu {count} Personen pro Buchung',
     book: 'Diese Reise buchen',
     totalFor: 'Gesamt für {count} Personen',
+    totalForOne: 'Gesamt für 1 Person',
   },
   fr: {
     perPerson: 'par personne',
@@ -71,6 +74,7 @@ const LABELS = {
     maxPeople: 'Jusqu\'à {count} personnes par réservation',
     book: 'Réserver cette excursion',
     totalFor: 'Total pour {count} personnes',
+    totalForOne: 'Total pour 1 personne',
   },
   es: {
     perPerson: 'por persona',
@@ -83,6 +87,7 @@ const LABELS = {
     maxPeople: 'Hasta {count} personas por reserva',
     book: 'Reservar esta excursión',
     totalFor: 'Total para {count} personas',
+    totalForOne: 'Total para 1 persona',
   },
   it: {
     perPerson: 'a persona',
@@ -95,6 +100,7 @@ const LABELS = {
     maxPeople: 'Fino a {count} persone per prenotazione',
     book: 'Prenota questa escursione',
     totalFor: 'Totale per {count} persone',
+    totalForOne: 'Totale per 1 persona',
   },
   ru: {
     perPerson: 'за человека',
@@ -107,6 +113,7 @@ const LABELS = {
     maxPeople: 'До {count} человек в одном бронировании',
     book: 'Забронировать эту поездку',
     totalFor: 'Итого за {count} чел.',
+    totalForOne: 'Итого за 1 чел.',
   },
   tr: {
     perPerson: 'kişi başı',
@@ -119,6 +126,7 @@ const LABELS = {
     maxPeople: 'Rezervasyon başına en fazla {count} kişi',
     book: 'Bu turu rezerve et',
     totalFor: '{count} kişi için toplam',
+    totalForOne: '1 kişi için toplam',
   },
   zh: {
     perPerson: '每人',
@@ -131,6 +139,7 @@ const LABELS = {
     maxPeople: '每次预订最多 {count} 人',
     book: '预订此行程',
     totalFor: '{count} 人总计',
+    totalForOne: '1 人总计',
   },
   ja: {
     perPerson: '1人あたり',
@@ -143,6 +152,7 @@ const LABELS = {
     maxPeople: '1回の予約につき最大{count}名',
     book: 'このツアーを予約',
     totalFor: '{count}名の合計',
+    totalForOne: '1名の合計',
   },
 };
 
@@ -311,7 +321,7 @@ export default function GroupPriceGrid({
           </div>
           {guests > 0 ? (
             <div style={{ fontSize: '0.8rem', color: 'var(--text-tertiary, #64748B)', marginTop: '4px' }}>
-              {t.totalFor.replace('{count}', String(guests))} · <strong style={{ color: 'var(--text-primary, #0F172A)' }}>{format(quote.total)}</strong>
+              {guests === 1 && t.totalForOne ? t.totalForOne : t.totalFor.replace('{count}', String(guests))} · <strong style={{ color: 'var(--text-primary, #0F172A)' }}>{format(quote.total)}</strong>
             </div>
           ) : null}
         </div>

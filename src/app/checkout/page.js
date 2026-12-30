@@ -1524,9 +1524,15 @@ function CheckoutContent() {
     if (!paypalLoaded || !window.paypal || selectedPayMethod !== 'paypal') return;
 
     const container = document.getElementById('paypal-button-container');
-    if (container) container.innerHTML = '';
+    // The buttons render into the PayPal card of the payment panel. When that
+    // card is not on screen yet there is nothing to render into, and asking the
+    // SDK to render into a missing node throws - which used to fire onError and
+    // send the buyer to the failure page just for choosing PayPal.
+    if (!container) return;
+    container.innerHTML = '';
 
-    window.paypal.Buttons({
+    try {
+      window.paypal.Buttons({
       style: {
         layout: 'vertical',
         color: 'gold',
@@ -1614,8 +1620,11 @@ function CheckoutContent() {
         console.error('PayPal Error: ', err);
         router.push(`/checkout?status=failed&tripId=${tripId}&price=${basePrice}&titleAr=${encodeURIComponent(titleAr)}&type=${type}`);
       }
-    }).render('#paypal-button-container');
-  }, [paypalLoaded, checkoutStep, selectedPayMethod, totalAmount]);
+      }).render(container);
+    } catch (err) {
+      console.error('PayPal buttons could not be rendered:', err);
+    }
+  }, [paypalLoaded, checkoutStep, selectedPayMethod, totalAmount, paymentTab]);
 
   const gatewayModeParam = searchParams.get('gatewayMode') || '';
   if (gatewayModeParam === 'true') {
@@ -2946,7 +2955,10 @@ function CheckoutContent() {
                             </>
                           )}
                         </button>
-                      </div>
+                      
+                          {/* The PayPal SDK renders its own buttons here. */}
+                          <div id="paypal-button-container" style={{ marginTop: '0.6rem' }} />
+</div>
                     );
                   })()}
 
