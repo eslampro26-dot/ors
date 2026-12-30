@@ -510,11 +510,15 @@ export default async function TripPage({ params, searchParams }) {
                           href={`?tier=${encodeURIComponent(choice.id)}`}
                           aria-current={active ? 'true' : undefined}
                           style={{
-                            flex: '1 1 auto',
+                            flex: '1 1 0',
+                            minWidth: 0,
                             textAlign: 'center',
-                            padding: '8px 10px',
+                            padding: '8px 4px',
                             borderRadius: '999px',
-                            fontSize: '0.8rem',
+                            fontSize: '0.7rem',
+                            letterSpacing: 0,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
                             fontWeight: active ? 600 : 500,
                             textDecoration: 'none',
                             whiteSpace: 'nowrap',
