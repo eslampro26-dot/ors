@@ -549,6 +549,7 @@ export default async function TripPage({ params, searchParams }) {
                   note={railNote}
                   wrapCard
                   cardClassName="trip-rail-card"
+                  gridFirst
                 />
               ) : (
                 <>

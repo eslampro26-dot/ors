@@ -10,7 +10,8 @@
 // table — nothing is recomputed or rewritten here.
 //
 // Three placements, one component:
-//   rail    — the trip page price rail (uncontrolled, with its own book link)
+//   rail    — the trip page price rail (uncontrolled, with its own book link;
+//             gridFirst puts the group tiles above the price in that card)
 //   modal   — the category page booking modal (same, inside the dialog)
 //   summary — the checkout, controlled by the checkout's own traveller state
 //             (showSteppers=false: the checkout already owns the steppers)
@@ -179,6 +180,7 @@ export default function GroupPriceGrid({
   note = null,
   wrapCard = false,
   cardClassName = '',
+  gridFirst = false,
 }) {
   const { format } = useCurrency();
   const t = labelFor(locale);
@@ -322,31 +324,34 @@ export default function GroupPriceGrid({
     </a>
   ) : null;
 
+  const priceBlock = perPerson ? (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', flexWrap: 'wrap' }}>
+        <span style={{ fontFamily: 'var(--font-title, Georgia, serif)', fontSize: compact ? '1.5rem' : '1.8rem', fontWeight: 700, color: 'var(--text-primary, #0F172A)', lineHeight: 1.1 }}>{perPerson}</span>
+        <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary, #64748B)' }}>{t.perPerson}</span>
+      </div>
+      {guests > 0 ? (
+        <div style={{ fontSize: '0.8rem', color: 'var(--text-tertiary, #64748B)', marginTop: '4px' }}>
+          {guests === 1 && t.totalForOne ? t.totalForOne : t.totalFor.replace('{count}', String(guests))} · <strong style={{ color: 'var(--text-primary, #0F172A)' }}>{format(quote.total)}</strong>
+        </div>
+      ) : null}
+    </div>
+  ) : null;
+
+  const gridBlock = adultTable.length > 0 ? (
+    <div>
+      <div style={{ fontSize: '10.5px', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-tertiary, #64748B)', fontWeight: 600, marginBottom: '8px' }}>{t.selectSize}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(58px, 1fr))', gap: '7px' }}>
+        {adultTable.map((row) => chip(row.size, row.price))}
+      </div>
+      <div style={{ fontSize: '0.72rem', color: 'var(--text-tertiary, #64748B)', marginTop: '8px', textAlign: 'center' }}>{t.caption}</div>
+    </div>
+  ) : null;
+
   const cardBlocks = (
     <>
-      {perPerson ? (
-        <div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', flexWrap: 'wrap' }}>
-            <span style={{ fontFamily: 'var(--font-title, Georgia, serif)', fontSize: compact ? '1.5rem' : '1.8rem', fontWeight: 700, color: 'var(--text-primary, #0F172A)', lineHeight: 1.1 }}>{perPerson}</span>
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary, #64748B)' }}>{t.perPerson}</span>
-          </div>
-          {guests > 0 ? (
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-tertiary, #64748B)', marginTop: '4px' }}>
-              {guests === 1 && t.totalForOne ? t.totalForOne : t.totalFor.replace('{count}', String(guests))} · <strong style={{ color: 'var(--text-primary, #0F172A)' }}>{format(quote.total)}</strong>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {adultTable.length > 0 ? (
-        <div>
-          <div style={{ fontSize: '10.5px', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-tertiary, #64748B)', fontWeight: 600, marginBottom: '8px' }}>{t.selectSize}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(58px, 1fr))', gap: '7px' }}>
-            {adultTable.map((row) => chip(row.size, row.price))}
-          </div>
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-tertiary, #64748B)', marginTop: '8px', textAlign: 'center' }}>{t.caption}</div>
-        </div>
-      ) : null}
+      {gridFirst ? gridBlock : priceBlock}
+      {gridFirst ? priceBlock : gridBlock}
 
       {showSteppers ? (
         <div style={{ borderTop: '1px solid var(--border-subtle, rgba(15,41,66,.08))', paddingTop: '2px' }}>
