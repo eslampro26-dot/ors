@@ -3187,6 +3187,29 @@ function CheckoutContent() {
               <PriceSummary summary={summary} translate={translate} format={format} isAr={isAr} />
             </div>
 
+            {/* The party-size grid sits with the totals, at the top of the page:
+                the guest sees every group price before the form, on a phone
+                without scrolling. Same component and same look as on the trip
+                page; it writes the same traveller state the steppers use. */}
+            {checkoutGroupConfig ? (
+              <div style={{ marginBottom: '1.5rem', padding: '0.9rem 1rem', borderRadius: '12px', background: 'rgba(201,162,39,0.06)', border: '1px solid rgba(201,162,39,0.28)' }}>
+                <GroupPriceGrid
+                  locale={locale}
+                  bands={checkoutGroupConfig.bands}
+                  maxPerBooking={checkoutGroupConfig.maxPerBooking}
+                  counts={{ adults: travelers, children, infants }}
+                  onCountsChange={(next) => {
+                    setTravelers(Math.max(1, Number(next.adults) || 1));
+                    setChildren(Math.max(0, Number(next.children) || 0));
+                    setInfants(Math.max(0, Number(next.infants) || 0));
+                  }}
+                  showSteppers={false}
+                  showBook={false}
+                  compact
+                />
+              </div>
+            ) : null}
+
             <div style={{ marginTop: '2rem', display: 'flex', gap: '0.5rem', color: 'var(--text-tertiary)', fontSize: '0.8rem', lineHeight: '1.4' }}>
               <span>🔒</span>
               <span>{translate('sslNotice')}</span>
@@ -3385,28 +3408,6 @@ function CheckoutContent() {
                   {isAr ? 'اختيار اللغة يساعدنا في توفير خدمة أفضل وتنسيق الرحلة بلغتك المفضلة' : 'Selecting your preferred language helps us coordinate the tour in your language'}
                 </p>
               </div>
-
-              {/* The party-size grid: the same table the server prices from, with the
-                  chip for the current party size lit. It writes the same traveller
-                  state the steppers below use, so the quote follows either control. */}
-              {checkoutGroupConfig ? (
-                <div style={{ padding: '0.9rem 1rem', borderRadius: '12px', background: 'rgba(201,162,39,0.06)', border: '1px solid rgba(201,162,39,0.28)' }}>
-                  <GroupPriceGrid
-                    locale={locale}
-                    bands={checkoutGroupConfig.bands}
-                    maxPerBooking={checkoutGroupConfig.maxPerBooking}
-                    counts={{ adults: travelers, children, infants }}
-                    onCountsChange={(next) => {
-                      setTravelers(Math.max(1, Number(next.adults) || 1));
-                      setChildren(Math.max(0, Number(next.children) || 0));
-                      setInfants(Math.max(0, Number(next.infants) || 0));
-                    }}
-                    showSteppers={false}
-                    showBook={false}
-                    compact
-                  />
-                </div>
-              ) : null}
 
               {/* Travelers count (synced & locked to Hotel Occupancy for Hotels; adjustable for Trips) */}
               {isHotelBooking ? (
