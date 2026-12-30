@@ -3231,6 +3231,7 @@ function CheckoutContent() {
                   showSteppers={false}
                   showBook={false}
                   compact
+                  gridFirst
                 />
               </div>
             ) : null}
